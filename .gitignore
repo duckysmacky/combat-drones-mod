@@ -1,10 +1,17 @@
 .context/
 .worktrees/
-wiki/
+.agents/
+.claude/
+.serena/
+
+AGENTS.md
+CLAUDE.md
+skills-lock.json
 
 reference_mods/
 graphify-out/
 tools/
+wiki/
 
 # Gradle
 .gradle/
