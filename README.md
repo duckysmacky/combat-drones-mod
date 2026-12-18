@@ -28,6 +28,7 @@ This mod was inspired by the [FPV Drones](https://www.curseforge.com/minecraft/m
 
 - **12 vehicles** in four families: hand-flown FPV and DJI drones, loitering munitions launched from ramps, controllable combat planes and a vertically launched cruise missile.
 - **First-person piloting** through FPV goggles, with an analog-style HUD, signal range and battery drain.
+- **Black Box replay** lets you rotate a 3D trace of your last flight and scrub through its height profile.
 - **Mission Planner**: plan waypoint routes on a map, launch from your linked ramps and runways anywhere, land planes back on a runway, re-route units in flight, watch through their cameras or take control.
 - **Recon and target locking**: scouts spot enemies for you and your team, and a locked target stays tracked even
   out of sight.
@@ -50,6 +51,18 @@ This mod was inspired by the [FPV Drones](https://www.curseforge.com/minecraft/m
 | Stealth Bomber | Armed plane | Flying wing that drops bombs through a bombsight, or by itself along a planned bombing run |
 | Recon UAV | Unarmed plane | Long-endurance scout that marks enemies on your map |
 | Cruise Missile | Vertical strike | Launched from a pad, waits out of sight, then you steer its dive onto a target |
+
+## Black Box replay
+
+Leave an aircraft camera and press **K** to replay the flight. Drag the grid to turn or tilt the view. The yellow
+marker follows the aircraft, green shows the path already flown, and gray shows the rest. Drag across the height
+graph to pause at any point and read speed, height change since the camera connected, and distance traveled.
+
+Press **Space** to play or pause, use **Left/Right** to step one second, or click the speed button to cycle through
+1x, 2x, 4x and 8x. Press **Esc** to close. You can rebind K in Controls.
+
+The recorder uses the positions your client saw while you were flying or watching. It keeps one session in memory.
+Connecting to another flight replaces it, and leaving the world or changing dimensions clears it.
 
 ## Documentation
 

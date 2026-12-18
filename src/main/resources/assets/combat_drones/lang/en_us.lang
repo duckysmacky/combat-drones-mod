@@ -72,6 +72,7 @@ key.combat_drones.roll_right=Roll Right
 key.combat_drones.switch_weapon=Switch weapon
 key.combat_drones.bomb_sight=Switch camera view
 key.combat_drones.reload=Reload
+key.combat_drones.black_box=Replay last flight
 
 tooltip.combat_drones.hold_shift=Hold SHIFT for details
 tooltip.combat_drones.not_functional=Not functional yet: arrives in a later update.
@@ -631,3 +632,16 @@ subtitles.combat_drones.emp_gun.fire=EMP Gun fires
 subtitles.combat_drones.emp_gun.reload=EMP Gun reloaded
 message.combat_drones.emp.disabled=Knocked out by an EMP: try again in a moment
 message.combat_drones.shot_down=Shot down: it is going down
+
+message.combat_drones.black_box=Black Box: Press %s to replay your last flight.
+message.combat_drones.no_flight=Black Box: No flight recorded in this world yet.
+gui.combat_drones.black_box.title=Black Box
+gui.combat_drones.black_box.speed=%s m/s
+gui.combat_drones.black_box.height=Delta Y %s m
+gui.combat_drones.black_box.path=Path %s m
+gui.combat_drones.black_box.rotate=Drag to rotate
+gui.combat_drones.black_box.profile=Height / Drag to seek
+gui.combat_drones.black_box.keys=Space: Play   < >: 1s
+gui.combat_drones.black_box.pause=Pause
+gui.combat_drones.black_box.play=Play
+gui.combat_drones.black_box.replay=Replay

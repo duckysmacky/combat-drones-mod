@@ -3,6 +3,7 @@ package io.github.duckysmacky.combatdrones.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraftforge.client.settings.IKeyConflictContext;
+import net.minecraftforge.client.settings.KeyConflictContext;
 import org.lwjgl.input.Keyboard;
 
 /**
@@ -47,7 +48,9 @@ public final class DroneKeys {
     /** Stinger and EMP Gun: load a round. Read by its key state, so it works even when another mod's binding takes the press. */
     public static final KeyBinding RELOAD = new KeyBinding("key.combat_drones.reload", HOLDING_LAUNCHER, Keyboard.KEY_R, CATEGORY);
 
-    static final KeyBinding[] ALL = {TOGGLE_FPV, FLIGHT_MODE, MOTORS, PITCH_FORWARD, PITCH_BACK, ROLL_LEFT, ROLL_RIGHT, SWITCH_WEAPON, BOMB_SIGHT, RELOAD};
+    public static final KeyBinding BLACK_BOX = new KeyBinding("key.combat_drones.black_box", KeyConflictContext.IN_GAME, Keyboard.KEY_K, CATEGORY);
+
+    static final KeyBinding[] ALL = {TOGGLE_FPV, FLIGHT_MODE, MOTORS, PITCH_FORWARD, PITCH_BACK, ROLL_LEFT, ROLL_RIGHT, SWITCH_WEAPON, BOMB_SIGHT, RELOAD, BLACK_BOX};
 
     private DroneKeys() {
     }
