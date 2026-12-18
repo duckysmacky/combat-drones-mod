@@ -118,6 +118,12 @@ public final class PilotController {
         return signalQuality;
     }
 
+    /** 0..1 of the link left before it drops: the fiber on the spool for fiber-optic types, else the signal quality. */
+    public static double getLinkLeft() {
+        DroneType type = drone == null ? null : drone.getDroneType();
+        return type != null && type.isFiberOptic() ? drone.getFiberLeft(type) : signalQuality;
+    }
+
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.START) {
@@ -157,7 +163,7 @@ public final class PilotController {
         // The pilot rides the drone; signal runs from their body
         Vec3d home = RemoteController.getDroneHome();
         signalDistance = home != null ? drone.getDistance(home.x, home.y, home.z) : player.getDistance(drone);
-        signalQuality = type == null ? 0 : DroneSystems.signalQuality(signalDistance, type.getSignalRange());
+        signalQuality = type == null ? 0 : type.isFiberOptic() ? 1 : DroneSystems.signalQuality(signalDistance, type.getSignalRange());
         warningBeeps();
         sequence++;
         // Predicted in the drone's own update later this tick, after vanilla saves prevPos for interpolation
@@ -327,9 +333,10 @@ public final class PilotController {
 
     /** Goggle warning tones: faster beeps as signal fades, a double low-battery beep every 2 s. */
     private static void warningBeeps() {
-        if (signalQuality < LOW_SIGNAL_BEEP) {
+        double link = getLinkLeft();
+        if (link < LOW_SIGNAL_BEEP) {
             // From every 20 ticks at the threshold down to every 4 ticks at the edge of range
-            int interval = 4 + (int) (signalQuality / LOW_SIGNAL_BEEP * 16);
+            int interval = 4 + (int) (link / LOW_SIGNAL_BEEP * 16);
             if (++beepTimer >= interval) {
                 beepTimer = 0;
                 beep(1.0F);

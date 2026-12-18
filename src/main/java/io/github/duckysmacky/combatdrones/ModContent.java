@@ -80,7 +80,7 @@ public final class ModContent {
     };
 
     /** Hand-flown, then ramp-launched drones in this order; types not listed go last in their group. */
-    private static final List<String> DRONE_TAB_ORDER = Arrays.asList("racer_drone", "standard_drone", "recon_drone", "dji_drone",
+    private static final List<String> DRONE_TAB_ORDER = Arrays.asList("racer_drone", "standard_drone", "recon_drone", "fiber_drone", "dji_drone",
             "loitering_light", "loitering_heavy", "rocket_plane", "bullet_plane", "gunship", "stealth_bomber", "recon_uav", "cruise_missile");
 
     /**

@@ -353,6 +353,24 @@ public final class RemoteSessions {
         return null;
     }
 
+    /** Whether this body's pilot flies over a fiber: nothing is transmitted, so no radio static and nothing to detect. */
+    public static boolean isRadioSilent(EntityPilotBody body) {
+        for (Session session : SESSIONS.values()) {
+            if (session.body == body && session.vehicle instanceof EntityHandFlownDrone) {
+                DroneType type = ((EntityHandFlownDrone) session.vehicle).getDroneType();
+                return type != null && type.isFiberOptic();
+            }
+        }
+        return false;
+    }
+
+    /** The body standing in for a player in a session, or null. */
+    @Nullable
+    static EntityPilotBody bodyOf(EntityPlayer player) {
+        Session session = SESSIONS.get(player.getUniqueID());
+        return session == null ? null : session.body;
+    }
+
     static boolean hasBody(EntityPilotBody body) {
         for (Session session : SESSIONS.values()) {
             if (session.body == body) {

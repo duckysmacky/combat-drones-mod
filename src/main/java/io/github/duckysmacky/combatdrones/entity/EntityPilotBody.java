@@ -90,7 +90,7 @@ public class EntityPilotBody extends EntityLivingBase {
                 ForgeChunkManager.forceChunk(chunkTicket, new ChunkPos(MathHelper.floor(posX) >> 4, MathHelper.floor(posZ) >> 4));
             }
         }
-        if (ModConfig.pilotHintEnabled) {
+        if (ModConfig.pilotHintEnabled && !RemoteSessions.isRadioSilent(this)) {
             giveAwayPilot();
         }
     }

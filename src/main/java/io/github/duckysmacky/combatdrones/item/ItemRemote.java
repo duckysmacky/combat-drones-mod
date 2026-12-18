@@ -3,12 +3,20 @@ package io.github.duckysmacky.combatdrones.item;
 import io.github.duckysmacky.combatdrones.client.DroneKeys;
 import io.github.duckysmacky.combatdrones.client.Tooltips;
 import net.minecraft.client.resources.I18n;
+import io.github.duckysmacky.combatdrones.entity.EntityHandFlownDrone;
 import net.minecraft.client.util.ITooltipFlag;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.EnumActionResult;
+import net.minecraft.util.EnumHand;
+import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.util.text.TextFormatting;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 
@@ -36,6 +44,23 @@ public class ItemRemote extends Item {
         tag.setUniqueId(TAG_DRONE, droneId);
         tag.setString(TAG_DRONE_NAME, droneTranslationKey);
         stack.setTagCompound(tag);
+    }
+
+    /** Shift + right-click in the air: let go of a fiber-optic drone's fiber where you stand. */
+    @Override
+    public ActionResult<ItemStack> onItemRightClick(World world, EntityPlayer player, EnumHand hand) {
+        ItemStack stack = player.getHeldItem(hand);
+        UUID linked = getLinkedDrone(stack);
+        if (world.isRemote || !player.isSneaking() || linked == null) {
+            return new ActionResult<>(EnumActionResult.PASS, stack);
+        }
+        Entity drone = ((WorldServer) world).getEntityFromUuid(linked);
+        String message = drone instanceof EntityHandFlownDrone ? ((EntityHandFlownDrone) drone).letGoOfFiber(player) : null;
+        if (message == null) {
+            return new ActionResult<>(EnumActionResult.PASS, stack);
+        }
+        player.sendStatusMessage(new TextComponentTranslation(message), true);
+        return new ActionResult<>(EnumActionResult.SUCCESS, stack);
     }
 
     @Override

@@ -185,6 +185,18 @@ class DroneTypeTest {
     }
 
     @Test
+    void fiberReplacesSignalRange() {
+        DroneType fiber = parse(RACER.replace("\"signalRange\": 96", "\"fiberLength\": 640"));
+        assertTrue(fiber.isFiberOptic());
+        assertTrue(fiber.numericStats().containsKey("fiberLength"));
+        assertFalse(fiber.numericStats().containsKey("signalRange"));
+
+        assertFalse(parse(RACER).isFiberOptic());
+        assertFalse(parse(RACER).numericStats().containsKey("fiberLength"));
+        assertThrows(IllegalArgumentException.class, () -> parse(RACER.replace("\"signalRange\": 96,", "")));
+    }
+
+    @Test
     void payloadSlotsNeedAPayloadKind() {
         assertThrows(IllegalArgumentException.class, () -> parse(RACER.replace("{", "{ \"payloadCapacity\": 1,")));
         DroneType withBombs = parse(RACER.replace("{", "{ \"payloadCapacity\": 1, \"payload\": \"BOMB\","));

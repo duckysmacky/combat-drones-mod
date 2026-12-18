@@ -12,6 +12,7 @@ import io.github.duckysmacky.combatdrones.item.ItemRemote;
 import io.github.duckysmacky.combatdrones.network.DroneStatePacket;
 import io.github.duckysmacky.combatdrones.network.ModNetwork;
 import io.github.duckysmacky.combatdrones.physics.DroneSystems;
+import io.github.duckysmacky.combatdrones.physics.FiberLine;
 import io.github.duckysmacky.combatdrones.physics.HandFlownFlight;
 import io.github.duckysmacky.combatdrones.type.BatteryPack;
 import io.github.duckysmacky.combatdrones.type.BombType;
@@ -34,6 +35,7 @@ import net.minecraft.util.EnumHand;
 import net.minecraft.util.SoundCategory;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
@@ -91,8 +93,15 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     private static final DataParameter<Integer> LOCK_MAX = EntityDataManager.createKey(EntityHandFlownDrone.class, DataSerializers.VARINT);
     private static final DataParameter<Integer> LOCK_CHARGES = EntityDataManager.createKey(EntityHandFlownDrone.class, DataSerializers.VARINT);
     private static final DataParameter<Integer> LOCK_READY_TICK = EntityDataManager.createKey(EntityHandFlownDrone.class, DataSerializers.VARINT);
+    /** Fiber-optic types: whole blocks of fiber off the spool, for the HUD. */
+    private static final DataParameter<Integer> FIBER_USED = EntityDataManager.createKey(EntityHandFlownDrone.class, DataSerializers.VARINT);
     private static final SyncedLockCharges.Keys LOCK_KEYS = new SyncedLockCharges.Keys(LOCK_MAX, LOCK_CHARGES, LOCK_READY_TICK, LOCK_RELOAD_LENGTH);
     private static final String OUT_OF_RANGE = "message.combat_drones.out_of_range";
+    private static final String FIBER_CUT = "message.combat_drones.fiber_cut";
+    /** Blocks from the drone (first flight) or the fiber's loose end (later ones) within which a pilot can plug in. */
+    private static final double FIBER_PLUG_RANGE = 16;
+    /** Height of the fiber's end over the pilot's feet. */
+    private static final double FIBER_PLUG_HEIGHT = 1;
     /** Inputs the server holds ahead of simulation; anything beyond this is dropped (per-drone rate limit). */
     private static final int MAX_QUEUED_INPUTS = 3;
     private final ChunkAnchor anchor = new ChunkAnchor(this);
@@ -127,6 +136,17 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     @Nullable
     private HandFlownFlight.Input driftInput;
     protected int lastProcessedSequence;
+    /** Server, fiber-optic types: the fiber laid since the first flight, null before it. */
+    @Nullable
+    private FiberLine fiber;
+    /** The fiber is severed for good: this drone can't be flown until it's picked up and set down with a fresh spool. */
+    private boolean fiberCut;
+    /** The owner holds the fiber's end, and it follows them; otherwise it lies loose where they let go. */
+    private boolean fiberHeld;
+    /** Server: where the owner last held the fiber's end, and what it's attached to (their body while they fly), or -1. */
+    @Nullable
+    private Vec3d fiberPlug;
+    private int fiberAnchorId = -1;
 
     public float prevRoll;
 
@@ -170,6 +190,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         dataManager.register(FLIGHT_THROTTLE, 0.0F);
         dataManager.register(HEALTH_FRACTION, 1.0F);
         dataManager.register(PAYLOAD, 0);
+        dataManager.register(FIBER_USED, 0);
         LOCK_KEYS.register(dataManager);
     }
 
@@ -258,6 +279,11 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         return dataManager.get(ROLL);
     }
 
+    /** 0..1 of the fiber left on the spool (fiber-optic types). */
+    public double getFiberLeft(DroneType type) {
+        return Math.max(0, 1 - dataManager.get(FIBER_USED) / type.getFiberLength());
+    }
+
     public int getPayloadCount() {
         return dataManager.get(PAYLOAD) & 0xFF;
     }
@@ -334,7 +360,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         if (pilot != null) {
             String problem = checkPilot(pilot);
             if (problem != null) {
-                clearPilot(problem.equals(OUT_OF_RANGE) ? LinkLoss.SIGNAL : LinkLoss.OTHER);
+                clearPilot(problem.equals(OUT_OF_RANGE) ? LinkLoss.SIGNAL : problem.equals(FIBER_CUT) ? LinkLoss.FIBER : LinkLoss.OTHER);
             }
         }
         HandFlownFlight.Input input = nextInput();
@@ -365,6 +391,9 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
             charge = Math.max(0, charge - DroneSystems.drainPerTick(type.getDrainRatePerTick(), thrust));
         }
         applyStepToEntity(type);
+        if (fiber != null && !isDead) {
+            payOutFiber(type);
+        }
         // While its motors run it stays loaded, so a drone left flying far away (pilot gone, signal lost) keeps
         // flying, draining its battery, and stays reachable; once they stop, its chunk can unload normally
         if (input.motorsOn && !isDead) {
@@ -375,6 +404,88 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         if (pilot != null && !isDead) {
             ModNetwork.CHANNEL.sendTo(new DroneStatePacket(this, lastProcessedSequence), pilot);
         }
+    }
+
+    private void payOutFiber(DroneType type) {
+        FiberServer.track(this, fiber);
+        long now = world.getTotalWorldTime();
+        Vec3d plug = followOwner();
+        fiber.extendTo(posX, posY, posZ, type.getFiberLength(), now, this::groundBelow);
+        if (plug != null) {
+            fiber.extendFrom(plug.x, plug.y, plug.z, type.getFiberLength(), now, this::groundBelow);
+        }
+        double used = fiber.usedAt(new double[]{posX, posY, posZ}, plug == null ? null : new double[]{plug.x, plug.y, plug.z});
+        dataManager.set(FIBER_USED, (int) used);
+        if (used >= type.getFiberLength()) {
+            FiberServer.tearOff(this);
+        }
+    }
+
+    private double groundBelow(double x, double y, double z) {
+        RayTraceResult hit = world.rayTraceBlocks(new Vec3d(x, y, z), new Vec3d(x, 0, z), true, true, false);
+        return hit == null ? 0 : hit.hitVec.y + 0.04;
+    }
+
+    /** Server: the held end of the fiber moves with the owner (their body while they fly); it drops if they die or leave. */
+    @Nullable
+    private Vec3d followOwner() {
+        if (!fiberHeld) {
+            return null;
+        }
+        EntityPlayer player = owner == null ? null : world.getPlayerEntityByUUID(owner);
+        if (player == null || !player.isEntityAlive()) {
+            dropFiber();
+            return null;
+        }
+        Vec3d home = RemoteSessions.homeOf(player);
+        Entity body = RemoteSessions.bodyOf(player);
+        fiberPlug = (home != null ? home : player.getPositionVector()).add(0, FIBER_PLUG_HEIGHT, 0);
+        fiberAnchorId = (body != null ? body : player).getEntityId();
+        return fiberPlug;
+    }
+
+    /** Server: where the owner holds the fiber's end, or null if it lies loose. */
+    @Nullable
+    Vec3d getFiberPlug() {
+        return fiberHeld ? fiberPlug : null;
+    }
+
+    /** Server: the entity holding the fiber's end, or -1. */
+    int getFiberAnchorId() {
+        return fiberHeld && fiberPlug != null ? fiberAnchorId : -1;
+    }
+
+    /** The end of the fiber falls where it was held. */
+    private void dropFiber() {
+        if (fiberHeld && fiber != null && fiberPlug != null) {
+            fiber.dropFirst(fiberPlug.x, fiberPlug.y, fiberPlug.z, world.getTotalWorldTime(), this::groundBelow);
+        }
+        fiberHeld = false;
+    }
+
+    /**
+     * Server: Shift + right-click with the linked remote. The owner lets go of the fiber where they stand, so it stops
+     * following them. Returns the message to show, or null if this isn't a fiber-optic drone.
+     */
+    @Nullable
+    public String letGoOfFiber(EntityPlayer player) {
+        DroneType type = getDroneType();
+        if (type == null || !type.isFiberOptic() || !isOwnedBy(player)) {
+            return null;
+        }
+        if (!fiberHeld || fiber == null) {
+            return "message.combat_drones.fiber_not_held";
+        }
+        followOwner();
+        dropFiber();
+        return "message.combat_drones.fiber_dropped";
+    }
+
+    /** Server: the fiber was severed; the next pilot check drops the link. */
+    void onFiberCut() {
+        dropFiber();
+        fiber = null;
+        fiberCut = true;
     }
 
     /**
@@ -485,6 +596,9 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         }
         // Signal runs from where the pilot stands: their body (home) while flying, since they ride the drone
         Vec3d home = RemoteSessions.homeOf(player);
+        if (type.isFiberOptic()) {
+            return checkFiber(home != null ? home : player.getPositionVector());
+        }
         double distanceSq = home != null ? getDistanceSq(home.x, home.y, home.z) : getDistanceSq(player);
         if (distanceSq > type.getSignalRange() * type.getSignalRange()) {
             return OUT_OF_RANGE;
@@ -492,8 +606,29 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         return null;
     }
 
+    /** A fiber has no range to check, but the pilot has to sit where it is plugged in. */
+    @Nullable
+    private String checkFiber(Vec3d home) {
+        if (fiberCut) {
+            return FIBER_CUT;
+        }
+        if (fiber == null) {
+            return getDistanceSq(home.x, home.y, home.z) > FIBER_PLUG_RANGE * FIBER_PLUG_RANGE ? "message.combat_drones.fiber_too_far" : null;
+        }
+        FiberLine.Node end = fiber.first();
+        boolean reaches = fiberHeld || home.squareDistanceTo(end.x, end.restY, end.z) <= FIBER_PLUG_RANGE * FIBER_PLUG_RANGE;
+        return reaches ? null : "message.combat_drones.fiber_end_too_far";
+    }
+
     private void setPilot(EntityPlayerMP player) {
         pilot = player;
+        DroneType type = getDroneType();
+        if (type != null && type.isFiberOptic()) {
+            if (fiber == null) {
+                fiber = new FiberLine(player.posX, player.posY + FIBER_PLUG_HEIGHT, player.posZ, world.getTotalWorldTime(), this::groundBelow);
+            }
+            fiberHeld = true;
+        }
         driftInput = null;
         inputQueue.clear();
         // Until the pilot's first input arrives, keep doing what the drone was already doing
@@ -508,14 +643,16 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         NONE,
         /** Flew out of range: "signal lost". */
         SIGNAL,
+        /** The fiber was cut, or ran out. */
+        FIBER,
         /** Goggles off, remote put away, death, logout: "link lost". */
         OTHER
     }
 
     private void clearPilot(LinkLoss reason) {
         if (pilot != null && reason != LinkLoss.NONE) {
-            pilot.sendStatusMessage(new TextComponentTranslation(reason == LinkLoss.SIGNAL
-                    ? "message.combat_drones.signal_lost" : "message.combat_drones.link_lost"), true);
+            pilot.sendStatusMessage(new TextComponentTranslation(reason == LinkLoss.SIGNAL ? "message.combat_drones.signal_lost"
+                    : reason == LinkLoss.FIBER ? "message.combat_drones.fiber_lost" : "message.combat_drones.link_lost"), true);
         }
         // However the link ends, the drone carries on with the current motion rather than parking in hover.
         // DJI mouse yaw is a momentary turn, not a held stick: don't let a drifting drone spin forever
@@ -542,6 +679,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     public void setDead() {
         if (!world.isRemote) {
             RemoteSessions.onUnitRemoved(this); // pilot back to their body before any explosion
+            dropFiber();
             anchor.release();
         }
         super.setDead();
@@ -1090,6 +1228,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     }
 
     private void pickUp(EntityPlayer player) {
+        FiberServer.reelIn(this);
         world.playSound(null, posX, posY, posZ, ModSounds.DRONE_PICKUP, SoundCategory.PLAYERS, 1.0F, 1.0F);
         setDead();
         Item droneItem = getDroneItem();
@@ -1149,6 +1288,12 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         compound.setDouble("VX", flightState.velocity.x);
         compound.setDouble("VY", flightState.velocity.y);
         compound.setDouble("VZ", flightState.velocity.z);
+        compound.setBoolean("FiberCut", fiberCut);
+        compound.setBoolean("FiberHeld", fiberHeld);
+        if (fiber != null) {
+            compound.setIntArray("Fiber", fiber.save());
+            compound.setInteger("FiberDimension", world.provider.getDimension());
+        }
     }
 
     @Override
@@ -1175,5 +1320,11 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         }
         dataManager.set(MOTORS_ON, compound.getBoolean("MotorsOn"));
         flightState.velocity.set(compound.getDouble("VX"), compound.getDouble("VY"), compound.getDouble("VZ"));
+        fiber = FiberLine.load(compound.getIntArray("Fiber"));
+        fiberCut = compound.getBoolean("FiberCut");
+        fiberHeld = compound.getBoolean("FiberHeld");
+        if (fiber != null && compound.getInteger("FiberDimension") != world.provider.getDimension()) {
+            onFiberCut(); // a portal severs it
+        }
     }
 }

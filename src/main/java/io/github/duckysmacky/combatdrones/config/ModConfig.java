@@ -525,7 +525,7 @@ public final class ModConfig {
 
             Map<String, DroneSettings> tables = new LinkedHashMap<>();
             for (DroneType type : DroneTypes.all()) {
-                if (type.getCategory() == DroneType.Category.HAND_FLOWN && (type.isImpactDetonates() || type.isSensor())) {
+                if (type.getCategory() == DroneType.Category.HAND_FLOWN && (type.isImpactDetonates() || type.isSensor() || type.isFiberOptic())) {
                     tables.put(type.getId(), loadDroneTable(defaults, type));
                 }
             }
@@ -911,6 +911,17 @@ public final class ModConfig {
         if (type.isSensor()) {
             parts.add("lock-on from its camera (its own settings, apart from the UAV's)");
             settings.lockOn = loadLockOn(defaults, table, "drone", fallback.lockOn);
+        }
+        if (type.isFiberOptic()) {
+            parts.add("its glass fiber (its length is fiberLength in [drones." + table + "])");
+            settings.fiberLingerSeconds = defaults.number(table + ".fiberLingerSeconds", fallback.fiberLingerSeconds, 0, 3600,
+                    "How long the fiber stays on the ground after it was cut or the drone is gone, in seconds. It leads back to where "
+                            + "the pilot let go of it.");
+            settings.fiberViewRange = defaults.number(table + ".fiberViewRange", fallback.fiberViewRange, 8, 256,
+                    "How far away the fiber can be seen, in blocks. It fades out toward this distance.");
+            settings.fiberSpares = defaults.choice(table + ".fiberSpares", fallback.fiberSpares, SPARES,
+                    "Whose hits and blasts leave the fiber whole: none (anyone can cut it), owner (everyone but the drone's owner) "
+                            + "or team (everyone but the owner and their scoreboard teammates, see general.ignoredTeams).");
         }
         defaults.comment(table, "Hand-flown drone " + table + ": " + String.join(", ", parts) + ". Its flight stats are in [drones."
                 + table + "].");

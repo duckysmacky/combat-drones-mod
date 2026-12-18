@@ -1,0 +1,33 @@
+{
+  // Fiber-Optic Drone: flown over a glass fiber it pays out behind itself, so there's no radio link to fade or to
+  // detect. The spool is heavy (slower than the Standard Drone, but sturdier) and limits the length flown, not the
+  // distance. One Fragmentation Grenade slot, like the Standard Drone.
+  "category": "HAND_FLOWN",
+  "maxSpeed": 1.4,
+  "acceleration": 0.12,
+  "batteryOrFuelCapacity": 2800,
+  "drainRatePerTick": 1.0,
+  "blastPower": 6.0,
+  "payloadCapacity": 1,
+  "maxHP": 30,
+  // Collision box in blocks: the fuselage core, not the wingtips or props
+  "hitboxWidth": 0.5,
+  "hitboxHeight": 0.3,
+  // Blocks of fiber on the spool; replaces signalRange
+  "fiberLength": 1000,
+  "impactDetonates": true,
+  "motorSoundRange": 60,
+  // Engine loops by distance (fractions of motorSoundRange): close, mid, far
+  "sound": {
+    "crossfade": 0.2,
+    "volume": 0.7,
+    "bands": [
+      {"event": "engine.quad.near", "until": 0.3},
+      {"event": "engine.quad.mid", "until": 0.65},
+      {"event": "engine.quad.far", "until": 1.0}
+    ]
+  },
+  "defaultBattery": "STANDARD",
+  "controlScheme": "FPV",
+  "payload": "GRENADE"
+}

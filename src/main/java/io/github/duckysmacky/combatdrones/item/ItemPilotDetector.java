@@ -5,6 +5,7 @@ import io.github.duckysmacky.combatdrones.ModSounds;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.entity.EntityPilotBody;
 import io.github.duckysmacky.combatdrones.entity.ReconIntel;
+import io.github.duckysmacky.combatdrones.entity.RemoteSessions;
 import io.github.duckysmacky.combatdrones.entity.Teams;
 import io.github.duckysmacky.combatdrones.network.DetectorPacket;
 import io.github.duckysmacky.combatdrones.network.EffectPacket;
@@ -36,7 +37,7 @@ import java.util.UUID;
 
 /**
  * Pilot Detector: right-click sends out a pulse that finds every enemy flying something remotely (their stand-in body)
- * within range and puts a red dot over the body for a while, seen through walls by the scanner (and teammates with
+ * within range, unless they fly over a fiber, and puts a red dot over the body for a while, seen through walls by the scanner (and teammates with
  * dotsForAllies), live or refreshed every pingIntervalSeconds. Everyone near hears the ping and sees the pulse; each pilot found gets a SCANNED banner.
  */
 @Mod.EventBusSubscriber(modid = CombatDrones.MOD_ID)
@@ -68,7 +69,7 @@ public class ItemPilotDetector extends ItemCharged {
         UUID scanner = player.getUniqueID();
         List<EntityPilotBody> bodies = world.getEntitiesWithinAABB(EntityPilotBody.class, player.getEntityBoundingBox().grow(range),
                 body -> body != null && body.isEntityAlive() && body.getOwner() != null && body.getDistanceSq(player) <= range * range
-                        && !Teams.isTeammate(scanner, body.getOwner()));
+                        && !Teams.isTeammate(scanner, body.getOwner()) && !RemoteSessions.isRadioSilent(body));
         boolean live = pingTicks() <= 0;
         List<IntelPacket.Entry> found = entries(bodies, live);
         int ticks = (int) Math.round(ModConfig.detectorDotSeconds * 20);

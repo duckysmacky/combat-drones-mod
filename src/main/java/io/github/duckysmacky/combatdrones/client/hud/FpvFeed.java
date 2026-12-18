@@ -41,14 +41,15 @@ public final class FpvFeed {
         double speed = drone.getFlightState().velocity.length() * 20;
         double altitude = Widgets.altitudeAboveGround(drone);
         double heading = MathHelper.positiveModulo(drone.rotationYaw + 180, 360); // 0 = north, 90 = east
-        double signal = PilotController.getSignalQuality();
+        double signal = PilotController.getLinkLeft();
         BatteryPack pack = drone.getBatteryPack();
         double battery = drone.getKnownBatteryFraction();
         boolean lowBattery = pack == null || battery < Widgets.LOW;
         boolean armed = drone.areMotorsOn();
         String name = I18n.format("item.combat_drones." + type.getId() + ".name");
         String mode = I18n.format("hud.combat_drones.mode." + PilotController.getMode().name().toLowerCase(Locale.ROOT));
-        String signalText = I18n.format("hud.combat_drones.percent", Ui.percent(signal));
+        String signalText = type.isFiberOptic() ? I18n.format("hud.combat_drones.fiber", Math.round(signal * type.getFiberLength()))
+                : I18n.format("hud.combat_drones.percent", Ui.percent(signal));
         String distance = I18n.format("hud.combat_drones.metres", Math.round(PilotController.getSignalDistance()));
         OsdFont.Icon signalIcon = OsdFont.Icon.values()[OsdFont.Icon.SIGNAL_4.ordinal()
                 + (signal >= 0.75 ? 0 : signal >= 0.5 ? 1 : signal >= LOW_SIGNAL ? 2 : signal > 0.1 ? 3 : 4)];
@@ -151,7 +152,7 @@ public final class FpvFeed {
             warningY = Widgets.warning("hud.combat_drones.warning.low_battery", centerX, warningY);
         }
         if (signal < LOW_SIGNAL) {
-            Widgets.warning("hud.combat_drones.warning.low_signal", centerX, warningY);
+            Widgets.warning(type.isFiberOptic() ? "hud.combat_drones.warning.low_fiber" : "hud.combat_drones.warning.low_signal", centerX, warningY);
         }
     }
 

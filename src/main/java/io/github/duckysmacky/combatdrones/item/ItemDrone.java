@@ -153,7 +153,9 @@ public class ItemDrone extends Item {
             return;
         }
         if (handFlown) {
-            tooltip.add(TextFormatting.YELLOW + I18n.format("tooltip.combat_drones.drone.range", Math.round(type.getSignalRange())));
+            tooltip.add(TextFormatting.YELLOW + (type.isFiberOptic()
+                    ? I18n.format("tooltip.combat_drones.drone.fiber_length", Math.round(type.getFiberLength()))
+                    : I18n.format("tooltip.combat_drones.drone.range", Math.round(type.getSignalRange()))));
             tooltip.add(TextFormatting.YELLOW + I18n.format("tooltip.combat_drones.drone.default_battery",
                     I18n.format("item.combat_drones." + type.getDefaultBattery().itemName() + ".name")));
         }
@@ -175,6 +177,9 @@ public class ItemDrone extends Item {
                     I18n.format("tooltip.combat_drones.payload." + type.getPayload().name().toLowerCase(Locale.ROOT))));
         } else if (handFlown && type.isImpactDetonates()) {
             tooltip.add(TextFormatting.GRAY + I18n.format("tooltip.combat_drones.drone.no_payload"));
+        }
+        if (type.isFiberOptic()) {
+            Tooltips.addDetails("tooltip.combat_drones.drone.fiber", tooltip);
         }
         if (type.getControlScheme() == DroneType.ControlScheme.DJI) {
             Tooltips.addDetails("tooltip.combat_drones.drone.setup_dji", tooltip,

@@ -67,8 +67,10 @@ public final class DroneType {
     /** Hand-flown only, when payloadCapacity > 0: what goes in the slots. */
     private PayloadKind payload;
     private float maxHP;
-    /** Hand-flown only: blocks from the pilot before the link drops. */
+    /** Hand-flown only: blocks from the pilot before the link drops. Not used by fiber-optic types. */
     private double signalRange;
+    /** Hand-flown only: blocks of glass fiber on the spool. Above 0 it flies over the fiber instead of a radio link. */
+    private double fiberLength;
     /** Hand-flown only: the pack size this airframe is designed around (shown in its tooltip). */
     private BatteryPack defaultBattery;
     /** Blocks from which the motor can be heard. Drones are meant to be loud: hearing one is the counterplay. */
@@ -139,7 +141,8 @@ public final class DroneType {
                 continue;
             }
             String name = entry.getKey();
-            if ((name.equals("signalRange") && category != Category.HAND_FLOWN)
+            if ((name.equals("signalRange") && (category != Category.HAND_FLOWN || isFiberOptic()))
+                    || (name.equals("fiberLength") && !isFiberOptic())
                     || ((name.equals("defaultCruiseAltitude") || name.equals("agility") || name.equals("pitchAgility")
                             || name.equals("minLoiterAltitude") || name.equals("minLoiterRadius"))
                             && category != Category.RAMP_AUTOPILOT)
@@ -189,6 +192,7 @@ public final class DroneType {
         require(drainRatePerTick >= 0, "'drainRatePerTick' must be >= 0");
         require(blastPower >= 0, "'blastPower' must be >= 0");
         require(payloadCapacity >= 0, "'payloadCapacity' must be >= 0");
+        require(fiberLength >= 0, "'fiberLength' must be >= 0");
         require(maxHP > 0, "'maxHP' must be > 0");
         require(motorSoundRange >= 0, "'motorSoundRange' must be >= 0");
         if (sound != null) {
@@ -200,7 +204,7 @@ public final class DroneType {
         require(hitboxWidth >= 0.1 && hitboxWidth <= 4, "'hitboxWidth' must be in 0.1..4");
         require(hitboxHeight >= 0.1 && hitboxHeight <= 8, "'hitboxHeight' must be in 0.1..8");
         if (category == Category.HAND_FLOWN) {
-            require(signalRange > 0, "hand-flown types need 'signalRange' > 0");
+            require(signalRange > 0 || fiberLength > 0, "hand-flown types need 'signalRange' or 'fiberLength' > 0");
             require(defaultBattery != null, "hand-flown types need a valid 'defaultBattery' (LIGHT, STANDARD or HEAVY)");
             require(controlScheme != null && controlScheme.isHandFlown(), "hand-flown types need 'controlScheme' FPV or DJI");
             require(payloadCapacity == 0 || payload != null, "hand-flown types with payload slots need 'payload' GRENADE or BOMB");
@@ -280,6 +284,14 @@ public final class DroneType {
 
     public double getSignalRange() {
         return signalRange;
+    }
+
+    public double getFiberLength() {
+        return fiberLength;
+    }
+
+    public boolean isFiberOptic() {
+        return fiberLength > 0;
     }
 
     public BatteryPack getDefaultBattery() {

@@ -7,6 +7,7 @@ import io.github.duckysmacky.combatdrones.network.DetectorPacket;
 import io.github.duckysmacky.combatdrones.network.DroneStatePacket;
 import io.github.duckysmacky.combatdrones.network.EffectPacket;
 import io.github.duckysmacky.combatdrones.network.EngineSoundPacket;
+import io.github.duckysmacky.combatdrones.network.FiberPacket;
 import io.github.duckysmacky.combatdrones.network.GunFirePacket;
 import io.github.duckysmacky.combatdrones.network.IntelPacket;
 import io.github.duckysmacky.combatdrones.network.TabletStatusPacket;
@@ -110,6 +111,10 @@ public final class ClientPacketHandlers {
 
     public static void onStingerState(StingerStatePacket packet) {
         LauncherController.onState(packet.getTargetId(), packet.getProgress());
+    }
+
+    public static void onFiber(FiberPacket packet) {
+        FiberRenderer.accept(packet);
     }
 
     public static void onDroneState(DroneStatePacket packet) {

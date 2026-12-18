@@ -52,6 +52,7 @@ public final class ModNetwork {
         CHANNEL.registerMessage(DetectorPacket.Handler.class, DetectorPacket.class, id++, Side.CLIENT);
         CHANNEL.registerMessage(LauncherInputPacket.Handler.class, LauncherInputPacket.class, id++, Side.SERVER);
         CHANNEL.registerMessage(StingerStatePacket.Handler.class, StingerStatePacket.class, id++, Side.CLIENT);
+        CHANNEL.registerMessage(FiberPacket.Handler.class, FiberPacket.class, id++, Side.CLIENT);
     }
 
     /** After a config reload: everyone gets the new stats right away. */
