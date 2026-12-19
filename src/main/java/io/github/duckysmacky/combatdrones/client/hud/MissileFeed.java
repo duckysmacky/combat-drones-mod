@@ -43,7 +43,7 @@ public final class MissileFeed {
             Ui.textScaled(I18n.format("hud.combat_drones.impact_in", String.format(Locale.ROOT, "%.1f", altitude / sink / 20)), centerX, top - 22, 2,
                     Ui.DANGER);
         }
-        Widgets.ladder(left, centerY, speed * 72, Widgets.SPEED_PIXELS, Widgets.SPEED_TICK, true, Ui.TEXT);
+        Widgets.speedLadder(left, centerY, speed * 20, Ui.TEXT);
         if (altitude >= 0) {
             Widgets.ladder(right, centerY, altitude, Widgets.ALTITUDE_PIXELS, Widgets.ALTITUDE_TICK, false, Ui.TEXT);
         }

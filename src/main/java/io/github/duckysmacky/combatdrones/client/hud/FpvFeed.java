@@ -61,22 +61,22 @@ public final class FpvFeed {
         int payloadColor = drone.getPayloadCount() > 0 ? Ui.WARN : Ui.DIM;
 
         if (feed == Feed.DIGITAL) {
-            // Status strip: flight mode, craft, link and battery
+            // Status strip: flight mode, craft and battery
             Ui.panel(left, top - 34, Widgets.HALF_WIDTH * 2, 13);
             Ui.text(armed ? mode : I18n.format("hud.combat_drones.disarmed"), left + 4, top - 31, armed ? Ui.OK : Ui.WARN);
             Ui.textCentered(name, centerX, top - 31, Ui.DIM);
             Ui.labelledRight(batteryIcon, charge, right - 4, top - 31, lowBattery ? Ui.DANGER : Ui.TEXT);
-            Ui.labelledRight(signalIcon, signalText, right - 12 - Ui.width(charge) - 10, top - 31, signal < LOW_SIGNAL ? Ui.DANGER : Ui.TEXT);
             Widgets.tape(centerX, top - 12, heading, Ui.TEXT);
+            Ui.labelled(signalIcon, signalText, left + 4, top + 3, signal < LOW_SIGNAL ? Ui.DANGER : Ui.TEXT);
 
-            // Telemetry block: height and distance, horizontal and vertical speed (m/s)
-            Ui.panel(left, bottom - 14, 104, 25);
+            // Telemetry block: height and distance, horizontal and vertical speed
+            Ui.panel(left, bottom - 14, 154, 25);
             Ui.text(I18n.format("hud.combat_drones.dji.height", altitude < 0 ? "---" : String.format(Locale.ROOT, "%.1f", altitude)), left + 4, bottom - 10, Ui.TEXT);
             Ui.text(I18n.format("hud.combat_drones.dji.distance", Math.round(PilotController.getSignalDistance())), left + 56, bottom - 10, Ui.TEXT);
             Ui.text(I18n.format("hud.combat_drones.dji.speed", String.format(Locale.ROOT, "%.1f",
                     Math.hypot(drone.getFlightState().velocity.x, drone.getFlightState().velocity.z) * 20)), left + 4, bottom, Ui.DIM);
             Ui.text(I18n.format("hud.combat_drones.vertical_speed", String.format(Locale.ROOT, "%+.1f", drone.getFlightState().velocity.y * 20)),
-                    left + 56, bottom, Ui.DIM);
+                    left + 80, bottom, Ui.DIM);
 
             // Gimbal scale down the right side: level at the top, straight down at the bottom
             float gimbal = PilotController.getGimbalPitch();
@@ -124,7 +124,7 @@ public final class FpvFeed {
                 Widgets.lockOns(right, Widgets.lockCharges(drone, right, top + Ui.LINE * 2));
             }
 
-            Widgets.ladder(left, centerY, speed * 3.6, Widgets.SPEED_PIXELS, Widgets.SPEED_TICK, true, Ui.TEXT);
+            Widgets.speedLadder(left, centerY, speed, Ui.TEXT);
             if (altitude >= 0) {
                 Widgets.ladder(right, centerY, altitude, Widgets.ALTITUDE_PIXELS, Widgets.ALTITUDE_TICK, false, Ui.TEXT);
             }

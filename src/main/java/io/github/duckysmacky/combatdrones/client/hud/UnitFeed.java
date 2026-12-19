@@ -37,7 +37,7 @@ public final class UnitFeed {
         int top = centerY - Widgets.HALF_HEIGHT;
         int bottom = centerY + Widgets.HALF_HEIGHT;
 
-        double speed = unit.getSyncedSpeed() * 72;
+        double speed = unit.getSyncedSpeed() * 20;
         double altitude = Widgets.altitudeAboveGround(unit);
         double heading = MathHelper.positiveModulo(unit.rotationYaw + 180, 360);
         double fuel = unit.getFuelFraction();
@@ -158,7 +158,7 @@ public final class UnitFeed {
         states(unit, left, top + Ui.LINE, green);
         Ui.labelledRight(OsdFont.Icon.FUEL, fuelText, right, top, fuelColor == Ui.TEXT ? green : fuelColor);
         Widgets.marks(right, top + Ui.LINE);
-        Widgets.ladder(left, centerY, speed, Widgets.SPEED_PIXELS, Widgets.SPEED_TICK, true, green);
+        Widgets.speedLadder(left, centerY, speed, green);
         if (altitude >= 0) {
             Widgets.ladder(right, centerY, altitude, Widgets.ALTITUDE_PIXELS, Widgets.ALTITUDE_TICK, false, green);
         }
@@ -186,7 +186,7 @@ public final class UnitFeed {
         Ui.text(mode, left, top, Ui.TEXT);
         Ui.text(I18n.format("hud.combat_drones.zoom", RemoteController.getZoom()), left, top + Ui.LINE, Ui.TEXT);
         Ui.labelled(OsdFont.Icon.ALTITUDE, I18n.format("hud.combat_drones.metres", Widgets.number(altitude)), left, top + Ui.LINE * 2, Ui.DIM);
-        Ui.labelled(OsdFont.Icon.SPEED, I18n.format("hud.combat_drones.kmh", Math.round(speed)), left, top + Ui.LINE * 3, Ui.DIM);
+        Ui.labelled(OsdFont.Icon.SPEED, I18n.format("hud.combat_drones.blocks_per_second", Math.round(speed)), left, top + Ui.LINE * 3, Ui.DIM);
         Ui.labelledRight(OsdFont.Icon.FUEL, fuelText, right, top, fuelColor);
         Ui.labelledRight(OsdFont.Icon.HEALTH, healthText, right, top + Ui.LINE, healthColor);
         Widgets.marks(right, top + Ui.LINE * 2);
@@ -244,7 +244,7 @@ public final class UnitFeed {
         Ui.text(I18n.format("hud.combat_drones.mode.bombsight"), left, top, Ui.TEXT);
         Ui.text(I18n.format("hud.combat_drones.zoom", RemoteController.getZoom()), left, top + Ui.LINE, Ui.TEXT);
         Ui.labelled(OsdFont.Icon.ALTITUDE, I18n.format("hud.combat_drones.metres", Widgets.number(altitude)), left, top + Ui.LINE * 2, Ui.DIM);
-        Ui.labelled(OsdFont.Icon.SPEED, I18n.format("hud.combat_drones.kmh", Math.round(speed)), left, top + Ui.LINE * 3, Ui.DIM);
+        Ui.labelled(OsdFont.Icon.SPEED, I18n.format("hud.combat_drones.blocks_per_second", Math.round(speed)), left, top + Ui.LINE * 3, Ui.DIM);
         Ui.text(I18n.format("hud.combat_drones.heading", Math.round(heading)), left, top + Ui.LINE * 4, Ui.DIM);
         Ui.labelledRight(OsdFont.Icon.FUEL, fuelText, right, top, fuelColor);
         Ui.labelledRight(OsdFont.Icon.HEALTH, healthText, right, top + Ui.LINE, healthColor);
@@ -270,7 +270,7 @@ public final class UnitFeed {
         Ui.text(I18n.format("hud.combat_drones.feed.recon"), left + 4, top - 31, Ui.OK);
         Ui.textCentered(I18n.format("hud.combat_drones.heading", Math.round(heading)), centerX - 24, top - 31, Ui.TEXT);
         Ui.textCentered(I18n.format("hud.combat_drones.altitude", Widgets.number(altitude)), centerX + 34, top - 31, Ui.TEXT);
-        Ui.textRight(I18n.format("hud.combat_drones.kmh", Math.round(speed)), right - 4, top - 31, Ui.TEXT);
+        Ui.textRight(I18n.format("hud.combat_drones.blocks_per_second", Math.round(speed)), right - 4, top - 31, Ui.TEXT);
         Widgets.tape(centerX, top - 12, heading, Ui.TEXT);
 
         Ui.panel(left, bottom + 14, width, 13);
@@ -307,7 +307,7 @@ public final class UnitFeed {
         Ui.labelledRight(OsdFont.Icon.FUEL, fuelText, right, top, fuelColor);
         Ui.labelledRight(OsdFont.Icon.HEALTH, healthText, right, top + Ui.LINE, healthColor);
         Widgets.marks(right, top + Ui.LINE * 2);
-        Ui.labelled(OsdFont.Icon.SPEED, I18n.format("hud.combat_drones.kmh", Math.round(speed)), left, bottom + 16, Ui.TEXT);
+        Ui.labelled(OsdFont.Icon.SPEED, I18n.format("hud.combat_drones.blocks_per_second", Math.round(speed)), left, bottom + 16, Ui.TEXT);
         Ui.labelled(OsdFont.Icon.ALTITUDE, I18n.format("hud.combat_drones.metres", Widgets.number(altitude)), left, bottom + 16 + Ui.LINE, Ui.TEXT);
 
         Ui.brackets(centerX, centerY, 16, 16, 5, Ui.TEXT);
@@ -337,7 +337,7 @@ public final class UnitFeed {
         states(unit, left, top + Ui.LINE, Ui.TEXT);
         Ui.labelledRight(OsdFont.Icon.HEALTH, healthText, right, top, healthColor);
         Widgets.marks(right, top + Ui.LINE);
-        Ui.labelled(OsdFont.Icon.SPEED, I18n.format("hud.combat_drones.kmh", Math.round(speed)), left, bottom + 16, Ui.TEXT);
+        Ui.labelled(OsdFont.Icon.SPEED, I18n.format("hud.combat_drones.blocks_per_second", Math.round(speed)), left, bottom + 16, Ui.TEXT);
         Ui.labelledRight(OsdFont.Icon.ALTITUDE, I18n.format("hud.combat_drones.metres", Widgets.number(altitude)), right, bottom + 16, Ui.TEXT);
         if (RemoteController.isStickControl()) {
             Ui.labelled(OsdFont.Icon.THROTTLE, I18n.format("hud.combat_drones.percent", Ui.percent(RemoteController.getThrottle())), left,

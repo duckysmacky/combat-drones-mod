@@ -32,8 +32,8 @@ public final class Widgets {
     private static final int MAX_LISTED_LOCK_ONS = 4;
     public static final double LOW = 0.2;
     /** Speed and altitude ladder scales: pixels per unit, tick spacing. */
-    public static final double SPEED_PIXELS = 1.5;
-    public static final int SPEED_TICK = 10;
+    private static final double SPEED_PIXELS = 5;
+    private static final int SPEED_TICK = 3;
     public static final double ALTITUDE_PIXELS = 3;
     public static final int ALTITUDE_TICK = 5;
 
@@ -93,11 +93,29 @@ public final class Widgets {
         }
     }
 
+    public static void speedLadder(int x, int centerY, double speed, int color) {
+        ladderTicks(x, centerY, speed, SPEED_PIXELS, SPEED_TICK, true, color);
+        Ui.text(I18n.format("hud.combat_drones.blocks_per_second", String.format(Locale.ROOT, "%.1f", speed)),
+                x, centerY + LADDER_HALF_HEIGHT + 4, color);
+    }
+
     /**
      * Vertical tape centred on the current value. Labels sit on the outside of the tape; the current value is boxed
      * at the centre line, pointing inwards.
      */
     public static void ladder(int x, int centerY, double value, double pixelsPerUnit, int tick, boolean onLeft, int color) {
+        ladderTicks(x, centerY, value, pixelsPerUnit, tick, onLeft, color);
+        String current = String.valueOf(Math.round(value));
+        int boxWidth = Ui.width(current) + 7;
+        int boxX = onLeft ? x : x - boxWidth;
+        Ui.rect(boxX, centerY - 6, boxX + boxWidth, centerY + 6, Ui.SHADE);
+        Ui.outline(boxX, centerY - 6, boxWidth, 12, color);
+        Ui.text(current, boxX + 4, centerY - 3, color);
+        int arrowX = onLeft ? boxX + boxWidth + 2 : boxX - 4;
+        Ui.block(arrowX, centerY - 1, arrowX + 2, centerY + 1, color);
+    }
+
+    private static void ladderTicks(int x, int centerY, double value, double pixelsPerUnit, int tick, boolean onLeft, int color) {
         int visible = (int) (LADDER_HALF_HEIGHT / pixelsPerUnit);
         int first = (int) Math.floor((value - visible) / tick) * tick;
         for (int mark = first; mark <= value + visible; mark += tick) {
@@ -118,14 +136,6 @@ public final class Widgets {
                 }
             }
         }
-        String current = String.valueOf(Math.round(value));
-        int boxWidth = Ui.width(current) + 7;
-        int boxX = onLeft ? x : x - boxWidth;
-        Ui.rect(boxX, centerY - 6, boxX + boxWidth, centerY + 6, Ui.SHADE);
-        Ui.outline(boxX, centerY - 6, boxWidth, 12, color);
-        Ui.text(current, boxX + 4, centerY - 3, color);
-        int arrowX = onLeft ? boxX + boxWidth + 2 : boxX - 4;
-        Ui.block(arrowX, centerY - 1, arrowX + 2, centerY + 1, color);
     }
 
     /** The plain aiming mark: a gapped cross with a dot. */
