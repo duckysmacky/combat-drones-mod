@@ -28,7 +28,7 @@ import java.util.UUID;
  * thin targets at speed. Blast power and direct-hit damage are fixed when it's fired, so a config reload mid-flight
  * doesn't change it.
  *
- * <p>A Stinger missile is the same thing given a target ({@link #home}): it steers after it ({@link MissileGuidance}),
+ * <p>An anti-air missile is the same thing given a target ({@link #home}): it makes one pass ({@link MissileGuidance}),
  * goes off when it passes close by, and its direct damage only counts against aircraft. EMP fields knock it out
  * ({@link Emp}): disabled, it stops homing for good and falls ({@code [state.emped]}) until its warhead goes off on
  * whatever it hits, with no direct damage.
@@ -95,10 +95,10 @@ public class EntityRocket extends Entity implements ChunkAnchor.Holder {
     private UUID owner;
     private int age;
     private int lifetime = LIFETIME_TICKS;
-    /** What a guided missile is after (only known until a reload: it flies straight on afterwards), and how hard it turns. */
+    /** What a guided missile is after (only known until a reload: it flies straight on afterwards). */
     @Nullable
     private Entity target;
-    private double turnDegrees;
+    private MissileGuidance guidance;
     private float blastPower;
     /** Extra damage to an entity it hits directly (cannon shells), on top of the blast. */
     private float directDamage;
@@ -129,7 +129,7 @@ public class EntityRocket extends Entity implements ChunkAnchor.Holder {
     /** Makes it a guided missile after {@code target} (null: unguided), burning out after {@code lifetimeTicks}. */
     public EntityRocket home(@Nullable Entity target, double turnDegreesPerTick, int lifetimeTicks) {
         this.target = target;
-        this.turnDegrees = turnDegreesPerTick;
+        this.guidance = target == null ? null : new MissileGuidance(turnDegreesPerTick);
         this.lifetime = Math.max(1, lifetimeTicks);
         return this;
     }
@@ -159,6 +159,7 @@ public class EntityRocket extends Entity implements ChunkAnchor.Holder {
     /** Server: knocked out by an EMP for good: it stops homing and falls until it hits something. */
     public void empDisable() {
         target = null;
+        guidance = null;
         dataManager.set(EMPED, true);
     }
 
@@ -203,17 +204,22 @@ public class EntityRocket extends Entity implements ChunkAnchor.Holder {
         }
         Entity chased = getTarget();
         if (chased != null) {
-            if (age % 10 == 0) {
-                StingerServer.warnInbound(chased);
+            Vec3d steered = guidance.track(from, new Vec3d(motionX, motionY, motionZ),
+                    new Vec3d(chased.posX, chased.posY + chased.height / 2, chased.posZ),
+                    new Vec3d(chased.posX - chased.prevPosX, chased.posY - chased.prevPosY, chased.posZ - chased.prevPosZ));
+            if (steered == null) {
+                target = null;
+                guidance = null;
+                chased = null;
+            } else {
+                if (age % 10 == 0) {
+                    StingerServer.warnInbound(chased);
+                }
+                motionX = steered.x;
+                motionY = steered.y;
+                motionZ = steered.z;
+                to = from.add(steered);
             }
-            double speed = Math.sqrt(motionX * motionX + motionY * motionY + motionZ * motionZ);
-            double[] steered = MissileGuidance.steer(new double[] {motionX, motionY, motionZ},
-                    new double[] {chased.posX - posX, chased.posY + chased.height / 2 - posY, chased.posZ - posZ},
-                    new double[] {chased.posX - chased.prevPosX, chased.posY - chased.prevPosY, chased.posZ - chased.prevPosZ}, speed, turnDegrees);
-            motionX = steered[0];
-            motionY = steered[1];
-            motionZ = steered[2];
-            to = from.add(motionX, motionY, motionZ);
         }
         RayTraceResult hit = Raytrace.firstResult(world, from, to, shooter);
         if (chased != null) {

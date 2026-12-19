@@ -1,9 +1,14 @@
 package io.github.duckysmacky.combatdrones.physics;
 
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.Vec3d;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 class MissileGuidanceTest {
     private static final double[] STILL = {0, 0, 0};
@@ -64,5 +69,51 @@ class MissileGuidanceTest {
             }
         }
         assertTrue(closest <= 1.5, "closest pass " + closest);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"Stinger, 3, 12", "SAM, 2, 15"})
+    void steadyTargetsAreHit(String launcher, double missileSpeed, double turnLimit) {
+        assertEquals(Pass.HIT, flyPass(missileSpeed, turnLimit, Vec3d.ZERO, 0), "stationary target");
+        assertEquals(Pass.HIT, flyPass(missileSpeed, turnLimit, new Vec3d(1.1, 0, 0), 0), "crossing target");
+        assertEquals(Pass.HIT, flyPass(missileSpeed, turnLimit, new Vec3d(0, 0, 1.1), 0), "outbound target");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"Stinger, 3, 12", "SAM, 2, 15"})
+    void aHardTurnCanDodgeIfItStartsInTime(String launcher, double missileSpeed, double turnLimit) {
+        Vec3d outbound = new Vec3d(0, 0, 1.1);
+        assertEquals(Pass.DODGED, flyPass(missileSpeed, turnLimit, outbound, 20));
+        assertEquals(Pass.HIT, flyPass(missileSpeed, turnLimit, outbound, 4));
+    }
+
+    private enum Pass { HIT, DODGED }
+
+    private static Pass flyPass(double missileSpeed, double turnLimit, Vec3d targetMotion, double turnDistance) {
+        MissileGuidance guidance = new MissileGuidance(turnLimit);
+        Vec3d missile = Vec3d.ZERO;
+        Vec3d velocity = new Vec3d(0, 0, missileSpeed);
+        Vec3d target = new Vec3d(0, 0, 35);
+        boolean turning = false;
+        // Spitfire hitbox and the missile's 0.75-block proximity envelope.
+        AxisAlignedBB envelope = new AxisAlignedBB(-0.79, -0.33, -0.79, 0.79, 0.33, 0.79).grow(0.75);
+        for (int tick = 0; tick < 200; tick++) {
+            Vec3d steered = guidance.track(missile, velocity, target, targetMotion);
+            if (steered == null) {
+                return Pass.DODGED;
+            }
+            Vec3d next = missile.add(steered);
+            if (envelope.offset(target.x, target.y, target.z).calculateIntercept(missile, next) != null) {
+                return Pass.HIT;
+            }
+            turning |= missile.squareDistanceTo(target) <= turnDistance * turnDistance;
+            if (turning) {
+                targetMotion = targetMotion.rotateYaw((float) Math.toRadians(5));
+            }
+            missile = next;
+            velocity = steered;
+            target = target.add(targetMotion);
+        }
+        return fail("Missile ran out of fuel without hitting or losing tracking");
     }
 }
