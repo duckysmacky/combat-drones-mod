@@ -58,6 +58,7 @@ import java.util.UUID;
  * its {@link DroneType}. The server owns the flight state; the pilot's client predicts it (see client code).
  */
 public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, LockOnCarrier, Repairable {
+    private static final String TAG_EQUIPMENT = "Equipment";
     /** Impact speed (blocks/tick) below which a collision is a landing, not a crash. */
     static final double ARM_SPEED = 0.25;
     /** Crash damage per block/tick of impact speed for drones that don't detonate. */
@@ -322,16 +323,6 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
             return bomb == null ? 0 : bomb.capacityIn(type.getPayloadCapacity());
         }
         return type.getPayloadCapacity();
-    }
-
-    /** The item the loaded payload goes back to when the drone is picked up. */
-    @Nullable
-    private Item loadedPayloadItem(DroneType type) {
-        if (type.getPayload() == DroneType.PayloadKind.BOMB) {
-            BombType bomb = getPayloadBomb();
-            return bomb == null ? null : ModContent.bombItem(bomb);
-        }
-        return type.getPayload() == DroneType.PayloadKind.GRENADE ? ModContent.fragGrenade : null;
     }
 
     /** Takes the type's hitbox size, also after a config reload; setSize keeps the min corner, so re-centre. */
@@ -1250,21 +1241,30 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     }
 
     private void pickUp(EntityPlayer player) {
+        Item droneItem = getDroneItem();
+        if (isDead || droneItem == null) {
+            return;
+        }
+        ItemStack stack = pack(droneItem);
         FiberServer.reelIn(this);
         world.playSound(null, posX, posY, posZ, ModSounds.DRONE_PICKUP, SoundCategory.PLAYERS, 1.0F, 1.0F);
         setDead();
-        Item droneItem = getDroneItem();
-        if (droneItem != null) {
-            ItemHandlerHelper.giveItemToPlayer(player, ItemDrone.withHealth(new ItemStack(droneItem), getHealthFraction()));
+        ItemHandlerHelper.giveItemToPlayer(player, stack);
+    }
+
+    ItemStack pack(Item item) {
+        ItemStack stack = ItemDrone.withHealth(new ItemStack(item), getHealthFraction());
+        if (getBatteryPack() != null || getPayloadCount() > 0) {
+            writeEquipment(stack.getOrCreateSubCompound(TAG_EQUIPMENT));
         }
-        DroneType type = getDroneType();
-        Item payloadItem = type == null ? null : loadedPayloadItem(type);
-        if (payloadItem != null && getPayloadCount() > 0) {
-            ItemHandlerHelper.giveItemToPlayer(player, new ItemStack(payloadItem, getPayloadCount()));
-        }
-        ItemStack battery = removeBattery();
-        if (!battery.isEmpty()) {
-            ItemHandlerHelper.giveItemToPlayer(player, battery);
+        return stack;
+    }
+
+    public void restoreFromItem(ItemStack stack) {
+        setHealthFraction(ItemDrone.getHealth(stack));
+        NBTTagCompound equipment = stack.getSubCompound(TAG_EQUIPMENT);
+        if (equipment != null) {
+            readEquipment(equipment);
         }
     }
 
@@ -1295,11 +1295,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
             compound.setUniqueId("Owner", owner);
         }
         compound.setFloat("Health", health);
-        compound.setInteger("Payload", getPayloadCount());
-        BombType bomb = getPayloadBomb();
-        compound.setInteger("PayloadBomb", bomb == null ? -1 : bomb.ordinal());
-        compound.setInteger("Battery", dataManager.get(BATTERY_PACK));
-        compound.setDouble("Charge", charge);
+        writeEquipment(compound);
         Quat4d orientation = flightState.orientation;
         compound.setDouble("QX", orientation.x);
         compound.setDouble("QY", orientation.y);
@@ -1326,16 +1322,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         setState(compound.getBoolean("ShotDown") ? VehicleState.SHOT_DOWN : empTicks > 0 ? VehicleState.EMPED : VehicleState.FLYING);
         owner = compound.hasUniqueId("Owner") ? compound.getUniqueId("Owner") : null;
         setHealth(compound.getFloat("Health"));
-        // "Grenades" was the M2/M3 key, before bombs shared the slot
-        int count = compound.hasKey("Payload") ? compound.getInteger("Payload") : compound.getInteger("Grenades");
-        // Bombs loaded before bomb sizes existed were the medium ones
-        BombType bomb = compound.hasKey("PayloadBomb") ? BombType.byIndex(compound.getInteger("PayloadBomb")) : BombType.MEDIUM;
-        // A type can lose its slot (the Long-Range Racer became the payload-free Recon Drone)
-        DroneType type = getDroneType();
-        setPayload(type == null ? count : Math.min(count, payloadCapacity(type, bomb)), bomb);
-        BatteryPack pack = compound.hasKey("Battery") ? BatteryPack.byIndex(compound.getInteger("Battery")) : null;
-        dataManager.set(BATTERY_PACK, pack == null ? -1 : pack.ordinal());
-        charge = compound.getDouble("Charge");
+        readEquipment(compound);
         flightState.orientation.set(compound.getDouble("QX"), compound.getDouble("QY"), compound.getDouble("QZ"), compound.getDouble("QW"));
         if (flightState.orientation.w == 0 && flightState.orientation.x == 0 && flightState.orientation.y == 0 && flightState.orientation.z == 0) {
             flightState.orientation.set(0, 0, 0, 1);
@@ -1348,5 +1335,27 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         if (fiber != null && compound.getInteger("FiberDimension") != world.provider.getDimension()) {
             onFiberCut(); // a portal severs it
         }
+    }
+
+    private void writeEquipment(NBTTagCompound compound) {
+        compound.setInteger("Payload", getPayloadCount());
+        BombType bomb = getPayloadBomb();
+        compound.setInteger("PayloadBomb", bomb == null ? -1 : bomb.ordinal());
+        compound.setInteger("Battery", dataManager.get(BATTERY_PACK));
+        compound.setDouble("Charge", charge);
+    }
+
+    private void readEquipment(NBTTagCompound compound) {
+        // "Grenades" was the M2/M3 key, before bombs shared the slot
+        int count = compound.hasKey("Payload") ? compound.getInteger("Payload") : compound.getInteger("Grenades");
+        // Bombs loaded before bomb sizes existed were the medium ones
+        BombType bomb = compound.hasKey("PayloadBomb") ? BombType.byIndex(compound.getInteger("PayloadBomb")) : BombType.MEDIUM;
+        // A type can lose its slot (the Long-Range Racer became the payload-free Recon Drone)
+        DroneType type = getDroneType();
+        int capacity = type == null ? 0xFF : payloadCapacity(type, bomb);
+        setPayload(Math.max(0, Math.min(count, capacity)), bomb);
+        BatteryPack pack = compound.hasKey("Battery") ? BatteryPack.byIndex(compound.getInteger("Battery")) : null;
+        dataManager.set(BATTERY_PACK, pack == null ? -1 : pack.ordinal());
+        charge = compound.getDouble("Charge");
     }
 }

@@ -1,0 +1,66 @@
+package io.github.duckysmacky.combatdrones.entity;
+
+import io.github.duckysmacky.combatdrones.type.BatteryPack;
+import io.github.duckysmacky.combatdrones.type.BombType;
+import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.DroneTypes;
+import net.minecraft.init.Bootstrap;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import org.junit.jupiter.api.Test;
+
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+class DronePickupTest {
+    @Test
+    void pickedUpDroneRestoresBatteryBombsAndDamage() throws Exception {
+        Bootstrap.register();
+        DroneType type;
+        try (Reader reader = new InputStreamReader(getClass().getResourceAsStream(
+                "/assets/combat_drones/drone_types/dji_drone.json"), StandardCharsets.UTF_8)) {
+            type = DroneType.parse("dji_drone", reader);
+        }
+        Map<String, DroneType> previous = DroneTypes.snapshot();
+        DroneTypes.restore(Collections.singletonMap(type.getId(), type));
+        try {
+            EntityHandFlownDrone drone = new EntityHandFlownDrone(null, type, 0, 0, 0, 0);
+            assertFalse(drone.pack(Items.STICK).hasTagCompound());
+
+            NBTTagCompound saved = new NBTTagCompound();
+            drone.writeEntityToNBT(saved);
+            saved.setInteger("Battery", BatteryPack.HEAVY.ordinal());
+            saved.setDouble("Charge", type.getBatteryOrFuelCapacity() * BatteryPack.HEAVY.getCapacityMultiplier() * 0.25);
+            saved.setInteger("Payload", 2);
+            saved.setInteger("PayloadBomb", BombType.MEDIUM.ordinal());
+            drone.readEntityFromNBT(saved);
+            drone.setHealthFraction(0.5F);
+
+            ItemStack stored = new ItemStack(drone.pack(Items.STICK).writeToNBT(new NBTTagCompound()));
+            EntityHandFlownDrone restored = new EntityHandFlownDrone(null, type, 0, 0, 0, 0);
+            restored.restoreFromItem(stored);
+
+            assertEquals(BatteryPack.HEAVY, restored.getBatteryPack());
+            assertEquals(0.25, restored.getChargeFraction(), 1e-6);
+            assertEquals(2, restored.getPayloadCount());
+            assertEquals(BombType.MEDIUM, restored.getPayloadBomb());
+            assertEquals(0.5F, restored.getHealthFraction(), 1e-6);
+            assertFalse(restored.areMotorsOn());
+
+            EntityHandFlownDrone fresh = new EntityHandFlownDrone(null, type, 0, 0, 0, 0);
+            fresh.restoreFromItem(new ItemStack(Items.STICK));
+            assertNull(fresh.getBatteryPack());
+            assertEquals(0, fresh.getPayloadCount());
+        } finally {
+            DroneTypes.restore(previous);
+        }
+    }
+}

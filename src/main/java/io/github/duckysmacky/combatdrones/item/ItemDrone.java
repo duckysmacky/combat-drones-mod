@@ -235,8 +235,10 @@ public class ItemDrone extends Item {
             BlockPos spawnPos = pos.offset(facing);
             ItemStack stack = player.getHeldItem(hand);
             EntityHandFlownDrone drone = new EntityHandFlownDrone(world, type, spawnPos.getX() + 0.5, spawnPos.getY(), spawnPos.getZ() + 0.5, player.rotationYaw);
-            drone.setHealthFraction(getHealth(stack));
-            world.spawnEntity(drone);
+            drone.restoreFromItem(stack);
+            if (!world.spawnEntity(drone)) {
+                return EnumActionResult.FAIL;
+            }
             world.playSound(null, spawnPos.getX() + 0.5, spawnPos.getY(), spawnPos.getZ() + 0.5, ModSounds.DRONE_PLACE, SoundCategory.PLAYERS, 1.0F, 1.0F);
             if (!player.capabilities.isCreativeMode) {
                 stack.shrink(1);
