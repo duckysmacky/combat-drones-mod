@@ -101,7 +101,8 @@ public final class FpvFeed {
             // Above the box: link distance, craft name, signal; then the compass tape
             Ui.labelled(OsdFont.Icon.HOME, distance, left, top - 34, Ui.TEXT);
             OsdFont.draw(name, centerX - OsdFont.width(name, OsdFont.WIDE) / 2.0F, top - 34, Ui.TEXT, OsdFont.WIDE);
-            Ui.labelledRight(signalIcon, signalText, right, top - 34, signal < LOW_SIGNAL ? Ui.DANGER : Ui.TEXT);
+            Ui.labelledRight(signalIcon, signalText, right, type.isFiberOptic() ? bottom + 16 + Ui.LINE : top - 34,
+                    signal < LOW_SIGNAL ? Ui.DANGER : Ui.TEXT);
             Widgets.tape(centerX, top - 12, heading, Ui.TEXT);
 
             // Top-left: flight timer and state. Top-right: battery, then what's loaded
