@@ -2,6 +2,7 @@ package io.github.duckysmacky.combatdrones.entity;
 
 import io.github.duckysmacky.combatdrones.type.BatteryPack;
 import io.github.duckysmacky.combatdrones.type.BombType;
+import io.github.duckysmacky.combatdrones.type.DroneEquipment;
 import io.github.duckysmacky.combatdrones.type.DroneType;
 import io.github.duckysmacky.combatdrones.type.DroneTypes;
 import net.minecraft.init.Bootstrap;
@@ -45,6 +46,12 @@ class DronePickupTest {
             drone.setHealthFraction(0.5F);
 
             ItemStack stored = new ItemStack(drone.pack(Items.STICK).writeToNBT(new NBTTagCompound()));
+            DroneEquipment status = DroneEquipment.read(stored.getSubCompound(DroneEquipment.ITEM_TAG), type);
+            assertEquals(BatteryPack.HEAVY, status.battery);
+            assertEquals(0.25, status.chargeFraction(type), 1e-6);
+            assertEquals(2, status.payloadCount);
+            assertEquals(BombType.MEDIUM, status.bomb);
+
             EntityHandFlownDrone restored = new EntityHandFlownDrone(null, type, 0, 0, 0, 0);
             restored.restoreFromItem(stored);
 

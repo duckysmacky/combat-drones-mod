@@ -7,6 +7,7 @@ import io.github.duckysmacky.combatdrones.client.Tooltips;
 import io.github.duckysmacky.combatdrones.entity.EntityHandFlownDrone;
 import io.github.duckysmacky.combatdrones.type.AerialBombType;
 import io.github.duckysmacky.combatdrones.type.BombType;
+import io.github.duckysmacky.combatdrones.type.DroneEquipment;
 import io.github.duckysmacky.combatdrones.type.DroneType;
 import io.github.duckysmacky.combatdrones.type.FuelType;
 import io.github.duckysmacky.combatdrones.type.DroneTypes;
@@ -128,6 +129,29 @@ public class ItemDrone extends Item {
         return DroneTypes.get(typeId);
     }
 
+    @SideOnly(Side.CLIENT)
+    private static void addHandFlownStatus(ItemStack stack, DroneType type, List<String> tooltip) {
+        DroneEquipment equipment = DroneEquipment.read(stack.getSubCompound(DroneEquipment.ITEM_TAG), type);
+        if (equipment.battery == null) {
+            Tooltips.addStatus(tooltip, "tooltip.combat_drones.drone.battery_empty");
+        } else {
+            Tooltips.addStatus(tooltip, "tooltip.combat_drones.drone.battery",
+                    I18n.format("tooltip.combat_drones.drone.battery." + equipment.battery.key()),
+                    Math.round(equipment.chargeFraction(type) * 100));
+        }
+
+        if (type.getPayloadCapacity() > 0 && type.getPayload() != null) {
+            if (equipment.payloadCount == 0) {
+                Tooltips.addStatus(tooltip, "tooltip.combat_drones.drone.payload_empty");
+            } else {
+                String payload = type.getPayload() == DroneType.PayloadKind.GRENADE ? "frag_grenade" : equipment.bomb.itemName();
+                Tooltips.addStatus(tooltip, "tooltip.combat_drones.drone.payload",
+                        I18n.format("item.combat_drones." + payload + ".name"),
+                        equipment.payloadCount, DroneEquipment.payloadCapacity(type, equipment.bomb));
+            }
+        }
+    }
+
     @Override
     @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
@@ -140,17 +164,19 @@ public class ItemDrone extends Item {
         boolean missile = type.getCategory() == DroneType.Category.VERTICAL_STRIKE;
         tooltip.add(TextFormatting.GRAY + I18n.format(handFlown ? "tooltip.combat_drones.drone.hand_flown"
                 : missile ? "tooltip.combat_drones.drone.vertical_strike" : "tooltip.combat_drones.drone.ramp_launched"));
-        Tooltips.addDamage(getHealth(stack), tooltip);
-        if (!handFlown) {
+        Tooltips.addHealth(getHealth(stack), tooltip);
+        if (handFlown) {
+            addHandFlownStatus(stack, type, tooltip);
+        } else {
             double fuel = getFuel(stack);
-            tooltip.add(TextFormatting.YELLOW + I18n.format("tooltip.combat_drones.drone.fuel",
-                    Math.round(Math.min(1, fuel / type.getBatteryOrFuelCapacity()) * 100),
-                    I18n.format("item.combat_drones." + FuelType.forUnit(type).itemName() + ".name")));
-            Loadout loadout = getLoadout(stack);
+            Tooltips.addStatus(tooltip, "tooltip.combat_drones.drone.fuel",
+                    I18n.format("item.combat_drones." + FuelType.forUnit(type).itemName() + ".name"),
+                    Math.round(Math.min(1, fuel / type.getBatteryOrFuelCapacity()) * 100));
+            Loadout loadout = getLoadout(stack).clampTo(type);
             for (int station = 0; station < Loadout.STATIONS; station++) {
                 if (type.getWeapon(station) != DroneType.WeaponType.NONE) {
-                    tooltip.add(TextFormatting.YELLOW + I18n.format("tooltip.combat_drones.drone.ammo." + ammoKey(type, station, loadout),
-                            loadout.getAmmo(station), loadout.capacity(type, station)));
+                    Tooltips.addStatus(tooltip, "tooltip.combat_drones.drone.ammo." + ammoKey(type, station, loadout),
+                            loadout.getAmmo(station), loadout.capacity(type, station));
                 }
             }
         }

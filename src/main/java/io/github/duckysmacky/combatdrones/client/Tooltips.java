@@ -26,10 +26,19 @@ public final class Tooltips {
         }
     }
 
+    public static void addHealth(float health, List<String> tooltip) {
+        tooltip.add((health < 1 ? TextFormatting.RED : TextFormatting.YELLOW)
+                + I18n.format("tooltip.combat_drones.drone.health_remaining", Math.round(health * 100)));
+    }
+
     public static void addDamage(float health, List<String> tooltip) {
         if (health < 1) {
-            tooltip.add(TextFormatting.RED + I18n.format("tooltip.combat_drones.drone.damaged", Math.round(health * 100)));
+            addHealth(health, tooltip);
         }
+    }
+
+    public static void addStatus(List<String> tooltip, String key, Object... args) {
+        tooltip.add(TextFormatting.AQUA + I18n.format(key, args));
     }
 
     /** Adds the SHIFT hint, or the detail lines when SHIFT is held. Returns true if the details are showing. */

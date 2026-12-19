@@ -41,6 +41,10 @@ public enum BatteryPack {
         return capacityMultiplier;
     }
 
+    public double capacityFor(DroneType type) {
+        return type.getBatteryOrFuelCapacity() * capacityMultiplier;
+    }
+
     /** Multiplies top speed and acceleration (weight penalty). */
     public double getPerformanceMultiplier() {
         return performanceMultiplier;

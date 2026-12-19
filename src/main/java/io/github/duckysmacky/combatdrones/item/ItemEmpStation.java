@@ -3,7 +3,6 @@ package io.github.duckysmacky.combatdrones.item;
 import io.github.duckysmacky.combatdrones.ModSounds;
 import io.github.duckysmacky.combatdrones.client.Tooltips;
 import io.github.duckysmacky.combatdrones.entity.EntityEmpStation;
-import net.minecraft.client.resources.I18n;
 import net.minecraft.client.util.ITooltipFlag;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -13,7 +12,6 @@ import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.SoundCategory;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.text.TextFormatting;
 import net.minecraft.world.World;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
@@ -66,8 +64,8 @@ public class ItemEmpStation extends ItemWithTooltip {
     @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
         Tooltips.addSummary(getTranslationKey(), tooltip);
-        Tooltips.addDamage(ItemDrone.getHealth(stack), tooltip);
-        tooltip.add(TextFormatting.AQUA + I18n.format("tooltip.combat_drones.emp_station.charge", Math.round(getCharge(stack))));
+        Tooltips.addHealth(ItemDrone.getHealth(stack), tooltip);
+        Tooltips.addStatus(tooltip, "tooltip.combat_drones.emp_station.charge", Math.round(getCharge(stack)));
         Tooltips.addDetails(getTranslationKey(), tooltip);
     }
 }

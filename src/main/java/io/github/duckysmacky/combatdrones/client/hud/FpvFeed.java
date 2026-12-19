@@ -6,6 +6,7 @@ import io.github.duckysmacky.combatdrones.entity.EntityHandFlownDrone;
 import io.github.duckysmacky.combatdrones.physics.HandFlownFlight;
 import io.github.duckysmacky.combatdrones.type.BatteryPack;
 import io.github.duckysmacky.combatdrones.type.BombType;
+import io.github.duckysmacky.combatdrones.type.DroneEquipment;
 import io.github.duckysmacky.combatdrones.type.DroneType;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.resources.I18n;
@@ -170,6 +171,6 @@ public final class FpvFeed {
             return I18n.format("hud.combat_drones.payload.bay_empty");
         }
         return I18n.format("hud.combat_drones.payload.bomb", I18n.format("hud.combat_drones.bomb." + bomb.key()),
-                drone.getPayloadCount(), EntityHandFlownDrone.payloadCapacity(type, bomb));
+                drone.getPayloadCount(), DroneEquipment.payloadCapacity(type, bomb));
     }
 }
