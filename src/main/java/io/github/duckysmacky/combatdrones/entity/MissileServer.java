@@ -79,7 +79,15 @@ public final class MissileServer {
             return; // the screen stays up after the tablet was put away; nothing to answer
         }
         int dimension = ItemMissileTablet.getLinkedDimension(tablet);
-        if (action == TabletActionPacket.Action.LAUNCH) {
+        EntityRocketArtillery launcher = findArtillery(padId, dimension);
+        if (launcher != null) {
+            if (action == TabletActionPacket.Action.STRIKE) {
+                String problem = launcher.order(player, targetX, targetZ);
+                if (problem != null) {
+                    player.sendStatusMessage(new TextComponentTranslation(problem), true);
+                }
+            }
+        } else if (action == TabletActionPacket.Action.LAUNCH) {
             launch(player, padId, dimension);
         } else if (action == TabletActionPacket.Action.STRIKE) {
             orderStrike(player, padId, targetX, targetZ);
@@ -103,6 +111,13 @@ public final class MissileServer {
         WorldServer world = DimensionManager.getWorld(dimension);
         Entity entity = world == null ? null : world.getEntityFromUuid(padId);
         return entity instanceof EntityMissilePad && !entity.isDead ? (EntityMissilePad) entity : null;
+    }
+
+    @Nullable
+    private static EntityRocketArtillery findArtillery(UUID id, int dimension) {
+        WorldServer world = DimensionManager.getWorld(dimension);
+        Entity entity = world == null ? null : world.getEntityFromUuid(id);
+        return entity instanceof EntityRocketArtillery && !entity.isDead ? (EntityRocketArtillery) entity : null;
     }
 
     /** What's stopping the pad from launching, or READY. */
@@ -189,6 +204,12 @@ public final class MissileServer {
     private static void sendStatus(EntityPlayerMP player, UUID padId, int dimension, boolean open) {
         TabletStatusPacket status = new TabletStatusPacket();
         status.open = open;
+        EntityRocketArtillery launcher = findArtillery(padId, dimension);
+        if (launcher != null) {
+            launcher.fillStatus(status);
+            ModNetwork.CHANNEL.sendTo(status, player);
+            return;
+        }
         status.strikeRange = (float) ModConfig.strikeRange;
         status.steerReach = (float) (ModConfig.strikeAltitude * Math.tan(Math.toRadians(ModConfig.steerConeDegrees)));
         long now = player.world.getTotalWorldTime();

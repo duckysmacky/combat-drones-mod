@@ -2,7 +2,7 @@ package io.github.duckysmacky.combatdrones.item;
 
 import io.github.duckysmacky.combatdrones.ModContent;
 import io.github.duckysmacky.combatdrones.client.Tooltips;
-import io.github.duckysmacky.combatdrones.entity.EntityMissilePad;
+import net.minecraft.entity.Entity;
 import io.github.duckysmacky.combatdrones.entity.MissileServer;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.util.ITooltipFlag;
@@ -51,7 +51,7 @@ public class ItemMissileTablet extends Item {
         return tag == null ? 0 : tag.getInteger(TAG_DIMENSION);
     }
 
-    public static void link(ItemStack stack, EntityMissilePad pad) {
+    public static void link(ItemStack stack, Entity pad) {
         NBTTagCompound tag = stack.hasTagCompound() ? stack.getTagCompound() : new NBTTagCompound();
         tag.setUniqueId(TAG_PAD, pad.getUniqueID());
         tag.setInteger(TAG_X, (int) Math.floor(pad.posX));

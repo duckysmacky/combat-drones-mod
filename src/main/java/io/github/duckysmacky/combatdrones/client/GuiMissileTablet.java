@@ -99,7 +99,7 @@ public class GuiMissileTablet extends GuiScreen {
     public void update(TabletStatusPacket packet) {
         status = packet;
         ticksSinceStatus = 0;
-        if (targetView && packet.state != TabletStatusPacket.State.STANDBY && !strikeSent) {
+        if (targetView && !canTarget() && !strikeSent) {
             closeTargetView(); // ran out of fuel (or similar) while choosing
         }
     }
@@ -168,6 +168,11 @@ public class GuiMissileTablet extends GuiScreen {
         drawRect(screenLeft, screenTop, screenRight, screenBottom, SCREEN_BACKGROUND);
     }
 
+    /** Ready for a target: a cruise missile on standby, or a loaded launcher. */
+    private boolean canTarget() {
+        return status.state == TabletStatusPacket.State.STANDBY || status.state == TabletStatusPacket.State.ARMED;
+    }
+
     private int ticksLeft() {
         return Math.max(0, status.ticksLeft - ticksSinceStatus);
     }
@@ -179,8 +184,9 @@ public class GuiMissileTablet extends GuiScreen {
     // ---- status view --------------------------------------------------------------------------------------------
 
     private void drawStatusView(int mouseX, int mouseY) {
-        fontRenderer.drawStringWithShadow(I18n.format("gui.combat_drones.tablet.title"), screenLeft + 6, screenTop + 5, GOOD);
-        String pad = I18n.format("gui.combat_drones.tablet.pad", status.padX, status.padY, status.padZ);
+        fontRenderer.drawStringWithShadow(I18n.format(status.artillery ? "gui.combat_drones.tablet.title_artillery" : "gui.combat_drones.tablet.title"),
+                screenLeft + 6, screenTop + 5, GOOD);
+        String pad = I18n.format(status.artillery ? "gui.combat_drones.tablet.launcher" : "gui.combat_drones.tablet.pad", status.padX, status.padY, status.padZ);
         fontRenderer.drawStringWithShadow(pad, screenRight - 6 - fontRenderer.getStringWidth(pad), screenTop + 5, DIM);
 
         int centerX = width / 2;
@@ -218,15 +224,45 @@ public class GuiMissileTablet extends GuiScreen {
             case STRIKING:
                 drawHealth(centerX, y);
                 break;
+            case NO_ROCKETS:
+            case ARMED:
+                drawTubes(centerX, y);
+                break;
+            case LAYING:
+                drawCenteredString(fontRenderer, I18n.format("gui.combat_drones.tablet.laying", seconds(ticksLeft())), centerX, y, AMBER);
+                y += LINE;
+                drawTubes(centerX, y);
+                break;
+            case FIRING:
+                drawScaledCentered(I18n.format("gui.combat_drones.tablet.splash", seconds(ticksLeft())), centerX, y, 1.5F, AMBER);
+                y += LINE + 6;
+                drawTubes(centerX, y);
+                break;
+            case SKY_BLOCKED:
+                if (status.artillery) {
+                    drawTubes(centerX, y);
+                    break;
+                }
+                // fall through: a missile's fuel
             case NO_FUEL:
             case READY:
-            case SKY_BLOCKED:
                 drawCenteredString(fontRenderer, I18n.format("gui.combat_drones.planner.fuel", Math.round(status.fuelFraction * 100)), centerX, y, TEXT);
                 break;
             default:
                 break;
         }
         drawBigButton(mouseX, mouseY);
+    }
+
+    /** One lamp per tube, lit while loaded, with the count under it. */
+    private void drawTubes(int centerX, int y) {
+        int left = centerX - status.tubes * 7 + 1;
+        for (int tube = 0; tube < status.tubes; tube++) {
+            int lampX = left + tube * 14;
+            drawRect(lampX - 1, y - 1, lampX + 11, y + 7, Ui.FRAME_DARK);
+            drawRect(lampX, y, lampX + 10, y + 6, tube < status.rockets ? GOOD : Ui.FAINT);
+        }
+        drawCenteredString(fontRenderer, I18n.format("gui.combat_drones.tablet.rockets", status.rockets, status.tubes), centerX, y + LINE, TEXT);
     }
 
     private void drawHealth(int centerX, int y) {
@@ -255,9 +291,12 @@ public class GuiMissileTablet extends GuiScreen {
         switch (status.state) {
             case READY:
             case STANDBY:
+            case ARMED:
                 return GOOD;
             case LAUNCHING:
             case STRIKING:
+            case LAYING:
+            case FIRING:
                 return AMBER;
             default:
                 return WARNING;
@@ -265,14 +304,17 @@ public class GuiMissileTablet extends GuiScreen {
     }
 
     private boolean buttonEnabled() {
-        return status.state.canLaunch() || status.state == TabletStatusPacket.State.STANDBY;
+        return status.state.canLaunch() || canTarget();
     }
 
     private String buttonLabel() {
         if (status.state == TabletStatusPacket.State.STANDBY) {
             return I18n.format("gui.combat_drones.tablet.select_target");
         }
-        if (status.state.ordinal() <= TabletStatusPacket.State.READY.ordinal()) {
+        if (status.state == TabletStatusPacket.State.ARMED) {
+            return I18n.format("gui.combat_drones.tablet.fire_mission");
+        }
+        if (!status.artillery && status.state.ordinal() <= TabletStatusPacket.State.READY.ordinal()) {
             return I18n.format("gui.combat_drones.tablet.launch");
         }
         return I18n.format("gui.combat_drones.tablet.state." + status.state.name().toLowerCase(Locale.ROOT));
@@ -285,7 +327,7 @@ public class GuiMissileTablet extends GuiScreen {
     private void drawBigButton(int mouseX, int mouseY) {
         boolean enabled = buttonEnabled();
         boolean hover = enabled && overButton(mouseX, mouseY);
-        boolean strike = status.state == TabletStatusPacket.State.STANDBY;
+        boolean strike = canTarget();
         int fill = !enabled ? 0xFF212428 : strike ? (hover ? 0xFFB8302A : 0xFF8A1F20) : (hover ? 0xFF2C7A38 : 0xFF1C5A2A);
         // A guarded key: hazard stripes round it while it can fire, a plain dark rim when it can't
         for (int along = -3; along < BUTTON_WIDTH + 3; along += 4) {
@@ -310,7 +352,7 @@ public class GuiMissileTablet extends GuiScreen {
         UiSounds.play(UiSounds.CONFIRM);
         if (status.state.canLaunch()) {
             ModNetwork.CHANNEL.sendToServer(new TabletActionPacket(TabletActionPacket.Action.LAUNCH, 0, 0));
-        } else if (status.state == TabletStatusPacket.State.STANDBY) {
+        } else if (canTarget()) {
             openTargetView();
         }
     }
@@ -337,10 +379,12 @@ public class GuiMissileTablet extends GuiScreen {
         drawMap();
         drawRect(screenLeft, screenTop, screenRight, mapTop, 0xE0141C14);
         drawRect(screenLeft, mapTop - 1, screenRight, mapTop, Ui.FRAME_DARK);
-        fontRenderer.drawStringWithShadow(I18n.format("gui.combat_drones.tablet.target_title"), screenLeft + 6, screenTop + 3, WARNING);
-        String fuel = I18n.format("gui.combat_drones.tablet.fuel", Math.round(status.fuelFraction * 100), seconds(ticksLeft()));
-        fontRenderer.drawStringWithShadow(fuel, screenRight - 6 - fontRenderer.getStringWidth(fuel), screenTop + 3,
-                status.fuelFraction < LOW_FUEL ? WARNING : TEXT);
+        fontRenderer.drawStringWithShadow(I18n.format(status.artillery ? "gui.combat_drones.tablet.target_title_artillery" : "gui.combat_drones.tablet.target_title"),
+                screenLeft + 6, screenTop + 3, WARNING);
+        String reading = status.artillery ? I18n.format("gui.combat_drones.tablet.rockets", status.rockets, status.tubes)
+                : I18n.format("gui.combat_drones.tablet.fuel", Math.round(status.fuelFraction * 100), seconds(ticksLeft()));
+        fontRenderer.drawStringWithShadow(reading, screenRight - 6 - fontRenderer.getStringWidth(reading), screenTop + 3,
+                !status.artillery && status.fuelFraction < LOW_FUEL ? WARNING : TEXT);
         fontRenderer.drawStringWithShadow(I18n.format("gui.combat_drones.tablet.target_help"), screenLeft + 6, screenBottom - 11, DIM);
         if (strikeSent) {
             drawScaledCentered(I18n.format("gui.combat_drones.tablet.striking"), width / 2, height / 2 - 10, 2.5F, WARNING);
@@ -360,6 +404,9 @@ public class GuiMissileTablet extends GuiScreen {
         BufferBuilder buffer = tessellator.getBuffer();
         buffer.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION_COLOR);
         circle(buffer, toScreenX(status.padX + 0.5), toScreenY(status.padZ + 0.5), status.strikeRange * scale, 128, RANGE_COLOR);
+        if (status.minRange > 0) {
+            circle(buffer, toScreenX(status.padX + 0.5), toScreenY(status.padZ + 0.5), status.minRange * scale, 64, (RANGE_COLOR & 0xFFFFFF) | 0x70000000);
+        }
         tessellator.draw();
         endLines();
         marker(status.padX + 0.5, status.padZ + 0.5, PAD_COLOR, 3);
@@ -440,7 +487,8 @@ public class GuiMissileTablet extends GuiScreen {
     }
 
     private boolean targetValid(double x, double z) {
-        return distanceFromPad(x, z) <= status.strikeRange && mc.world.getWorldBorder().contains(new BlockPos(x, 0, z));
+        double distance = distanceFromPad(x, z);
+        return distance <= status.strikeRange && distance >= status.minRange && mc.world.getWorldBorder().contains(new BlockPos(x, 0, z));
     }
 
     private double toScreenX(double worldX) {
@@ -489,6 +537,9 @@ public class GuiMissileTablet extends GuiScreen {
             setCursorHidden(false);
             UiSounds.play(UiSounds.CONFIRM, 1.25F);
             ModNetwork.CHANNEL.sendToServer(new TabletActionPacket(TabletActionPacket.Action.STRIKE, targetX, targetZ));
+            if (status.artillery) {
+                closeTargetView(); // the status view follows the laying and the salvo
+            }
         }
     }
 

@@ -1,6 +1,7 @@
 package io.github.duckysmacky.combatdrones.entity;
 
 import io.github.duckysmacky.combatdrones.config.ModConfig;
+import io.github.duckysmacky.combatdrones.physics.ArtilleryBallistics;
 import io.github.duckysmacky.combatdrones.physics.DownedFall;
 import io.github.duckysmacky.combatdrones.physics.MissileGuidance;
 import io.github.duckysmacky.combatdrones.type.RocketType;
@@ -15,6 +16,7 @@ import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
+import net.minecraftforge.common.ForgeChunkManager;
 
 import javax.annotation.Nullable;
 import javax.vecmath.Vector3d;
@@ -30,8 +32,11 @@ import java.util.UUID;
  * goes off when it passes close by, and its direct damage only counts against aircraft. EMP fields knock it out
  * ({@link Emp}): disabled, it stops homing for good and falls ({@code [state.emped]}) until its warhead goes off on
  * whatever it hits, with no direct damage.
+ *
+ * <p>An artillery rocket ({@link Kind#ARTILLERY}) falls under gravity on both sides ({@link ArtilleryBallistics}) and keeps
+ * its own chunk loaded, since it comes down far from its launcher and anyone watching.
  */
-public class EntityRocket extends Entity {
+public class EntityRocket extends Entity implements ChunkAnchor.Holder {
     private static final int LIFETIME_TICKS = 100;
     /** How close a guided missile has to pass its target to go off, in blocks round the hitbox. */
     private static final double PROXIMITY = 0.75;
@@ -42,7 +47,8 @@ public class EntityRocket extends Entity {
         HEAVY_ROCKET("rocket_heavy", true),
         CANNON_SHELL("cannon_shell", false),
         HOWITZER_SHELL("howitzer_shell", false),
-        STINGER("stinger_missile", true);
+        STINGER("stinger_missile", true),
+        ARTILLERY("artillery_rocket", true);
 
         private final String modelName;
         private final boolean rocketMotor;
@@ -59,6 +65,11 @@ public class EntityRocket extends Entity {
         /** Rockets trail smoke and a flame; shells only a faint tracer. */
         public boolean hasRocketMotor() {
             return rocketMotor;
+        }
+
+        /** Flies a ballistic arc instead of straight. */
+        public boolean isBallistic() {
+            return this == ARTILLERY;
         }
 
         static Kind byIndex(int index) {
@@ -85,6 +96,7 @@ public class EntityRocket extends Entity {
     private float blastPower;
     /** Extra damage to an entity it hits directly (cannon shells), on top of the blast. */
     private float directDamage;
+    private final ChunkAnchor anchor = new ChunkAnchor(this);
 
     public EntityRocket(World world) {
         super(world);
@@ -170,6 +182,7 @@ public class EntityRocket extends Entity {
                 Exhaust.shellTracer(this);
             }
             setPosition(to.x, to.y, to.z);
+            fall();
             return;
         }
         if (emped) {
@@ -218,9 +231,32 @@ public class EntityRocket extends Entity {
             return;
         }
         setPosition(to.x, to.y, to.z);
+        fall();
+        if (getKind().isBallistic()) {
+            anchor.hold(posX + motionX * 20, posZ + motionZ * 20);
+        }
         // A knocked-out missile has no motor to burn out: it falls until it hits something
         if (++age >= lifetime && !emped) {
             explode(to);
+        }
+    }
+
+    private void fall() {
+        if (getKind().isBallistic() && !isEmpDisabled()) {
+            motionY -= ArtilleryBallistics.GRAVITY;
+        }
+    }
+
+    @Override
+    public void adoptChunkTicket(ForgeChunkManager.Ticket ticket) {
+        anchor.adopt(ticket);
+    }
+
+    @Override
+    public void setDead() {
+        super.setDead();
+        if (!world.isRemote) {
+            anchor.release();
         }
     }
 

@@ -13,7 +13,9 @@ import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
  */
 public class TabletStatusPacket implements IMessage {
     public enum State {
-        NO_PAD, NO_MISSILE, NO_FUEL, SKY_BLOCKED, READY, LAUNCHING, STANDBY, STRIKING, IMPACT, DESTROYED, LOST;
+        NO_PAD, NO_MISSILE, NO_FUEL, SKY_BLOCKED, READY, LAUNCHING, STANDBY, STRIKING, IMPACT, DESTROYED, LOST,
+        /** MLRS Launcher states. */
+        NO_ROCKETS, ARMED, LAYING, FIRING;
 
         public boolean canLaunch() {
             return this == READY;
@@ -34,6 +36,11 @@ public class TabletStatusPacket implements IMessage {
     public float strikeRange;
     /** How far from the strike point the dive can be steered (blocks), for the map. */
     public float steerReach;
+    /** Linked to an MLRS Launcher: {@code steerReach} is then the rockets' spread and {@code ticksLeft} the time to splash. */
+    public boolean artillery;
+    public int rockets;
+    public int tubes;
+    public float minRange;
 
     @Override
     public void fromBytes(ByteBuf buf) {
@@ -49,6 +56,10 @@ public class TabletStatusPacket implements IMessage {
         padZ = buf.readInt();
         strikeRange = buf.readFloat();
         steerReach = buf.readFloat();
+        artillery = buf.readBoolean();
+        rockets = buf.readByte();
+        tubes = buf.readByte();
+        minRange = buf.readFloat();
     }
 
     @Override
@@ -64,6 +75,10 @@ public class TabletStatusPacket implements IMessage {
         buf.writeInt(padZ);
         buf.writeFloat(strikeRange);
         buf.writeFloat(steerReach);
+        buf.writeBoolean(artillery);
+        buf.writeByte(rockets);
+        buf.writeByte(tubes);
+        buf.writeFloat(minRange);
     }
 
     public static class Handler implements IMessageHandler<TabletStatusPacket, IMessage> {

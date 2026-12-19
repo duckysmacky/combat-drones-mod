@@ -12,6 +12,7 @@ import io.github.duckysmacky.combatdrones.entity.EntityPilotBody;
 import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
 import io.github.duckysmacky.combatdrones.entity.EntityRunway;
 import io.github.duckysmacky.combatdrones.entity.EntityRocket;
+import io.github.duckysmacky.combatdrones.entity.EntityRocketArtillery;
 import io.github.duckysmacky.combatdrones.item.ItemBattery;
 import io.github.duckysmacky.combatdrones.item.ItemBomb;
 import io.github.duckysmacky.combatdrones.item.ItemDrone;
@@ -23,6 +24,7 @@ import io.github.duckysmacky.combatdrones.item.ItemFuel;
 import io.github.duckysmacky.combatdrones.item.ItemGoggles;
 import io.github.duckysmacky.combatdrones.item.ItemLaunchRamp;
 import io.github.duckysmacky.combatdrones.item.ItemMissilePad;
+import io.github.duckysmacky.combatdrones.item.ItemRocketArtillery;
 import io.github.duckysmacky.combatdrones.item.ItemMissionPlanner;
 import io.github.duckysmacky.combatdrones.item.ItemPilotDetector;
 import io.github.duckysmacky.combatdrones.item.ItemRemote;
@@ -109,8 +111,8 @@ public final class ModContent {
         List<List<Item>> groups = Arrays.asList(
                 Arrays.asList(fpvRemote, fpvGoggles),
                 Arrays.asList(lightBattery, standardBattery, heavyBattery, fragGrenade, bombLight, bomb, bombHeavy),
-                concat(Arrays.asList(launchRamp, lightRunway, heavyRunway, missionPlanner), fuels.values(), Arrays.asList(missilePad, missileTablet)),
-                Arrays.asList(rocket, rocketHeavy, rifleRounds, cannonShell, howitzerShell, aerialBombSmall, aerialBombMedium, aerialBombLarge),
+                concat(Arrays.asList(launchRamp, lightRunway, heavyRunway, missionPlanner), fuels.values(), Arrays.asList(missilePad, missileTablet, rocketArtillery)),
+                Arrays.asList(rocket, rocketHeavy, rifleRounds, cannonShell, howitzerShell, aerialBombSmall, aerialBombMedium, aerialBombLarge, artilleryRocket),
                 Arrays.asList(pilotDetector, empStation, empBlast, stinger, stingerMissile, empGun, empCell, repairTool));
         for (int group = 0; group < groups.size(); group++) {
             int index = groups.get(group).indexOf(item);
@@ -133,6 +135,8 @@ public final class ModContent {
     public static Item heavyRunway;
     public static Item missilePad;
     public static Item missileTablet;
+    public static Item rocketArtillery;
+    public static Item artilleryRocket;
 
     public static Item lightBattery;
     public static Item standardBattery;
@@ -175,6 +179,8 @@ public final class ModContent {
         missionPlanner = register(event, named(new ItemMissionPlanner(), "mission_planner"));
         missilePad = register(event, named(new ItemMissilePad(), "missile_pad"));
         missileTablet = register(event, named(new ItemMissileTablet(), "missile_control_tablet"));
+        rocketArtillery = register(event, named(new ItemRocketArtillery(), "rocket_artillery"));
+        artilleryRocket = register(event, simpleItem("artillery_rocket").setMaxStackSize(12));
         lightBattery = register(event, named(new ItemBattery(BatteryPack.LIGHT), BatteryPack.LIGHT.itemName()));
         standardBattery = register(event, named(new ItemBattery(BatteryPack.STANDARD), BatteryPack.STANDARD.itemName()));
         heavyBattery = register(event, named(new ItemBattery(BatteryPack.HEAVY), BatteryPack.HEAVY.itemName()));
@@ -330,6 +336,13 @@ public final class ModContent {
                 .id(new ResourceLocation(CombatDrones.MOD_ID, "emp_orb"), 11)
                 .name(CombatDrones.MOD_ID + ".emp_orb")
                 .tracker(160, 1, true)
+                .build());
+        // Its aim and rocket count arrive as entity data
+        event.getRegistry().register(EntityEntryBuilder.create()
+                .entity(EntityRocketArtillery.class)
+                .id(new ResourceLocation(CombatDrones.MOD_ID, "rocket_artillery"), 12)
+                .name(CombatDrones.MOD_ID + ".rocket_artillery")
+                .tracker(160, 5, false)
                 .build());
     }
 

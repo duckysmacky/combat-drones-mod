@@ -27,6 +27,7 @@ This mod was inspired by the [FPV Drones](https://www.curseforge.com/minecraft/m
 ## Highlights
 
 - **13 vehicles** in four families: hand-flown FPV and DJI drones, loitering munitions launched from ramps, controllable combat planes and a vertically launched cruise missile.
+- **Rocket artillery**: an MLRS Launcher that lays onto a point picked on a tablet map and ripple-fires a 12-rocket salvo on a high arc.
 - **First-person piloting** through FPV goggles, with an analog-style HUD, signal range and battery drain.
 - **Mission Planner**: plan waypoint routes on a map, launch from your linked ramps and runways anywhere, land planes back on a runway, re-route units in flight, watch through their cameras or take control.
 - **Recon and target locking**: scouts spot enemies for you and your team, and a locked target stays tracked even
@@ -52,6 +53,7 @@ This mod was inspired by the [FPV Drones](https://www.curseforge.com/minecraft/m
 | Stealth Bomber | Armed plane | Flying wing that drops bombs through a bombsight, or by itself along a planned bombing run |
 | Recon UAV | Unarmed plane | Long-endurance scout that marks enemies on your map |
 | Cruise Missile | Vertical strike | Launched from a pad, waits out of sight, then you steer its dive onto a target |
+| MLRS Launcher | Rocket artillery | Towed 12-tube launcher: pick a point on the tablet map and it saturates it with unguided rockets |
 
 ## Documentation
 

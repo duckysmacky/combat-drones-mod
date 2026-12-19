@@ -36,6 +36,7 @@ import java.util.Map;
  *       that detonates on impact or carries a sensor (server).</li>
  *   <li>{@code [pilot_detector]}: the Pilot Detector scanner (server).</li>
  *   <li>{@code [stinger]}: the Stinger anti-air launcher and its missile (server).</li>
+ *   <li>{@code [artillery]}: the MLRS Launcher and its rockets (server).</li>
  *   <li>{@code [emp_station]}: the EMP Field Station (server).</li>
  *   <li>{@code [emp_blast]}: the EMP Blast Gadget (server).</li>
  *   <li>{@code [emp_gun]}: the EMP Gun and its orb (server).</li>
@@ -217,6 +218,16 @@ public final class ModConfig {
     public static boolean stingerAllowDumbFire = false;
     public static String stingerSpares = "team";
     public static boolean stingerWarnTarget = true;
+
+    // [artillery]
+    public static double artilleryHealth = 60.0;
+    public static int artilleryTubes = 12;
+    public static double artilleryRocketSpeed = 4.0;
+    public static double artilleryMinRange = 48.0;
+    public static double artillerySpread = 14.0;
+    public static double artilleryBlastPower = 6.0;
+    public static double artilleryLayingSeconds = 3.0;
+    public static int artilleryRippleTicks = 6;
 
     // [weapons]
     public static int roundsPerRifleItem = 16;
@@ -717,6 +728,21 @@ public final class ModConfig {
             stingerWarnTarget = defaults.get("stinger.warnTarget", stingerWarnTarget,
                     "Whoever flies, watches or owns an aircraft being locked gets a warning while the lock builds and holds.");
 
+            artilleryHealth = defaults.number("artillery.health", artilleryHealth, 1, 1000,
+                    "MLRS Launcher hit points. At 0 it is wrecked and the rockets still loaded cook off; anything can hurt it, blasts included. "
+                            + "It keeps its damage when picked up; the Repair Tool mends it.");
+            artilleryTubes = (int) defaults.number("artillery.tubes", artilleryTubes, 1, 12, "Rockets an MLRS Launcher holds, all fired in one salvo.");
+            artilleryRocketSpeed = defaults.number("artillery.rocketSpeed", artilleryRocketSpeed, 1, 8,
+                    "Launch speed of an Artillery Rocket, in blocks/tick. Sets the reach: speed^2 / 0.05 blocks over flat ground (4 = 320).");
+            artilleryMinRange = defaults.number("artillery.minRange", artilleryMinRange, 8, 256,
+                    "Closest point a fire mission may target, in blocks from the launcher.");
+            artillerySpread = defaults.number("artillery.spread", artillerySpread, 0, 64,
+                    "Each rocket lands at a random point within this many blocks of the target.");
+            artilleryBlastPower = defaults.number("artillery.blastPower", artilleryBlastPower, 0, 12, "Blast of each rocket (vanilla TNT = 4).");
+            artilleryLayingSeconds = defaults.number("artillery.layingSeconds", artilleryLayingSeconds, 0, 20,
+                    "How long the launcher takes to traverse and elevate onto a new target before the first rocket goes.");
+            artilleryRippleTicks = (int) defaults.number("artillery.rippleTicks", artilleryRippleTicks, 1, 40, "Ticks between rockets in a salvo.");
+
             roundsPerRifleItem = (int) defaults.number("weapons.roundsPerRifleItem", roundsPerRifleItem, 1, 256,
                     "Gun rounds one Rifle Rounds item loads into a Spitfire's belt.");
             rocketSpeed = defaults.number("weapons.rocketSpeed", rocketSpeed, 0.5, 10, "Rocket speed on top of the plane's own, in blocks/tick.");
@@ -833,6 +859,8 @@ public final class ModConfig {
                     + "(and units on a ramp or runway) keep their damage when picked up, so this is the only way to repair them.");
             defaults.comment("stinger", "Stinger: a shoulder-fired launcher whose missile homes in on a locked aircraft (drones, munitions, "
                     + "planes, missiles in flight). Never locks on to players.");
+            defaults.comment("artillery", "MLRS Launcher: a towed rocket launcher fired from a linked Missile Control Tablet. Its unguided "
+                    + "rockets fly a high ballistic arc and land spread round the target.");
             defaults.comment("weapons", "Armed plane weapons, fired only under manual control.");
             defaults.comment("missiles", "Cruise Missile launch, standby and strike. Its speed, warhead, health and standby fuel are in "
                     + "[drones.cruise_missile].");
