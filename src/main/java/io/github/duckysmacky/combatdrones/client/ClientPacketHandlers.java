@@ -54,7 +54,7 @@ public final class ClientPacketHandlers {
         Minecraft minecraft = Minecraft.getMinecraft();
         if (minecraft.currentScreen instanceof GuiMissionPlanner) {
             ((GuiMissionPlanner) minecraft.currentScreen).update(packet);
-        } else {
+        } else if (!packet.refresh) {
             minecraft.displayGuiScreen(new GuiMissionPlanner(packet));
         }
     }

@@ -391,7 +391,8 @@ public final class PilotController {
      */
     @SubscribeEvent
     public static void onMouse(MouseEvent event) {
-        if (drone != null && (event.getButton() != -1 || event.getDwheel() != 0)) {
+        // Releases pass through, or the button stays held after the flight
+        if (drone != null && (event.getButton() != -1 && event.isButtonstate() || event.getDwheel() != 0)) {
             event.setCanceled(true);
             // LMB press is the drone's trigger (bomb release); the server decides what, if anything, happens
             if (event.getButton() == 0 && event.isButtonstate()) {

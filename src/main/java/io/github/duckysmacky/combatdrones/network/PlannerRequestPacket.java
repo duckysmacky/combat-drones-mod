@@ -21,7 +21,7 @@ public class PlannerRequestPacket implements IMessage {
         @Override
         public IMessage onMessage(PlannerRequestPacket message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
-            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> PlannerServer.openAll(player, -1));
+            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> PlannerServer.refresh(player, -1));
             return null;
         }
     }

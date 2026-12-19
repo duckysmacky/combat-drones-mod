@@ -147,6 +147,9 @@ public final class RemoteSessions {
         }
         Session current = SESSIONS.get(player.getUniqueID());
         if (current != null) {
+            if (current.vehicle == unit && current.control == control) {
+                return null; // a held right click asks more than once
+            }
             if (current.vehicle == unit || current.drone) {
                 end(player, null);
             } else {
@@ -239,6 +242,8 @@ public final class RemoteSessions {
         EntityPlayerMP player = session.player;
         player.connection.setPlayerLocation(session.vehicle.posX, session.vehicle.posY, session.vehicle.posZ, player.rotationYaw, player.rotationPitch);
         retrackAfterTeleport(player);
+        // Shift may still be held from the click that got us here, and vanilla dismounts a sneaking rider
+        player.setSneaking(false);
         player.startRiding(session.vehicle, true);
         NBTTagCompound home = player.getEntityData().getCompoundTag(HOME_TAG);
         ModNetwork.CHANNEL.sendTo(new RemoteSessionPacket(session.vehicle.getEntityId(), session.control, session.drone,

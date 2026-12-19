@@ -138,6 +138,8 @@ public class PlannerOpenPacket implements IMessage {
 
     /** Entity ID (a unit in flight, or the ramp of a grounded one) the screen should select, or -1 to keep its selection. */
     public int selectId = -1;
+    /** Only updates a planner that is still open. */
+    public boolean refresh;
     public final List<UnitView> units = new ArrayList<>();
     public final List<RunwayView> runways = new ArrayList<>();
     public int maxWaypoints = ModConfig.maxWaypointsPerRoute;
@@ -152,6 +154,7 @@ public class PlannerOpenPacket implements IMessage {
     @Override
     public void toBytes(ByteBuf buf) {
         buf.writeInt(selectId);
+        buf.writeBoolean(refresh);
         buf.writeInt(maxWaypoints);
         buf.writeDouble(minAltitude);
         buf.writeDouble(maxAltitude);
@@ -173,6 +176,7 @@ public class PlannerOpenPacket implements IMessage {
     @Override
     public void fromBytes(ByteBuf buf) {
         selectId = buf.readInt();
+        refresh = buf.readBoolean();
         maxWaypoints = buf.readInt();
         minAltitude = buf.readDouble();
         maxAltitude = buf.readDouble();

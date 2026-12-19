@@ -21,6 +21,7 @@ import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.entity.Entity;
+import net.minecraft.network.play.client.CPacketEntityAction;
 import net.minecraft.util.MovementInput;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
@@ -204,6 +205,10 @@ public final class RemoteController {
         if (id < 0) {
             droneHome = null;
             stop(minecraft);
+            // The server forgot a held Shift while we rode, and vanilla only resends it when the key changes
+            if (minecraft.player != null && minecraft.gameSettings.keyBindSneak.isKeyDown()) {
+                minecraft.player.connection.sendPacket(new CPacketEntityAction(minecraft.player, CPacketEntityAction.Action.START_SNEAKING));
+            }
             return;
         }
         if (drone) {
@@ -415,11 +420,11 @@ public final class RemoteController {
         ModNetwork.CHANNEL.sendToServer(new GunnerInputPacket(unitId, aim, target, trigger, gunnerStation));
     }
 
-    /** LMB held in the world, ignoring a press that began before the session did. */
+    /** LMB held in the world, ignoring a press that began before the session did or that closed a screen. */
     private static boolean isTriggerHeld(Minecraft minecraft) {
         boolean down = Mouse.isButtonDown(0);
-        triggerReleased |= !down;
-        return minecraft.currentScreen == null && down && triggerReleased;
+        triggerReleased = minecraft.currentScreen == null && (triggerReleased || !down);
+        return down && triggerReleased;
     }
 
     /** Space (jump) boosts a munition: faster, at several times the fuel burn. */
@@ -568,7 +573,8 @@ public final class RemoteController {
     /** Clicks would act on whatever the camera looks at; the session uses them itself. */
     @SubscribeEvent
     public static void onMouse(MouseEvent event) {
-        if (unitId >= 0 && (event.getButton() != -1 || event.getDwheel() != 0)) {
+        // Releases pass through, or the button stays held after the session
+        if (unitId >= 0 && (event.getButton() != -1 && event.isButtonstate() || event.getDwheel() != 0)) {
             event.setCanceled(true);
             // Wheel zooms the look camera (stick flight keeps the plain forward view)
             if (event.getDwheel() != 0 && !isStickControl()) {

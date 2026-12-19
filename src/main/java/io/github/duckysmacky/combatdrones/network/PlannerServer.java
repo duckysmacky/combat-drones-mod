@@ -69,8 +69,18 @@ public final class PlannerServer {
      * screen's selection).
      */
     public static void openAll(EntityPlayerMP player, int selectId) {
+        send(player, selectId, false);
+    }
+
+    /** Like {@link #openAll}, but leaves a planner the player has since closed shut. */
+    static void refresh(EntityPlayerMP player, int selectId) {
+        send(player, selectId, true);
+    }
+
+    private static void send(EntityPlayerMP player, int selectId, boolean refresh) {
         PlannerOpenPacket packet = new PlannerOpenPacket();
         packet.selectId = selectId;
+        packet.refresh = refresh;
         for (Entity entity : player.world.loadedEntityList) {
             if (entity instanceof EntityLaunchRamp && !entity.isDead) {
                 EntityLaunchRamp ramp = (EntityLaunchRamp) entity;
@@ -199,24 +209,24 @@ public final class PlannerServer {
         ramp.setRoute(route);
         if (!packet.launch) {
             status(player, "message.combat_drones.planner.route_saved");
-            openAll(player, ramp.getEntityId());
+            refresh(player, ramp.getEntityId());
             return;
         }
         if (ramp.isEmpDisabled()) {
             status(player, ramp instanceof EntityRunway ? "message.combat_drones.runway.emp_disabled" : "message.combat_drones.ramp.emp_disabled");
-            openAll(player, ramp.getEntityId());
+            refresh(player, ramp.getEntityId());
             return;
         }
         if (ramp.getFuelFraction() < ModConfig.minLaunchFuel) {
             status(player, "message.combat_drones.planner.low_fuel");
-            openAll(player, ramp.getEntityId());
+            refresh(player, ramp.getEntityId());
             return;
         }
         EntityRampUnit unit = ramp.launch();
         String problem = fly && unit != null ? RemoteSessions.start(player, unit, true) : null;
         status(player, problem != null ? problem : "message.combat_drones.planner.launched");
         if (!fly && unit != null) {
-            openAll(player, unit.getEntityId()); // the open planner follows it into the air
+            refresh(player, unit.getEntityId()); // the open planner follows it into the air
         }
     }
 
@@ -237,7 +247,7 @@ public final class PlannerServer {
         }
         if (packet.recall) {
             status(player, unit.recall() ? "message.combat_drones.planner.returning" : "message.combat_drones.planner.no_runway");
-            openAll(player, -1);
+            refresh(player, -1);
             return;
         }
         Route route = prepare(player, type, packet.route);
@@ -248,7 +258,7 @@ public final class PlannerServer {
         }
         unit.setRoute(route);
         status(player, "message.combat_drones.planner.route_applied");
-        openAll(player, -1);
+        refresh(player, -1);
     }
 
     /**
