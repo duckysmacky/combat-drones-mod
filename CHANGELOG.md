@@ -2,6 +2,30 @@
 
 All notable changes to Combat Drones, newest first.
 
+## v0.6.0
+
+#### Added
+
+- **SAM Launcher**: a placeable radar site that tracks enemy aircraft on its own and fires Interceptor Missiles. Fly low behind cover to hide from it.
+- **MLRS Launcher**: towed 12-tube rocket artillery. Pick a point with the Missile Control Tablet and it fires a salvo of Artillery Rockets on a high arc.
+- **Fiber-Optic Drone**: a sturdy FPV drone with a grenade slot that flies over a glass fiber. It has no signal static and the Pilot Detector can't find its pilot, but the fiber can be cut or followed back to you.
+- **Repair Tool**: a blowtorch that repairs damaged vehicles and equipment, and overheats if held on too long.
+- Launch ramps, runways, missile pads and EMP Field Stations now have health, set in the config.
+- FPV Goggles give two armor points.
+
+#### Changed
+
+- Vehicles keep their damage when picked up or landed. Only the Repair Tool fixes them.
+- Picked-up FPV and DJI drones keep their equipment, and tooltips show what is stored.
+- Homing missiles can be dodged: a sharp turn as one closes in can make it fly past and lose track of you.
+- Drone feeds show speed in blocks per second, with a reworked speed ladder and telemetry.
+- Item descriptions are shorter, and tooltips list stats in a consistent format.
+
+#### Fixed
+
+- Lock-on marks and wallhacks on a player are removed when that player dies.
+- Taking control with Shift + right-click on the Mission Planner no longer disconnects you right away or opens the planner map.
+
 ## v0.5.2
 
 #### Added
