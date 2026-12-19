@@ -24,21 +24,26 @@ import net.minecraft.util.SoundCategory;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 /**
  * Pilot Detector: right-click sends out a pulse that finds every enemy flying something remotely (their stand-in body)
  * within range, unless they fly over a fiber, and puts a red dot over the body for a while, seen through walls by the scanner (and teammates with
- * dotsForAllies), live or refreshed every pingIntervalSeconds. Everyone near hears the ping and sees the pulse; each pilot found gets a SCANNED banner.
+ * dotsForAllies), live or refreshed every pingIntervalSeconds, until it runs out or the pilot dies. Everyone near hears the ping and sees the pulse; each pilot found gets a SCANNED banner.
  */
 @Mod.EventBusSubscriber(modid = CombatDrones.MOD_ID)
 public class ItemPilotDetector extends ItemCharged {
@@ -92,13 +97,11 @@ public class ItemPilotDetector extends ItemCharged {
                     }
                 }
             }
-            if (!live) {
-                List<Integer> bodyIds = new ArrayList<>(bodies.size());
-                for (EntityPilotBody body : bodies) {
-                    bodyIds.add(body.getEntityId());
-                }
-                SCANS.add(new Scan(viewers, bodyIds, world.provider.getDimension(), ticks, pingTicks()));
+            Map<Integer, UUID> pilots = new HashMap<>();
+            for (EntityPilotBody body : bodies) {
+                pilots.put(body.getEntityId(), body.getOwner());
             }
+            SCANS.add(new Scan(viewers, pilots, world.provider.getDimension(), ticks, pingTicks()));
         }
         player.sendStatusMessage(found.isEmpty() ? new TextComponentTranslation("message.combat_drones.detector.none")
                 : new TextComponentTranslation("message.combat_drones.detector.found", found.size()), true);
@@ -120,6 +123,49 @@ public class ItemPilotDetector extends ItemCharged {
         return found;
     }
 
+    /** A death ends the dots on that pilot's bodies, and their banner. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onDeath(LivingDeathEvent event) {
+        MinecraftServer server = FMLCommonHandler.instance().getMinecraftServerInstance();
+        if (event.getEntityLiving().world.isRemote || server == null) {
+            return;
+        }
+        boolean scanned = false;
+        for (Scan scan : SCANS) {
+            List<IntelPacket.Entry> dropped = new ArrayList<>();
+            for (int id : forget(scan.bodies, event.getEntityLiving().getUniqueID())) {
+                dropped.add(new IntelPacket.Entry(0, 0, 0, id, "", false, true, false, 0));
+            }
+            if (dropped.isEmpty()) {
+                continue;
+            }
+            scanned = true;
+            for (UUID viewer : scan.viewers) {
+                EntityPlayerMP player = server.getPlayerList().getPlayerByUUID(viewer);
+                if (player != null) {
+                    // A dot of 0 ticks replaces the running one and runs out at once
+                    ModNetwork.CHANNEL.sendTo(new DetectorPacket(dropped, 0, false, false), player);
+                }
+            }
+        }
+        if (scanned && event.getEntityLiving() instanceof EntityPlayerMP) {
+            ModNetwork.CHANNEL.sendTo(new LockWarningPacket(true, 0, LockWarningPacket.DETECTOR), (EntityPlayerMP) event.getEntityLiving());
+        }
+    }
+
+    /** Removes {@code dead}'s bodies from a scan's body id to pilot map, returning their ids. */
+    static List<Integer> forget(Map<Integer, UUID> bodies, UUID dead) {
+        List<Integer> removed = new ArrayList<>();
+        for (Iterator<Map.Entry<Integer, UUID>> body = bodies.entrySet().iterator(); body.hasNext(); ) {
+            Map.Entry<Integer, UUID> next = body.next();
+            if (dead.equals(next.getValue())) {
+                removed.add(next.getKey());
+                body.remove();
+            }
+        }
+        return removed;
+    }
+
     /** With a ping interval: sends each running scan's viewers its bodies' fresh positions at every ping until it runs out. */
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
@@ -129,13 +175,13 @@ public class ItemPilotDetector extends ItemCharged {
         }
         SCANS.removeIf(scan -> --scan.ticksLeft <= 0);
         for (Scan scan : SCANS) {
-            if (--scan.untilPing > 0) {
+            if (scan.live || --scan.untilPing > 0) {
                 continue;
             }
             scan.untilPing = Math.max(1, pingTicks());
             WorldServer world = server.getWorld(scan.dimension);
             List<EntityPilotBody> bodies = new ArrayList<>();
-            for (int id : scan.bodyIds) {
+            for (int id : scan.bodies.keySet()) {
                 Entity body = world == null ? null : world.getEntityByID(id);
                 if (body instanceof EntityPilotBody && body.isEntityAlive()) {
                     bodies.add((EntityPilotBody) body);
@@ -154,18 +200,21 @@ public class ItemPilotDetector extends ItemCharged {
         }
     }
 
-    /** A scan whose dots are pinged: who sees them, which bodies, in which dimension, ticks left on it and to the next ping. */
+    /** A running scan: who sees its dots, which bodies (by entity id, to their pilot), where, and its timing. */
     private static final class Scan {
         final List<UUID> viewers;
-        final List<Integer> bodyIds;
+        final Map<Integer, UUID> bodies;
         final int dimension;
+        /** Dots follow the bodies on the client: nothing to ping. */
+        final boolean live;
         int ticksLeft;
         int untilPing;
 
-        Scan(List<UUID> viewers, List<Integer> bodyIds, int dimension, int ticksLeft, int untilPing) {
+        Scan(List<UUID> viewers, Map<Integer, UUID> bodies, int dimension, int ticksLeft, int untilPing) {
             this.viewers = viewers;
-            this.bodyIds = bodyIds;
+            this.bodies = bodies;
             this.dimension = dimension;
+            this.live = untilPing <= 0;
             this.ticksLeft = ticksLeft;
             this.untilPing = untilPing;
         }

@@ -17,8 +17,10 @@ import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 
@@ -32,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Server-side intel from sensor units (the recon UAV). Tracking dots: every update a flying UAV marks the enemies in
@@ -248,6 +251,21 @@ public final class ReconIntel {
             }
         }
         return longest;
+    }
+
+    /** A death ends the tracking. LOWEST, so a death another mod cancels doesn't count. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onDeath(LivingDeathEvent event) {
+        if (!event.getEntityLiving().world.isRemote) {
+            forget(LOCK_ONS.values(), DOTS.values(), event.getEntityLiving().getUniqueID());
+        }
+    }
+
+    /** Drops every mark on {@code dead}, including those on their stand-in body. */
+    static void forget(Collection<Map<UUID, LockOn>> locks, Collection<Dots> dots, UUID dead) {
+        Predicate<Mark> onDead = mark -> dead.equals(mark.targetId) || dead.equals(mark.warnee);
+        locks.forEach(owned -> owned.values().removeIf(lockOn -> onDead.test(lockOn.mark)));
+        dots.forEach(sweep -> sweep.marks.removeIf(onDead));
     }
 
     /** The player to warn about a lock-on building on {@code target}: the target itself, or a stand-in body's pilot. */
