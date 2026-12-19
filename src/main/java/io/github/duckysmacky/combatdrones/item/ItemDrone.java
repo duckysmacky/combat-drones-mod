@@ -47,6 +47,23 @@ public class ItemDrone extends Item {
     private static final String TAG_AMMO_TERTIARY = "Ammo3";
     private static final String TAG_ROCKET_KIND = "RocketKind";
     private static final String TAG_BOMB_KIND = "BombKind";
+    private static final String TAG_HEALTH = "Health";
+
+    /** Share of max HP the vehicle had when it was picked up or taken off (1 = undamaged). */
+    public static float getHealth(ItemStack stack) {
+        NBTTagCompound tag = stack.getTagCompound();
+        return tag != null && tag.hasKey(TAG_HEALTH) ? Math.max(0, Math.min(1, tag.getFloat(TAG_HEALTH))) : 1;
+    }
+
+    /** Undamaged vehicles carry no tag, so they still stack with fresh ones. */
+    public static ItemStack withHealth(ItemStack stack, float fraction) {
+        if (fraction < 1) {
+            NBTTagCompound tag = stack.hasTagCompound() ? stack.getTagCompound() : new NBTTagCompound();
+            tag.setFloat(TAG_HEALTH, fraction);
+            stack.setTagCompound(tag);
+        }
+        return stack;
+    }
 
     /** Fuel stored in a ramp-launched unit's item (kept when it's taken off a ramp or lands). */
     public static double getFuel(ItemStack stack) {
@@ -123,6 +140,10 @@ public class ItemDrone extends Item {
         boolean missile = type.getCategory() == DroneType.Category.VERTICAL_STRIKE;
         tooltip.add(TextFormatting.GRAY + I18n.format(handFlown ? "tooltip.combat_drones.drone.hand_flown"
                 : missile ? "tooltip.combat_drones.drone.vertical_strike" : "tooltip.combat_drones.drone.ramp_launched"));
+        float health = getHealth(stack);
+        if (health < 1) {
+            tooltip.add(TextFormatting.RED + I18n.format("tooltip.combat_drones.drone.damaged", Math.round(health * 100)));
+        }
         if (!handFlown) {
             double fuel = getFuel(stack);
             tooltip.add(TextFormatting.YELLOW + I18n.format("tooltip.combat_drones.drone.fuel",
@@ -215,9 +236,11 @@ public class ItemDrone extends Item {
         }
         if (!world.isRemote) {
             BlockPos spawnPos = pos.offset(facing);
-            world.spawnEntity(new EntityHandFlownDrone(world, type, spawnPos.getX() + 0.5, spawnPos.getY(), spawnPos.getZ() + 0.5, player.rotationYaw));
-            world.playSound(null, spawnPos.getX() + 0.5, spawnPos.getY(), spawnPos.getZ() + 0.5, ModSounds.DRONE_PLACE, SoundCategory.PLAYERS, 1.0F, 1.0F);
             ItemStack stack = player.getHeldItem(hand);
+            EntityHandFlownDrone drone = new EntityHandFlownDrone(world, type, spawnPos.getX() + 0.5, spawnPos.getY(), spawnPos.getZ() + 0.5, player.rotationYaw);
+            drone.setHealthFraction(getHealth(stack));
+            world.spawnEntity(drone);
+            world.playSound(null, spawnPos.getX() + 0.5, spawnPos.getY(), spawnPos.getZ() + 0.5, ModSounds.DRONE_PLACE, SoundCategory.PLAYERS, 1.0F, 1.0F);
             if (!player.capabilities.isCreativeMode) {
                 stack.shrink(1);
             }

@@ -93,7 +93,7 @@ public class EntityRunway extends EntityLaunchRamp {
         double seat = RunwayOps.seat(runway);
         double x = runway.pointX(seat, 0);
         double z = runway.pointZ(seat, 0);
-        EntityRampUnit unit = new EntityRampUnit(world, type, owner, getRoute(), getFuel(), getLoadout(), x, runway.y, z, rotationYaw);
+        EntityRampUnit unit = new EntityRampUnit(world, type, owner, getRoute(), getFuel(), getLoadout(), getUnitHealth(), x, runway.y, z, rotationYaw);
         unit.startTakeoff(runway);
         world.spawnEntity(unit);
         clearUnit();
@@ -107,7 +107,7 @@ public class EntityRunway extends EntityLaunchRamp {
 
     /** Server: a plane that just stopped on it goes back on it, unlaunched, with what it had left. */
     public void dock(DroneType type, EntityRampUnit unit) {
-        putUnit(type, unit.getOwner(), unit.fuel, unit.getLoadout(), unit.getRoute());
+        putUnit(type, unit.getOwner(), unit.fuel, unit.getHealthFraction(), unit.getLoadout(), unit.getRoute());
         world.setEntityState(this, DOCKED_STATUS);
         world.playSound(null, posX, posY, posZ, ModSounds.UNIT_INSTALL, SoundCategory.NEUTRAL, 1.0F, 0.8F);
     }

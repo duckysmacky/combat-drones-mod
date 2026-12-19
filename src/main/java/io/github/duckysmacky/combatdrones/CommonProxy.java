@@ -1,6 +1,7 @@
 package io.github.duckysmacky.combatdrones;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.world.World;
 
 /** Server-safe lifecycle hooks; {@code client.ClientProxy} adds the client-only setup. */
@@ -20,5 +21,9 @@ public class CommonProxy {
 
     /** Client: keeps the hum of a switched-on EMP station, or of an EMP Gun orb in flight, playing. Nothing on a dedicated server. */
     public void empHum(Entity source) {
+    }
+
+    /** Client, each tick a Repair Tool burns in {@code holder}'s hand: its roar, flame and sparks. Nothing on a dedicated server. */
+    public void torchBurning(EntityLivingBase holder) {
     }
 }

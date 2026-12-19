@@ -32,6 +32,7 @@ This mod was inspired by the [FPV Drones](https://www.curseforge.com/minecraft/m
 - **Recon and target locking**: scouts spot enemies for you and your team, and a locked target stays tracked even
   out of sight.
 - **Counterplay**: the **Pilot Detector**, three EMP devices and the **Stinger** launcher. A plane shot to 0 HP falls burning with its pilot aboard, an EMPed vehicle glides down out of control, then flies on if the EMP wears off.
+- **Lasting damage**: vehicles keep their damage when picked up or landed. Only the **Repair Tool**, a blowtorch that overheats if held on too long, patches them up.
 - **Server-friendly**: every stat lives in one config file that reloads in game, and vanilla scoreboard teams drive friendly fire and intel sharing.
 
 ## Vehicles

@@ -6,7 +6,10 @@ import io.github.duckysmacky.combatdrones.client.fx.FxParticle;
 import io.github.duckysmacky.combatdrones.client.fx.Impact;
 import io.github.duckysmacky.combatdrones.client.fx.ScanWave;
 import io.github.duckysmacky.combatdrones.ModSounds;
+import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
+import io.github.duckysmacky.combatdrones.entity.Raytrace;
+import io.github.duckysmacky.combatdrones.entity.Repairable;
 import io.github.duckysmacky.combatdrones.network.EffectPacket;
 import io.github.duckysmacky.combatdrones.network.GunFirePacket;
 import io.github.duckysmacky.combatdrones.physics.SoundBands;
@@ -16,12 +19,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.ISound;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.SoundCategory;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
@@ -261,6 +266,34 @@ public final class Effects {
 
     private static void fx(World world, Fx kind, Vec3d at, Vec3d velocity, float size) {
         FxParticle.spawn(world, kind, at.x, at.y, at.z, velocity.x, velocity.y, velocity.z, size);
+    }
+
+    public static void torch(EntityLivingBase holder) {
+        World world = holder.world;
+        Random random = world.rand;
+        Vec3d eyes = holder.getPositionEyes(1);
+        Vec3d look = holder.getLookVec();
+
+        RayTraceResult hit = Raytrace.firstResult(world, eyes, eyes.add(look.scale(ModConfig.repairReach)), holder);
+        if (hit == null || !(hit.entityHit instanceof Repairable)) {
+            return;
+        }
+        float health = ((Repairable) hit.entityHit).repairableHealth();
+        if (health < 0 || health >= 1) {
+            return;
+        }
+
+        Vec3d at = hit.hitVec.subtract(look.scale(0.04));
+        for (int index = 0; index < 2; index++) {
+            Vec3d spray = randomDirection(random).scale(0.08 + random.nextDouble() * 0.09);
+            fx(world, Fx.SPARK, at, spray.subtract(look.scale(0.06)).add(0, 0.09, 0), 0.65F);
+        }
+        if (random.nextBoolean()) {
+            fx(world, Fx.FLASH, at, Vec3d.ZERO, 0.22F);
+        }
+        if (random.nextInt(5) == 0) {
+            fx(world, Fx.SMOKE, at, new Vec3d(0, 0.035, 0), 0.18F);
+        }
     }
 
     /** A cannon or howitzer firing: a flash and smoke at the gun, and a jolt for the crew. */

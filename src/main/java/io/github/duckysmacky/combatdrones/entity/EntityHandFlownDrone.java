@@ -8,6 +8,7 @@ import io.github.duckysmacky.combatdrones.config.LockOnSettings;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.item.ItemBattery;
 import io.github.duckysmacky.combatdrones.item.ItemBomb;
+import io.github.duckysmacky.combatdrones.item.ItemDrone;
 import io.github.duckysmacky.combatdrones.item.ItemRemote;
 import io.github.duckysmacky.combatdrones.network.DroneStatePacket;
 import io.github.duckysmacky.combatdrones.network.ModNetwork;
@@ -56,7 +57,7 @@ import java.util.UUID;
  * Shared entity for every HAND_FLOWN drone type (FPV racers, DJI drone); behaviour differences come from
  * its {@link DroneType}. The server owns the flight state; the pilot's client predicts it (see client code).
  */
-public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, LockOnCarrier {
+public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, LockOnCarrier, Repairable {
     /** Impact speed (blocks/tick) below which a collision is a landing, not a crash. */
     static final double ARM_SPEED = 0.25;
     /** Crash damage per block/tick of impact speed for drones that don't detonate. */
@@ -202,6 +203,23 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         health = value;
         DroneType type = getDroneType();
         dataManager.set(HEALTH_FRACTION, type == null ? 1.0F : Math.max(0, Math.min(1, value / type.getMaxHP())));
+    }
+
+    public void setHealthFraction(float fraction) {
+        DroneType type = getDroneType();
+        if (type != null) {
+            setHealth(Math.min(1, fraction) * type.getMaxHP());
+        }
+    }
+
+    @Override
+    public float repairableHealth() {
+        return isDead || isShotDown() ? -1 : getHealthFraction();
+    }
+
+    @Override
+    public void repair(float fraction) {
+        setHealthFraction(getHealthFraction() + fraction);
     }
 
     /** Client: ticks left of the red hit flash. */
@@ -1121,6 +1139,10 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
             }
             return handled;
         }
+        // Anyone may repair it: the torch works through item use, not this interaction
+        if (stack.getItem() == ModContent.repairTool) {
+            return false;
+        }
         if (owner != null && !isOwnedBy(player)) {
             player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.owned_by_other"), true);
             Feedback.deny(player);
@@ -1233,7 +1255,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         setDead();
         Item droneItem = getDroneItem();
         if (droneItem != null) {
-            ItemHandlerHelper.giveItemToPlayer(player, new ItemStack(droneItem));
+            ItemHandlerHelper.giveItemToPlayer(player, ItemDrone.withHealth(new ItemStack(droneItem), getHealthFraction()));
         }
         DroneType type = getDroneType();
         Item payloadItem = type == null ? null : loadedPayloadItem(type);

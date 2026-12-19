@@ -3,10 +3,12 @@ package io.github.duckysmacky.combatdrones.client;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.item.ItemEmpGun;
 import io.github.duckysmacky.combatdrones.item.ItemLauncher;
+import io.github.duckysmacky.combatdrones.item.ItemRepairTool;
 import io.github.duckysmacky.combatdrones.item.ItemStinger;
 import io.github.duckysmacky.combatdrones.type.DroneType;
 import io.github.duckysmacky.combatdrones.type.DroneTypes;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.World;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
@@ -376,6 +378,19 @@ public final class GeoModels implements IGeoRenderer<Object> {
             spinProps(name, 0, 0);
             if (stack.getItem() instanceof ItemLauncher) {
                 poseLauncher(name, stack, stack.getItem() instanceof ItemStinger ? "missile" : "cell");
+            }
+            if (stack.getItem() instanceof ItemRepairTool) {
+                World world = Minecraft.getMinecraft().world;
+                long tick = world == null ? 0 : world.getTotalWorldTime();
+                boolean burning = world != null && ItemRepairTool.isBurning(stack, tick);
+                show(name, "glow_flame", burning);
+                GeoModel model = get(name);
+                Posed flame = model == null ? null : bones(model).get("glow_flame");
+                if (flame != null) {
+                    float flicker = burning ? (float) Math.sin(tick * 2.4) : 0;
+                    flame.bone.setScaleZ(1 + 0.18F * flicker);
+                    rotate(name, "glow_flame", 3 * flicker, burning ? (float) Math.sin(tick * 1.7) * 3 : 0, 0);
+                }
             }
             GlStateManager.scale(scale, scale, scale);
             GlStateManager.translate(-(box[0] + box[3]) / 2, -(box[1] + box[4]) / 2, -(box[2] + box[5]) / 2);

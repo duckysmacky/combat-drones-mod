@@ -77,7 +77,7 @@ public class EntityCruiseMissile extends EntityRampUnit {
 
     /** A missile lighting up on its pad: upright, still, on the pad's heading. */
     public EntityCruiseMissile(World world, DroneType type, @Nullable UUID owner, UUID padId, double fuel, double x, double y, double z, float heading) {
-        super(world, type, owner, Route.empty(Route.TerminalAction.LOITER), fuel, new Loadout(), x, y, z, heading);
+        super(world, type, owner, Route.empty(Route.TerminalAction.LOITER), fuel, new Loadout(), 1, x, y, z, heading);
         this.padId = padId;
         flight.pitch = -90;
         flight.speed = 0;
@@ -97,6 +97,12 @@ public class EntityCruiseMissile extends EntityRampUnit {
         missile.dive.speed = 0;
         missile.syncDive();
         return missile;
+    }
+
+    /** One-way: never back within reach of a Repair Tool. */
+    @Override
+    public float repairableHealth() {
+        return -1;
     }
 
     @Override

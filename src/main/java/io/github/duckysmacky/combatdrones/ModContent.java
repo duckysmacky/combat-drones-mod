@@ -17,6 +17,7 @@ import io.github.duckysmacky.combatdrones.item.ItemBomb;
 import io.github.duckysmacky.combatdrones.item.ItemDrone;
 import io.github.duckysmacky.combatdrones.item.ItemEmpBlast;
 import io.github.duckysmacky.combatdrones.item.ItemEmpGun;
+import io.github.duckysmacky.combatdrones.item.ItemRepairTool;
 import io.github.duckysmacky.combatdrones.item.ItemEmpStation;
 import io.github.duckysmacky.combatdrones.item.ItemFuel;
 import io.github.duckysmacky.combatdrones.item.ItemGoggles;
@@ -110,7 +111,7 @@ public final class ModContent {
                 Arrays.asList(lightBattery, standardBattery, heavyBattery, fragGrenade, bombLight, bomb, bombHeavy),
                 concat(Arrays.asList(launchRamp, lightRunway, heavyRunway, missionPlanner), fuels.values(), Arrays.asList(missilePad, missileTablet)),
                 Arrays.asList(rocket, rocketHeavy, rifleRounds, cannonShell, howitzerShell, aerialBombSmall, aerialBombMedium, aerialBombLarge),
-                Arrays.asList(pilotDetector, empStation, empBlast, stinger, stingerMissile, empGun, empCell));
+                Arrays.asList(pilotDetector, empStation, empBlast, stinger, stingerMissile, empGun, empCell, repairTool));
         for (int group = 0; group < groups.size(); group++) {
             int index = groups.get(group).indexOf(item);
             if (index >= 0) {
@@ -158,6 +159,7 @@ public final class ModContent {
     public static Item stinger;
     public static Item stingerMissile;
     public static Item empGun;
+    public static Item repairTool;
     public static Item empCell;
 
     private ModContent() {
@@ -197,6 +199,7 @@ public final class ModContent {
         stinger = register(event, named(new ItemStinger(), "stinger"));
         stingerMissile = register(event, simpleItem("stinger_missile"));
         empGun = register(event, named(new ItemEmpGun(), "emp_gun"));
+        repairTool = register(event, named(new ItemRepairTool(), "repair_tool"));
         empCell = register(event, simpleItem("emp_cell"));
         // One placeable item per data-defined type; the registry name is the type ID
         for (DroneType type : DroneTypes.all()) {

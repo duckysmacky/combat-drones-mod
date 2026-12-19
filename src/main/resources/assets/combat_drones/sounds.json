@@ -782,5 +782,26 @@
     "sounds": [
       "combat_drones:emp_gun/reload"
     ]
+  },
+  "repair_tool.ignite": {
+    "category": "player",
+    "subtitle": "subtitles.combat_drones.repair_tool.ignite",
+    "sounds": [
+      "combat_drones:repair_tool/ignite"
+    ]
+  },
+  "repair_tool.loop": {
+    "category": "player",
+    "subtitle": "subtitles.combat_drones.repair_tool.loop",
+    "sounds": [
+      "combat_drones:repair_tool/loop"
+    ]
+  },
+  "repair_tool.overheat": {
+    "category": "player",
+    "subtitle": "subtitles.combat_drones.repair_tool.overheat",
+    "sounds": [
+      "combat_drones:repair_tool/overheat"
+    ]
   }
 }

@@ -19,6 +19,7 @@ import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
 import io.github.duckysmacky.combatdrones.entity.EntityRunway;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraftforge.event.entity.EntityEvent;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.client.registry.RenderingRegistry;
@@ -55,6 +56,12 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void empHum(Entity source) {
         EmpHumSound.ensure(source);
+    }
+
+    @Override
+    public void torchBurning(EntityLivingBase holder) {
+        TorchSound.ensure(holder);
+        Effects.torch(holder);
     }
 
     @Override

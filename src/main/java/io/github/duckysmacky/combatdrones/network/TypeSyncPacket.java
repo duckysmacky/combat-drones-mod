@@ -37,6 +37,7 @@ public class TypeSyncPacket implements IMessage {
     private boolean worldBorderCollision;
     private double steerConeDegrees;
     private double[] fall = new double[8];
+    private double[] repair = new double[4];
 
     public TypeSyncPacket() {
     }
@@ -65,6 +66,7 @@ public class TypeSyncPacket implements IMessage {
         worldBorderCollision = ModConfig.worldBorderCollision;
         steerConeDegrees = ModConfig.steerConeDegrees;
         fall = ModConfig.syncedFall();
+        repair = ModConfig.syncedRepair();
     }
 
     /** Client side: adopt the server's battery pack and bomb values and synced settings. */
@@ -85,6 +87,7 @@ public class TypeSyncPacket implements IMessage {
         ModConfig.worldBorderCollision = worldBorderCollision;
         ModConfig.steerConeDegrees = steerConeDegrees;
         ModConfig.applySyncedFall(fall);
+        ModConfig.applySyncedRepair(repair);
     }
 
     public Map<String, String> getTypesJson() {
@@ -121,6 +124,9 @@ public class TypeSyncPacket implements IMessage {
         for (int index = 0; index < fall.length; index++) {
             fall[index] = buf.readDouble();
         }
+        for (int index = 0; index < repair.length; index++) {
+            repair[index] = buf.readDouble();
+        }
     }
 
     @Override
@@ -152,6 +158,9 @@ public class TypeSyncPacket implements IMessage {
         buf.writeBoolean(worldBorderCollision);
         buf.writeDouble(steerConeDegrees);
         for (double value : fall) {
+            buf.writeDouble(value);
+        }
+        for (double value : repair) {
             buf.writeDouble(value);
         }
     }

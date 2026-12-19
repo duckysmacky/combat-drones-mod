@@ -57,7 +57,7 @@ import java.util.UUID;
  * {@link DroneType}. Flies its {@link Route} on autopilot until fuel runs out; before launch the unit lives inside
  * the Launch Ramp's tile entity instead.
  */
-public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOnCarrier {
+public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOnCarrier, Repairable {
     /** Blocks the autopilot keeps above the terrain it's about to fly over. */
     private static final double TERRAIN_CLEARANCE = 6;
     /** How far ahead (in ticks of flight) the terrain floor looks. */
@@ -206,7 +206,8 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     }
 
     /** A unit leaving its ramp: launched along {@code heading} at cruise speed with a slight climb. */
-    public EntityRampUnit(World world, DroneType type, @Nullable UUID owner, Route route, double fuel, Loadout loadout, double x, double y, double z, float heading) {
+    public EntityRampUnit(World world, DroneType type, @Nullable UUID owner, Route route, double fuel, Loadout loadout, float healthFraction,
+                          double x, double y, double z, float heading) {
         this(world);
         setLoadout(loadout);
         dataManager.set(TYPE_ID, type.getId());
@@ -214,7 +215,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         this.route = route;
         this.fuel = fuel;
         this.launchY = y;
-        setHealth(type.getMaxHP());
+        setHealth(healthFraction * type.getMaxHP());
         setPosition(x, y, z);
         flight.position.set(x, y, z);
         flight.heading = heading;
@@ -339,6 +340,19 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         health = value;
         DroneType type = getDroneType();
         dataManager.set(HEALTH_FRACTION, type == null ? 1.0F : Math.max(0, Math.min(1, value / type.getMaxHP())));
+    }
+
+    @Override
+    public float repairableHealth() {
+        return isDead || isShotDown() ? -1 : getHealthFraction();
+    }
+
+    @Override
+    public void repair(float fraction) {
+        DroneType type = getDroneType();
+        if (type != null) {
+            setHealth(Math.min(1, getHealthFraction() + fraction) * type.getMaxHP());
+        }
     }
 
     private static FixedWingFlight.Params paramsOf(DroneType type) {

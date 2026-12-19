@@ -196,6 +196,14 @@ public final class ModConfig {
     public static double gunDisableSeconds = 5.0;
     public static double gunDestroyBlastPower = 5.0;
 
+    // [repair_tool]
+    public static double repairPercentPerSecond = 8.0;
+    public static double repairHeatSeconds = 8.0;
+    public static double repairCoolSeconds = 4.0;
+    public static double repairOverheatCooldownSeconds = 7.0;
+    public static double repairDurabilitySeconds = 150.0;
+    public static double repairReach = 4.0;
+
     // [stinger]
     public static double stingerDamage = 100.0;
     public static double stingerBlastPower = 1.5;
@@ -380,6 +388,19 @@ public final class ModConfig {
     public static double[] syncedFall() {
         return new double[]{shotDownDrag, shotDownFallAcceleration, shotDownMaxFallSpeed, shotDownRollDegreesPerSecond,
                 shotDownTurnDegreesPerSecond, empedDrag, empedFallAcceleration, empedMaxFallSpeed};
+    }
+
+    /** Repair Tool timings the client needs for its heat gauge and durability bar. */
+    public static double[] syncedRepair() {
+        return new double[]{repairHeatSeconds, repairCoolSeconds, repairOverheatCooldownSeconds, repairDurabilitySeconds};
+    }
+
+    /** Client: adopts the server's {@link #syncedRepair}, kept inside the config bounds. */
+    public static void applySyncedRepair(double[] repair) {
+        repairHeatSeconds = clamp(repair[0], 1, 120);
+        repairCoolSeconds = clamp(repair[1], 0.5, 120);
+        repairOverheatCooldownSeconds = clamp(repair[2], 0.5, 120);
+        repairDurabilitySeconds = clamp(repair[3], 5, 3600);
     }
 
     /** Client: adopts the server's {@link #syncedFall}, kept inside the config bounds. */
@@ -659,6 +680,18 @@ public final class ModConfig {
                     "Blast power of a vehicle the field destroys (onContact = destroy, or a kind [state.emped] leaves out). Vanilla TNT = 4; "
                             + "0 = no blast, just a wreck.");
 
+            repairPercentPerSecond = defaults.number("repair_tool.repairPercentPerSecond", repairPercentPerSecond, 0.5, 100,
+                    "Share of a vehicle's maxHP the torch restores per second of work, in percent.");
+            repairHeatSeconds = defaults.number("repair_tool.heatSeconds", repairHeatSeconds, 1, 120,
+                    "How long the torch can burn without a break before it overheats, in seconds.");
+            repairCoolSeconds = defaults.number("repair_tool.coolSeconds", repairCoolSeconds, 0.5, 120,
+                    "How long a torch at full heat takes to cool down once released, in seconds.");
+            repairOverheatCooldownSeconds = defaults.number("repair_tool.overheatCooldownSeconds", repairOverheatCooldownSeconds, 0.5, 120,
+                    "After overheating the torch is locked until it has cooled down completely, which takes this long, in seconds.");
+            repairDurabilitySeconds = defaults.number("repair_tool.durabilitySeconds", repairDurabilitySeconds, 5, 3600,
+                    "Seconds of actual repairing a torch lasts before it breaks. Burning without a damaged vehicle in reach costs none.");
+            repairReach = defaults.number("repair_tool.reach", repairReach, 1, 8, "How close the vehicle has to be, in blocks.");
+
             stingerDamage = defaults.number("stinger.damage", stingerDamage, 0, 1000,
                     "Damage a Stinger missile does to the aircraft it hits, on top of its blast (compare the maxHP of [drones.*]; "
                             + "general.droneDamageTakenMultiplier applies). Only aircraft take it.");
@@ -796,6 +829,8 @@ public final class ModConfig {
                     + "control for the field's disableSeconds; whoever flies or watches it stays on and gets control back when it wears off.");
             defaults.comment("emp_gun", "EMP Gun: a shoulder-fired launcher that charges up, then fires a straight-flying orb "
                     + "carrying an EMP field. No lock-on.");
+            defaults.comment("repair_tool", "Repair Tool: a blowtorch that repairs a vehicle while right-click is held on it. Vehicles "
+                    + "(and units on a ramp or runway) keep their damage when picked up, so this is the only way to repair them.");
             defaults.comment("stinger", "Stinger: a shoulder-fired launcher whose missile homes in on a locked aircraft (drones, munitions, "
                     + "planes, missiles in flight). Never locks on to players.");
             defaults.comment("weapons", "Armed plane weapons, fired only under manual control.");

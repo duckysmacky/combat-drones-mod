@@ -6,6 +6,7 @@ import io.github.duckysmacky.combatdrones.client.hud.Feed;
 import io.github.duckysmacky.combatdrones.client.hud.FpvFeed;
 import io.github.duckysmacky.combatdrones.client.hud.MissileFeed;
 import io.github.duckysmacky.combatdrones.client.hud.StingerScope;
+import io.github.duckysmacky.combatdrones.client.hud.TorchGauge;
 import io.github.duckysmacky.combatdrones.client.hud.Ui;
 import io.github.duckysmacky.combatdrones.client.hud.UiSounds;
 import io.github.duckysmacky.combatdrones.client.hud.UnitFeed;
@@ -129,6 +130,7 @@ public final class HudOverlay {
             } else {
                 StingerScope.drawHip(resolution, event.getPartialTicks());
             }
+            TorchGauge.draw(resolution);
         }
         int top = 4;
         VehicleState state = viewedState();

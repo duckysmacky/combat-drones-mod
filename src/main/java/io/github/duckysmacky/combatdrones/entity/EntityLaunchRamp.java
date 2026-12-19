@@ -49,7 +49,7 @@ import java.util.UUID;
  * Once its owner links it with a Mission Planner, the unit shows in their planner from anywhere and the ramp keeps
  * its own chunk loaded until the unit leaves, so it can be launched remotely.
  */
-public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder {
+public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder, Repairable {
     /** Which ramp it is. The rail geometry scales with the length (the 4-block original is scale 1). */
     public enum Kind {
         // Ramps placed before the split default to MUNITION (ordinal 0); ordinal 1 was the retired Plane Ramp
@@ -125,6 +125,8 @@ public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder {
     private static final DataParameter<Integer> KIND = EntityDataManager.createKey(EntityLaunchRamp.class, DataSerializers.VARINT);
     private static final DataParameter<String> UNIT_TYPE = EntityDataManager.createKey(EntityLaunchRamp.class, DataSerializers.STRING);
     private static final DataParameter<Float> FUEL_FRACTION = EntityDataManager.createKey(EntityLaunchRamp.class, DataSerializers.FLOAT);
+    /** The loaded unit's share of max HP; synced so clients know when the Repair Tool is working on it. */
+    private static final DataParameter<Float> UNIT_HEALTH = EntityDataManager.createKey(EntityLaunchRamp.class, DataSerializers.FLOAT);
     /** Knocked out by an EMP field: nothing launches from it until it wears off. */
     private static final DataParameter<Boolean> EMP_DISABLED = EntityDataManager.createKey(EntityLaunchRamp.class, DataSerializers.BOOLEAN);
 
@@ -155,6 +157,7 @@ public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder {
         dataManager.register(KIND, 0);
         dataManager.register(UNIT_TYPE, "");
         dataManager.register(FUEL_FRACTION, 0.0F);
+        dataManager.register(UNIT_HEALTH, 1.0F);
         dataManager.register(EMP_DISABLED, false);
     }
 
@@ -332,6 +335,7 @@ public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder {
         owner = player.getUniqueID(); // claims an ownerless one (placed before ramps were owned)
         linked = true;
         setFuel(Math.min(ItemDrone.getFuel(stack), type.getBatteryOrFuelCapacity()));
+        setUnitHealth(ItemDrone.getHealth(stack));
         loadout = ItemDrone.getLoadout(stack).clampTo(type);
         route = Route.empty(Route.TerminalAction.LOITER);
         if (!player.capabilities.isCreativeMode) {
@@ -465,7 +469,8 @@ public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder {
             return ItemStack.EMPTY;
         }
         Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(CombatDrones.MOD_ID, type.getId()));
-        ItemStack stack = item == null ? ItemStack.EMPTY : ItemDrone.withLoadout(ItemDrone.withFuel(new ItemStack(item), fuel), loadout);
+        ItemStack stack = item == null ? ItemStack.EMPTY
+                : ItemDrone.withHealth(ItemDrone.withLoadout(ItemDrone.withFuel(new ItemStack(item), fuel), loadout), getUnitHealth());
         clearUnit();
         return stack;
     }
@@ -485,11 +490,30 @@ public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder {
         return fuel;
     }
 
+    protected float getUnitHealth() {
+        return dataManager.get(UNIT_HEALTH);
+    }
+
+    private void setUnitHealth(float fraction) {
+        dataManager.set(UNIT_HEALTH, Math.max(0, Math.min(1, fraction)));
+    }
+
+    @Override
+    public float repairableHealth() {
+        return isDead || !isLoaded() ? -1 : getUnitHealth();
+    }
+
+    @Override
+    public void repair(float fraction) {
+        setUnitHealth(getUnitHealth() + fraction);
+    }
+
     /** Server: puts a unit (back) on it as if installed: a runway taking a plane that just landed. */
-    protected void putUnit(DroneType type, UUID unitOwner, double unitFuel, Loadout unitLoadout, Route unitRoute) {
+    protected void putUnit(DroneType type, UUID unitOwner, double unitFuel, float health, Loadout unitLoadout, Route unitRoute) {
         dataManager.set(UNIT_TYPE, type.getId());
         owner = unitOwner;
         setFuel(Math.min(unitFuel, type.getBatteryOrFuelCapacity()));
+        setUnitHealth(health);
         loadout = unitLoadout.clampTo(type);
         route = unitRoute;
     }
@@ -506,7 +530,7 @@ public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder {
         double x = posX - Math.sin(radians) * RAIL_END * scale;
         double z = posZ + Math.cos(radians) * RAIL_END * scale;
         double y = posY + LAUNCH_HEIGHT * scale + LAUNCH_CLEARANCE;
-        EntityRampUnit unit = new EntityRampUnit(world, type, owner, route, fuel, loadout, x, y, z, rotationYaw);
+        EntityRampUnit unit = new EntityRampUnit(world, type, owner, route, fuel, loadout, getUnitHealth(), x, y, z, rotationYaw);
         world.spawnEntity(unit);
         world.playSound(null, posX, posY, posZ, ModSounds.UNIT_LAUNCH, SoundCategory.NEUTRAL, 3.0F, 1.0F);
         EffectPacket.launch(world, new Vec3d(posX, posY, posZ), Vec3d.fromPitchYaw(0, rotationYaw));
@@ -518,6 +542,7 @@ public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder {
     protected void clearUnit() {
         dataManager.set(UNIT_TYPE, "");
         setFuel(0);
+        setUnitHealth(1);
         loadout = new Loadout();
         route = Route.empty(Route.TerminalAction.LOITER);
     }
@@ -587,6 +612,7 @@ public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder {
             compound.setUniqueId("Owner", owner);
         }
         compound.setDouble("Fuel", fuel);
+        compound.setFloat("UnitHealth", getUnitHealth());
         ItemDrone.writeLoadout(compound, loadout);
         compound.setTag("Route", RouteCodec.toNbt(route));
         compound.setBoolean("Linked", linked);
@@ -599,6 +625,7 @@ public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder {
         dataManager.set(UNIT_TYPE, DroneTypes.migrateId(compound.getString("Unit")));
         owner = compound.hasUniqueId("Owner") ? compound.getUniqueId("Owner") : null;
         setFuel(compound.getDouble("Fuel"));
+        setUnitHealth(compound.hasKey("UnitHealth") ? compound.getFloat("UnitHealth") : 1);
         loadout = ItemDrone.readLoadout(compound);
         route = RouteCodec.fromNbt(compound.getCompoundTag("Route"), Route.TerminalAction.LOITER);
         linked = compound.getBoolean("Linked");
