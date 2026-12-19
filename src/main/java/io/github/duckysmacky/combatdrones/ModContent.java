@@ -1,5 +1,6 @@
 package io.github.duckysmacky.combatdrones;
 
+import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.entity.EntityBomb;
 import io.github.duckysmacky.combatdrones.entity.EntityCruiseMissile;
 import io.github.duckysmacky.combatdrones.entity.EntityEmpBlast;
@@ -24,6 +25,7 @@ import io.github.duckysmacky.combatdrones.item.ItemEmpStation;
 import io.github.duckysmacky.combatdrones.item.ItemSamLauncher;
 import io.github.duckysmacky.combatdrones.item.ItemFuel;
 import io.github.duckysmacky.combatdrones.item.ItemGoggles;
+import io.github.duckysmacky.combatdrones.item.ItemGrenade;
 import io.github.duckysmacky.combatdrones.item.ItemLaunchRamp;
 import io.github.duckysmacky.combatdrones.item.ItemMissilePad;
 import io.github.duckysmacky.combatdrones.item.ItemRocketArtillery;
@@ -186,19 +188,22 @@ public final class ModContent {
         missilePad = register(event, named(new ItemMissilePad(), "missile_pad"));
         missileTablet = register(event, named(new ItemMissileTablet(), "missile_control_tablet"));
         rocketArtillery = register(event, named(new ItemRocketArtillery(), "rocket_artillery"));
-        artilleryRocket = register(event, simpleItem("artillery_rocket").setMaxStackSize(12));
+        artilleryRocket = register(event, named(new ItemWithTooltip("tooltip.combat_drones.drone.blast",
+                () -> ModConfig.artilleryBlastPower), "artillery_rocket").setMaxStackSize(12));
         lightBattery = register(event, named(new ItemBattery(BatteryPack.LIGHT), BatteryPack.LIGHT.itemName()));
         standardBattery = register(event, named(new ItemBattery(BatteryPack.STANDARD), BatteryPack.STANDARD.itemName()));
         heavyBattery = register(event, named(new ItemBattery(BatteryPack.HEAVY), BatteryPack.HEAVY.itemName()));
         for (FuelType fuel : FuelType.values()) {
             fuels.put(fuel, register(event, named(new ItemFuel(fuel), fuel.itemName())));
         }
-        fragGrenade = register(event, simpleItem("frag_grenade").setMaxStackSize(16));
+        fragGrenade = register(event, named(new ItemGrenade(), "frag_grenade").setMaxStackSize(16));
         bombLight = register(event, named(new ItemBomb(BombType.LIGHT, 64), BombType.LIGHT.itemName()));
         bomb = register(event, named(new ItemBomb(BombType.MEDIUM, 32), BombType.MEDIUM.itemName()));
         bombHeavy = register(event, named(new ItemBomb(BombType.HEAVY, 16), BombType.HEAVY.itemName()));
-        rocket = register(event, simpleItem(RocketType.LIGHT.itemName()));
-        rocketHeavy = register(event, simpleItem(RocketType.HEAVY.itemName()).setMaxStackSize(16));
+        rocket = register(event, named(new ItemWithTooltip("tooltip.combat_drones.drone.blast",
+                RocketType.LIGHT::getBlastPower), RocketType.LIGHT.itemName()));
+        rocketHeavy = register(event, named(new ItemWithTooltip("tooltip.combat_drones.drone.blast",
+                RocketType.HEAVY::getBlastPower), RocketType.HEAVY.itemName()).setMaxStackSize(16));
         rifleRounds = register(event, simpleItem("rifle_rounds"));
         cannonShell = register(event, simpleItem("cannon_shell"));
         howitzerShell = register(event, simpleItem("howitzer_shell").setMaxStackSize(16));

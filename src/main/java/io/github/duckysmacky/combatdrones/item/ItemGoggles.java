@@ -1,6 +1,5 @@
 package io.github.duckysmacky.combatdrones.item;
 
-import io.github.duckysmacky.combatdrones.client.DroneKeys;
 import io.github.duckysmacky.combatdrones.client.Tooltips;
 import net.minecraft.client.util.ITooltipFlag;
 import net.minecraft.inventory.EntityEquipmentSlot;
@@ -23,6 +22,6 @@ public class ItemGoggles extends ItemArmor {
     @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
         Tooltips.addSummary(getTranslationKey(), tooltip);
-        Tooltips.addDetails(getTranslationKey(), tooltip, Tooltips.keyName(DroneKeys.TOGGLE_FPV));
+        Tooltips.addDetails(getTranslationKey(), tooltip);
     }
 }

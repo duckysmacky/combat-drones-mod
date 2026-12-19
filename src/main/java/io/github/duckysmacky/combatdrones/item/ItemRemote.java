@@ -1,6 +1,5 @@
 package io.github.duckysmacky.combatdrones.item;
 
-import io.github.duckysmacky.combatdrones.client.DroneKeys;
 import io.github.duckysmacky.combatdrones.client.Tooltips;
 import net.minecraft.client.resources.I18n;
 import io.github.duckysmacky.combatdrones.entity.EntityHandFlownDrone;
@@ -14,7 +13,6 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.text.TextComponentTranslation;
-import net.minecraft.util.text.TextFormatting;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.fml.relauncher.Side;
@@ -68,11 +66,9 @@ public class ItemRemote extends Item {
     public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
         Tooltips.addSummary(getTranslationKey(), tooltip);
         NBTTagCompound tag = stack.getTagCompound();
-        if (getLinkedDrone(stack) != null && tag != null) {
-            tooltip.add(TextFormatting.GREEN + I18n.format("item.combat_drones.fpv_remote.linked", I18n.format(tag.getString(TAG_DRONE_NAME))));
-        } else {
-            tooltip.add(TextFormatting.GRAY + I18n.format("item.combat_drones.fpv_remote.not_linked"));
-        }
-        Tooltips.addDetails(getTranslationKey(), tooltip, Tooltips.keyName(DroneKeys.TOGGLE_FPV));
+        boolean linked = getLinkedDrone(stack) != null && tag != null;
+        Tooltips.addState(tooltip, "tooltip.combat_drones.link",
+                linked ? I18n.format(tag.getString(TAG_DRONE_NAME)) : I18n.format("tooltip.combat_drones.value.none"), linked);
+        Tooltips.addDetails(getTranslationKey(), tooltip);
     }
 }

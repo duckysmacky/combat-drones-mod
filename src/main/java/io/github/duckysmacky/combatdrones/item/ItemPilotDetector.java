@@ -2,6 +2,7 @@ package io.github.duckysmacky.combatdrones.item;
 
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.ModSounds;
+import io.github.duckysmacky.combatdrones.client.Tooltips;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.entity.EntityPilotBody;
 import io.github.duckysmacky.combatdrones.entity.ReconIntel;
@@ -12,6 +13,7 @@ import io.github.duckysmacky.combatdrones.network.EffectPacket;
 import io.github.duckysmacky.combatdrones.network.IntelPacket;
 import io.github.duckysmacky.combatdrones.network.LockWarningPacket;
 import io.github.duckysmacky.combatdrones.network.ModNetwork;
+import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -30,6 +32,8 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -48,6 +52,16 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = CombatDrones.MOD_ID)
 public class ItemPilotDetector extends ItemCharged {
     private static final List<Scan> SCANS = new ArrayList<>();
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    protected void addExpandedInformation(List<String> tooltip) {
+        if (Tooltips.showDetails(tooltip)) {
+            Tooltips.addStat(tooltip, "tooltip.combat_drones.detector.range",
+                    I18n.format("tooltip.combat_drones.value.blocks", Tooltips.formatNumber(ModConfig.detectorRange)));
+            super.addExpandedInformation(tooltip);
+        }
+    }
 
     @Override
     protected int maxCharges() {

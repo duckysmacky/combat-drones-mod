@@ -2,7 +2,6 @@ package io.github.duckysmacky.combatdrones.item;
 
 import net.minecraft.util.SoundCategory;
 import io.github.duckysmacky.combatdrones.ModSounds;
-import io.github.duckysmacky.combatdrones.client.DroneKeys;
 import io.github.duckysmacky.combatdrones.client.Tooltips;
 import io.github.duckysmacky.combatdrones.entity.EntityHandFlownDrone;
 import io.github.duckysmacky.combatdrones.type.AerialBombType;
@@ -13,7 +12,6 @@ import io.github.duckysmacky.combatdrones.type.FuelType;
 import io.github.duckysmacky.combatdrones.type.DroneTypes;
 import io.github.duckysmacky.combatdrones.type.Loadout;
 import io.github.duckysmacky.combatdrones.type.RocketType;
-import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.util.ITooltipFlag;
 import net.minecraft.entity.player.EntityPlayer;
@@ -133,21 +131,20 @@ public class ItemDrone extends Item {
     private static void addHandFlownStatus(ItemStack stack, DroneType type, List<String> tooltip) {
         DroneEquipment equipment = DroneEquipment.read(stack.getSubCompound(DroneEquipment.ITEM_TAG), type);
         if (equipment.battery == null) {
-            Tooltips.addStatus(tooltip, "tooltip.combat_drones.drone.battery_empty");
+            Tooltips.addState(tooltip, "tooltip.combat_drones.drone.battery_label", I18n.format("tooltip.combat_drones.value.none"), false);
         } else {
-            Tooltips.addStatus(tooltip, "tooltip.combat_drones.drone.battery",
-                    I18n.format("tooltip.combat_drones.drone.battery." + equipment.battery.key()),
-                    Math.round(equipment.chargeFraction(type) * 100));
+            Tooltips.addPercent(tooltip, "tooltip.combat_drones.drone.battery", equipment.chargeFraction(type),
+                    I18n.format("tooltip.combat_drones.drone.battery." + equipment.battery.key()));
         }
 
         if (type.getPayloadCapacity() > 0 && type.getPayload() != null) {
             if (equipment.payloadCount == 0) {
-                Tooltips.addStatus(tooltip, "tooltip.combat_drones.drone.payload_empty");
+                Tooltips.addState(tooltip, "tooltip.combat_drones.drone.payload", I18n.format("tooltip.combat_drones.value.empty"), false);
             } else {
                 String payload = type.getPayload() == DroneType.PayloadKind.GRENADE ? "frag_grenade" : equipment.bomb.itemName();
-                Tooltips.addStatus(tooltip, "tooltip.combat_drones.drone.payload",
-                        I18n.format("item.combat_drones." + payload + ".name"),
-                        equipment.payloadCount, DroneEquipment.payloadCapacity(type, equipment.bomb));
+                Tooltips.addState(tooltip, "tooltip.combat_drones.drone.payload",
+                        I18n.format("tooltip.combat_drones.value.payload", equipment.payloadCount,
+                                I18n.format("item.combat_drones." + payload + ".name")), true);
             }
         }
     }
@@ -169,85 +166,49 @@ public class ItemDrone extends Item {
             addHandFlownStatus(stack, type, tooltip);
         } else {
             double fuel = getFuel(stack);
-            Tooltips.addStatus(tooltip, "tooltip.combat_drones.drone.fuel",
-                    I18n.format("item.combat_drones." + FuelType.forUnit(type).itemName() + ".name"),
-                    Math.round(Math.min(1, fuel / type.getBatteryOrFuelCapacity()) * 100));
+            Tooltips.addPercent(tooltip, "tooltip.combat_drones.drone.fuel", fuel / type.getBatteryOrFuelCapacity(),
+                    I18n.format("item.combat_drones." + FuelType.forUnit(type).itemName() + ".name"));
             Loadout loadout = getLoadout(stack).clampTo(type);
             for (int station = 0; station < Loadout.STATIONS; station++) {
                 if (type.getWeapon(station) != DroneType.WeaponType.NONE) {
-                    Tooltips.addStatus(tooltip, "tooltip.combat_drones.drone.ammo." + ammoKey(type, station, loadout),
+                    Tooltips.addCount(tooltip, "tooltip.combat_drones.drone.ammo." + ammoKey(type, station, loadout),
                             loadout.getAmmo(station), loadout.capacity(type, station));
                 }
             }
         }
-        if (!GuiScreen.isShiftKeyDown()) {
-            tooltip.add(TextFormatting.DARK_GRAY + I18n.format("tooltip.combat_drones.hold_shift"));
+        if (!Tooltips.showDetails(tooltip)) {
             return;
         }
+
         // Live stats: on a server these are the server's (config-tuned) values
-        tooltip.add(TextFormatting.YELLOW + I18n.format("tooltip.combat_drones.drone.speed", Math.round(type.getMaxSpeed() * 72)));
-        tooltip.add(TextFormatting.YELLOW + I18n.format("tooltip.combat_drones.drone.health", formatNumber(type.getMaxHP())));
+        Tooltips.addStat(tooltip, "tooltip.combat_drones.drone.speed", I18n.format("tooltip.combat_drones.value.speed", Math.round(type.getMaxSpeed() * 72)));
+        Tooltips.addStat(tooltip, "tooltip.combat_drones.drone.health", Tooltips.formatNumber(type.getMaxHP()));
         if (type.getBlastPower() > 0) {
-            tooltip.add(TextFormatting.YELLOW + I18n.format("tooltip.combat_drones.drone.blast", formatNumber(type.getBlastPower())));
+            Tooltips.addStat(tooltip, "tooltip.combat_drones.drone.blast", Tooltips.formatNumber(type.getBlastPower()));
         }
         if (missile) {
-            tooltip.add(TextFormatting.YELLOW + I18n.format("tooltip.combat_drones.drone.standby",
-                    Math.round(type.getBatteryOrFuelCapacity() / Math.max(1e-6, type.getDrainRatePerTick()) / 20)));
-            Tooltips.addDetails("tooltip.combat_drones.drone.setup_missile", tooltip, Tooltips.keyName(DroneKeys.TOGGLE_FPV));
-            return;
+            long seconds = Math.round(type.getBatteryOrFuelCapacity() / Math.max(1e-6, type.getDrainRatePerTick()) / 20);
+            Tooltips.addStat(tooltip, "tooltip.combat_drones.drone.standby", I18n.format("tooltip.combat_drones.value.seconds", seconds));
         }
         if (handFlown) {
-            tooltip.add(TextFormatting.YELLOW + (type.isFiberOptic()
-                    ? I18n.format("tooltip.combat_drones.drone.fiber_length", Math.round(type.getFiberLength()))
-                    : I18n.format("tooltip.combat_drones.drone.range", Math.round(type.getSignalRange()))));
-            tooltip.add(TextFormatting.YELLOW + I18n.format("tooltip.combat_drones.drone.default_battery",
-                    I18n.format("item.combat_drones." + type.getDefaultBattery().itemName() + ".name")));
+            Tooltips.addStat(tooltip, type.isFiberOptic() ? "tooltip.combat_drones.drone.fiber_length" : "tooltip.combat_drones.drone.range",
+                    I18n.format("tooltip.combat_drones.value.blocks", Math.round(type.isFiberOptic() ? type.getFiberLength() : type.getSignalRange())));
+            int capacity = type.getPayloadCapacity();
+            if (capacity > 0 && type.getPayload() == DroneType.PayloadKind.BOMB) {
+                Tooltips.addStat(tooltip, "tooltip.combat_drones.drone.bomb_bay", I18n.format("tooltip.combat_drones.value.bomb_bay",
+                        BombType.LIGHT.capacityIn(capacity), BombType.MEDIUM.capacityIn(capacity), BombType.HEAVY.capacityIn(capacity)));
+            } else if (capacity > 0 && type.getPayload() == DroneType.PayloadKind.GRENADE) {
+                Tooltips.addStat(tooltip, "tooltip.combat_drones.drone.grenade_slots", capacity);
+            }
         }
-        if (!type.isImpactDetonates() && type.getBlastPower() > 0) {
-            tooltip.add(TextFormatting.GRAY + I18n.format("tooltip.combat_drones.drone.crash_blast"));
-        }
+
+        Tooltips.addDetails(getTranslationKey(), tooltip);
         if (type.isImpactDetonates()) {
             tooltip.add(TextFormatting.GRAY + I18n.format("tooltip.combat_drones.drone.kamikaze"));
-            if (type.getPayload() == DroneType.PayloadKind.GRENADE && type.getPayloadCapacity() > 0) {
-                tooltip.add(TextFormatting.GRAY + I18n.format("tooltip.combat_drones.drone.kamikaze_trigger"));
-            }
         }
-        if (type.getPayload() == DroneType.PayloadKind.BOMB && type.getPayloadCapacity() > 0) {
-            tooltip.add(TextFormatting.GRAY + I18n.format("tooltip.combat_drones.drone.bomb_bay",
-                    BombType.LIGHT.capacityIn(type.getPayloadCapacity()), BombType.MEDIUM.capacityIn(type.getPayloadCapacity()),
-                    BombType.HEAVY.capacityIn(type.getPayloadCapacity())));
-        } else if (type.getPayload() != null && type.getPayloadCapacity() > 0) {
-            tooltip.add(TextFormatting.GRAY + I18n.format("tooltip.combat_drones.drone.payload_slots", type.getPayloadCapacity(),
-                    I18n.format("tooltip.combat_drones.payload." + type.getPayload().name().toLowerCase(Locale.ROOT))));
-        } else if (handFlown && type.isImpactDetonates()) {
-            tooltip.add(TextFormatting.GRAY + I18n.format("tooltip.combat_drones.drone.no_payload"));
+        if (handFlown) {
+            tooltip.add(TextFormatting.GRAY + I18n.format("tooltip.combat_drones.drone.fpv_required"));
         }
-        if (type.isFiberOptic()) {
-            Tooltips.addDetails("tooltip.combat_drones.drone.fiber", tooltip);
-        }
-        if (type.getControlScheme() == DroneType.ControlScheme.DJI) {
-            Tooltips.addDetails("tooltip.combat_drones.drone.setup_dji", tooltip,
-                    Tooltips.keyName(DroneKeys.TOGGLE_FPV), Tooltips.keyName(DroneKeys.MOTORS));
-        } else if (handFlown) {
-            Tooltips.addDetails("tooltip.combat_drones.drone.setup", tooltip,
-                    Tooltips.keyName(DroneKeys.TOGGLE_FPV), Tooltips.keyName(DroneKeys.FLIGHT_MODE), Tooltips.keyName(DroneKeys.MOTORS));
-        } else {
-            Tooltips.addDetails("tooltip.combat_drones.drone.setup_ramp", tooltip);
-            // How "Take control" / View works for this unit
-            boolean gunner = type.getControlScheme() == DroneType.ControlScheme.GUNNER;
-            String control = type.isSensor() ? "sensor" : gunner ? "gunner" : type.stationOf(DroneType.WeaponType.BOMB_BAY) >= 0 ? "bomber"
-                    : type.getWeaponType() != DroneType.WeaponType.NONE ? "armed_plane"
-                    : type.getControlScheme() == null ? null : type.getControlScheme().name().toLowerCase(Locale.ROOT);
-            if (control != null) {
-                Tooltips.addDetails("tooltip.combat_drones.drone.control." + control, tooltip,
-                        Tooltips.keyName(gunner ? DroneKeys.SWITCH_WEAPON : DroneKeys.FLIGHT_MODE), Tooltips.keyName(DroneKeys.TOGGLE_FPV),
-                        Tooltips.keyName(DroneKeys.BOMB_SIGHT));
-            }
-        }
-    }
-
-    private static String formatNumber(double value) {
-        return value == Math.rint(value) ? String.valueOf((long) value) : String.valueOf(value);
     }
 
     @Override

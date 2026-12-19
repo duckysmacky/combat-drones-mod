@@ -15,7 +15,6 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.text.TextComponentTranslation;
-import net.minecraft.util.text.TextFormatting;
 import net.minecraft.world.World;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
@@ -90,10 +89,10 @@ public class ItemMissileTablet extends Item {
         Tooltips.addSummary(getTranslationKey(), tooltip);
         NBTTagCompound tag = stack.getTagCompound();
         if (getLinkedPad(stack) != null && tag != null) {
-            tooltip.add(TextFormatting.GREEN + I18n.format("item.combat_drones.missile_control_tablet.linked", tag.getInteger(TAG_X), tag.getInteger(TAG_Y),
-                    tag.getInteger(TAG_Z)));
+            Tooltips.addState(tooltip, "tooltip.combat_drones.link",
+                    I18n.format("item.combat_drones.missile_control_tablet.linked", tag.getInteger(TAG_X), tag.getInteger(TAG_Y), tag.getInteger(TAG_Z)), true);
         } else {
-            tooltip.add(TextFormatting.GRAY + I18n.format("item.combat_drones.missile_control_tablet.not_linked"));
+            Tooltips.addState(tooltip, "tooltip.combat_drones.link", I18n.format("tooltip.combat_drones.value.none"), false);
         }
         Tooltips.addDetails(getTranslationKey(), tooltip);
     }

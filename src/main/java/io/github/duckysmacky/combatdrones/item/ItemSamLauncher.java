@@ -64,7 +64,7 @@ public class ItemSamLauncher extends ItemWithTooltip {
     public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
         Tooltips.addSummary(getTranslationKey(), tooltip);
         Tooltips.addHealth(ItemDrone.getHealth(stack), tooltip);
-        Tooltips.addStatus(tooltip, "tooltip.combat_drones.sam_launcher.missiles", getMissiles(stack), ModConfig.samCapacity);
+        Tooltips.addCount(tooltip, "tooltip.combat_drones.sam_launcher.missiles", getMissiles(stack), ModConfig.samCapacity);
         Tooltips.addDetails(getTranslationKey(), tooltip);
     }
 }

@@ -1,8 +1,14 @@
 package io.github.duckysmacky.combatdrones.item;
 
 import io.github.duckysmacky.combatdrones.ModSounds;
+import io.github.duckysmacky.combatdrones.client.Tooltips;
+import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.entity.EntityRunway;
 import io.github.duckysmacky.combatdrones.entity.Feedback;
+import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.DroneTypes;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.client.util.ITooltipFlag;
 import net.minecraft.util.SoundCategory;
 import io.github.duckysmacky.combatdrones.entity.EntityLaunchRamp;
 import net.minecraft.entity.player.EntityPlayer;
@@ -13,8 +19,12 @@ import net.minecraft.util.EnumHand;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 
+import javax.annotation.Nullable;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Places a Munition Ramp on top of a block, aimed exactly where the player is looking, or a runway: starting at the
@@ -26,6 +36,25 @@ public class ItemLaunchRamp extends ItemWithTooltip {
     public ItemLaunchRamp(EntityLaunchRamp.Kind kind) {
         this.kind = kind;
         setMaxStackSize(4);
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
+        Tooltips.addSummary(getTranslationKey(), tooltip);
+        Tooltips.addHealth(ItemDrone.getHealth(stack), tooltip);
+        if (!Tooltips.showDetails(tooltip)) {
+            return;
+        }
+
+        double health = kind.isRunway() ? ModConfig.runwayHealth : ModConfig.launchRampHealth;
+        Tooltips.addStat(tooltip, "tooltip.combat_drones.drone.health", Tooltips.formatNumber(health));
+        Tooltips.addStat(tooltip, "tooltip.combat_drones.ramp.size", I18n.format("tooltip.combat_drones.value.footprint", kind.getWidthBlocks(), kind.getLengthBlocks()));
+        String supported = DroneTypes.all().stream()
+                .filter(type -> type.getCategory() == DroneType.Category.RAMP_AUTOPILOT && kind.accepts(type))
+                .map(type -> I18n.format("item.combat_drones." + type.getId() + ".name"))
+                .collect(Collectors.joining(", "));
+        Tooltips.addStat(tooltip, "tooltip.combat_drones.ramp.supports", supported);
     }
 
     @Override

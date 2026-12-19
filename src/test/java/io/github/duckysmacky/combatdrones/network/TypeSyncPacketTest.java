@@ -1,0 +1,47 @@
+package io.github.duckysmacky.combatdrones.network;
+
+import io.github.duckysmacky.combatdrones.config.ModConfig;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import org.junit.jupiter.api.Test;
+
+import java.util.Collections;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class TypeSyncPacketTest {
+    @Test
+    void syncsConfiguredTooltipStats() {
+        double previousRamp = ModConfig.launchRampHealth;
+        double previousRunway = ModConfig.runwayHealth;
+        double previousRange = ModConfig.detectorRange;
+        double previousArtilleryBlast = ModConfig.artilleryBlastPower;
+        ByteBuf buffer = Unpooled.buffer();
+        try {
+            ModConfig.launchRampHealth = 35.5;
+            ModConfig.runwayHealth = 82;
+            ModConfig.detectorRange = 72;
+            ModConfig.artilleryBlastPower = 7.5;
+            new TypeSyncPacket(Collections.emptyList()).toBytes(buffer);
+
+            ModConfig.launchRampHealth = 20;
+            ModConfig.runwayHealth = 20;
+            ModConfig.detectorRange = 32;
+            ModConfig.artilleryBlastPower = 6;
+            TypeSyncPacket received = new TypeSyncPacket();
+            received.fromBytes(buffer);
+            received.applyEquipment();
+
+            assertEquals(35.5, ModConfig.launchRampHealth);
+            assertEquals(82, ModConfig.runwayHealth);
+            assertEquals(72, ModConfig.detectorRange);
+            assertEquals(7.5, ModConfig.artilleryBlastPower);
+        } finally {
+            buffer.release();
+            ModConfig.launchRampHealth = previousRamp;
+            ModConfig.runwayHealth = previousRunway;
+            ModConfig.detectorRange = previousRange;
+            ModConfig.artilleryBlastPower = previousArtilleryBlast;
+        }
+    }
+}

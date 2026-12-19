@@ -16,7 +16,6 @@ import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.SoundEvent;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.text.TextFormatting;
 import net.minecraft.world.World;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
@@ -118,8 +117,9 @@ public abstract class ItemLauncher extends ItemWithTooltip {
     @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
         Tooltips.addSummary(getTranslationKey(), tooltip);
-        tooltip.add(isLoaded(stack) ? TextFormatting.GREEN + I18n.format("tooltip.combat_drones.launcher.loaded")
-                : TextFormatting.RED + I18n.format("tooltip.combat_drones.launcher.empty"));
+        boolean loaded = isLoaded(stack);
+        Tooltips.addState(tooltip, "tooltip.combat_drones.launcher.ammo",
+                I18n.format(loaded ? "tooltip.combat_drones.launcher.loaded" : "tooltip.combat_drones.value.empty"), loaded);
         Tooltips.addDetails(getTranslationKey(), tooltip);
     }
 }

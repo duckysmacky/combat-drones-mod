@@ -6,6 +6,7 @@ import io.github.duckysmacky.combatdrones.client.Tooltips;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.entity.Raytrace;
 import io.github.duckysmacky.combatdrones.entity.Repairable;
+import net.minecraft.client.resources.I18n;
 import net.minecraft.client.util.ITooltipFlag;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
@@ -172,6 +173,11 @@ public class ItemRepairTool extends ItemWithTooltip {
     @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
         Tooltips.addSummary(getTranslationKey(), tooltip);
-        Tooltips.addDetails(getTranslationKey(), tooltip, Math.round(ModConfig.repairHeatSeconds), Math.round(ModConfig.repairDurabilitySeconds));
+        if (Tooltips.showDetails(tooltip)) {
+            Tooltips.addStat(tooltip, "tooltip.combat_drones.repair.overheat",
+                    I18n.format("tooltip.combat_drones.value.seconds", Math.round(ModConfig.repairHeatSeconds)));
+            Tooltips.addStat(tooltip, "tooltip.combat_drones.repair.durability",
+                    I18n.format("tooltip.combat_drones.value.seconds", Math.round(ModConfig.repairDurabilitySeconds)));
+        }
     }
 }

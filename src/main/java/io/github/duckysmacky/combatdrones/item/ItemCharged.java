@@ -10,7 +10,6 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.text.TextComponentTranslation;
-import net.minecraft.util.text.TextFormatting;
 import net.minecraft.world.World;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
@@ -80,11 +79,14 @@ public abstract class ItemCharged extends ItemWithTooltip {
             long since = tag.getLong(TAG_SINCE);
             int ready = Recharge.available(stored, since, now, maxCharges(), reloadTicks());
             long wait = Recharge.ticksToNext(stored, since, now, maxCharges(), reloadTicks());
-            tooltip.add((ready > 0 ? TextFormatting.GREEN : TextFormatting.RED) + I18n.format("tooltip.combat_drones.gadget.charges", ready, maxCharges())
-                    + (wait > 0 ? TextFormatting.GRAY + " " + I18n.format("tooltip.combat_drones.gadget.next", (wait + 19) / 20) : ""));
+            Tooltips.addCount(tooltip, "tooltip.combat_drones.gadget.charges", ready, maxCharges());
+            if (wait > 0) {
+                Tooltips.addState(tooltip, "tooltip.combat_drones.gadget.next",
+                        I18n.format("tooltip.combat_drones.value.seconds", (wait + 19) / 20), true);
+            }
         } else {
-            tooltip.add(TextFormatting.GREEN + I18n.format("tooltip.combat_drones.gadget.charges", maxCharges(), maxCharges()));
+            Tooltips.addCount(tooltip, "tooltip.combat_drones.gadget.charges", maxCharges(), maxCharges());
         }
-        Tooltips.addDetails(getTranslationKey(), tooltip);
+        addExpandedInformation(tooltip);
     }
 }

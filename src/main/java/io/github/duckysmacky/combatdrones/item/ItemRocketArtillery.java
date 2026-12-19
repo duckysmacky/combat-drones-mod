@@ -63,7 +63,7 @@ public class ItemRocketArtillery extends ItemWithTooltip {
     public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
         Tooltips.addSummary(getTranslationKey(), tooltip);
         Tooltips.addHealth(ItemDrone.getHealth(stack), tooltip);
-        Tooltips.addStatus(tooltip, "tooltip.combat_drones.rocket_artillery.rockets", getRockets(stack), ModConfig.artilleryTubes);
+        Tooltips.addCount(tooltip, "tooltip.combat_drones.rocket_artillery.rockets", getRockets(stack), ModConfig.artilleryTubes);
         Tooltips.addDetails(getTranslationKey(), tooltip);
     }
 }

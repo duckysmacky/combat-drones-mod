@@ -465,6 +465,13 @@ public final class ModConfig {
         return settings != null ? settings : DEFAULT_DRONE_TABLE;
     }
 
+    public static void applySyncedGrenadeBlastBonus(String typeId, double value) {
+        DroneSettings settings = droneTables.get(typeId);
+        if (settings != null) {
+            settings.grenadeBlastBonus = clamp(value, 0, 20);
+        }
+    }
+
     /**
      * Client: re-reads only the {@code [client]} table of this client's own file. Everything else on a client comes
      * from the server it's connected to (or, in single player, from the full reload the integrated server just did).

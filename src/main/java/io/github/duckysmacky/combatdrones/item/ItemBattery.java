@@ -2,13 +2,10 @@ package io.github.duckysmacky.combatdrones.item;
 
 import io.github.duckysmacky.combatdrones.client.Tooltips;
 import io.github.duckysmacky.combatdrones.type.BatteryPack;
-import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.resources.I18n;
 import net.minecraft.client.util.ITooltipFlag;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.text.TextFormatting;
 import net.minecraft.world.World;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
@@ -58,13 +55,12 @@ public class ItemBattery extends Item {
     @Override
     @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
-        // What it is, its charge, then (with Shift) its stats before the how-to lines
+        // Show current charge before the pack stats.
         Tooltips.addSummary(getTranslationKey(), tooltip);
-        tooltip.add(TextFormatting.YELLOW + I18n.format("tooltip.combat_drones.battery.charge", Math.round(getCharge(stack) * 100)));
-        if (GuiScreen.isShiftKeyDown()) {
-            tooltip.add(TextFormatting.YELLOW + I18n.format("tooltip.combat_drones.battery.multipliers",
-                    pack.getCapacityMultiplier(), Math.round(pack.getPerformanceMultiplier() * 100)));
+        Tooltips.addPercent(tooltip, "tooltip.combat_drones.battery.charge", getCharge(stack));
+        if (Tooltips.showDetails(tooltip)) {
+            Tooltips.addStat(tooltip, "tooltip.combat_drones.battery.capacity", Tooltips.percent(Math.round(pack.getCapacityMultiplier() * 100)));
+            Tooltips.addStat(tooltip, "tooltip.combat_drones.battery.performance", Tooltips.percent(Math.round(pack.getPerformanceMultiplier() * 100)));
         }
-        Tooltips.addDetails(getTranslationKey(), tooltip);
     }
 }

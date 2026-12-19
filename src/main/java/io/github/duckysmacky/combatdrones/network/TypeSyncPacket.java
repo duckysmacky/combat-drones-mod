@@ -38,6 +38,11 @@ public class TypeSyncPacket implements IMessage {
     private double steerConeDegrees;
     private double[] fall = new double[8];
     private double[] repair = new double[4];
+    private double launchRampHealth = ModConfig.launchRampHealth;
+    private double runwayHealth = ModConfig.runwayHealth;
+    private double detectorRange = ModConfig.detectorRange;
+    private double artilleryBlast = ModConfig.artilleryBlastPower;
+    private final Map<String, Double> grenadeBonus = new LinkedHashMap<>();
 
     public TypeSyncPacket() {
     }
@@ -45,6 +50,7 @@ public class TypeSyncPacket implements IMessage {
     public TypeSyncPacket(Collection<DroneType> types) {
         for (DroneType type : types) {
             typesJson.put(type.getId(), type.toJson());
+            grenadeBonus.put(type.getId(), ModConfig.droneSettings(type).grenadeBlastBonus);
         }
         for (BatteryPack pack : BatteryPack.values()) {
             packCapacity[pack.ordinal()] = pack.getCapacityMultiplier();
@@ -88,6 +94,11 @@ public class TypeSyncPacket implements IMessage {
         ModConfig.steerConeDegrees = steerConeDegrees;
         ModConfig.applySyncedFall(fall);
         ModConfig.applySyncedRepair(repair);
+        ModConfig.launchRampHealth = launchRampHealth;
+        ModConfig.runwayHealth = runwayHealth;
+        ModConfig.detectorRange = detectorRange;
+        ModConfig.artilleryBlastPower = artilleryBlast;
+        grenadeBonus.forEach(ModConfig::applySyncedGrenadeBlastBonus);
     }
 
     public Map<String, String> getTypesJson() {
@@ -127,6 +138,27 @@ public class TypeSyncPacket implements IMessage {
         for (int index = 0; index < repair.length; index++) {
             repair[index] = buf.readDouble();
         }
+        if (buf.readableBytes() >= 2 * Double.BYTES) {
+            double ramp = buf.readDouble();
+            double runway = buf.readDouble();
+            if (ramp >= 1 && ramp <= 1000 && runway >= 1 && runway <= 1000) {
+                launchRampHealth = ramp;
+                runwayHealth = runway;
+            }
+        }
+        if (buf.readableBytes() >= (2L + typesJson.size()) * Double.BYTES) {
+            double range = buf.readDouble();
+            double blast = buf.readDouble();
+            if (range >= 4 && range <= 256) {
+                detectorRange = range;
+            }
+            if (blast >= 0 && blast <= 12) {
+                artilleryBlast = blast;
+            }
+            for (String id : typesJson.keySet()) {
+                grenadeBonus.put(id, buf.readDouble());
+            }
+        }
     }
 
     @Override
@@ -162,6 +194,13 @@ public class TypeSyncPacket implements IMessage {
         }
         for (double value : repair) {
             buf.writeDouble(value);
+        }
+        buf.writeDouble(launchRampHealth);
+        buf.writeDouble(runwayHealth);
+        buf.writeDouble(detectorRange);
+        buf.writeDouble(artilleryBlast);
+        for (String id : typesJson.keySet()) {
+            buf.writeDouble(grenadeBonus.get(id));
         }
     }
 
