@@ -12,6 +12,7 @@ import io.github.duckysmacky.combatdrones.entity.EntityLaunchRamp;
 import io.github.duckysmacky.combatdrones.entity.EntityEmpBlast;
 import io.github.duckysmacky.combatdrones.entity.EntityEmpOrb;
 import io.github.duckysmacky.combatdrones.entity.EntityEmpStation;
+import io.github.duckysmacky.combatdrones.entity.EntitySamLauncher;
 import io.github.duckysmacky.combatdrones.entity.EntityMissilePad;
 import io.github.duckysmacky.combatdrones.entity.EntityPilotBody;
 import io.github.duckysmacky.combatdrones.entity.EntityRocket;
@@ -39,6 +40,7 @@ public class ClientProxy extends CommonProxy {
         RenderingRegistry.registerEntityRenderingHandler(EntityRunway.class, RenderLaunchRamp::new);
         RenderingRegistry.registerEntityRenderingHandler(EntityMissilePad.class, RenderMissilePad::new);
         RenderingRegistry.registerEntityRenderingHandler(EntityEmpStation.class, RenderEmpStation::new);
+        RenderingRegistry.registerEntityRenderingHandler(EntitySamLauncher.class, RenderSamLauncher::new);
         RenderingRegistry.registerEntityRenderingHandler(EntityEmpBlast.class, RenderEmpBlast::new);
         RenderingRegistry.registerEntityRenderingHandler(EntityEmpOrb.class, RenderEmpOrb::new);
         RenderingRegistry.registerEntityRenderingHandler(EntityCruiseMissile.class, RenderRampUnit::new);

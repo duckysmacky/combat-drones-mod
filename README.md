@@ -11,7 +11,7 @@ Modern drone warfare for Minecraft 1.12.2 PvP: FPV kamikaze drones, loitering mu
 
 Combat Drones is 1.12.2 Forge mod which adds a variety of modern autonomous and controllable combat aircrafts, ranging from simple kamikaze FPV drones and loitering munition, to controllable warplanes, bomber planes, gunship and even a cruise missile. Fly them yourself in first person, or plan a route on a tactical map and send them out while you stay on the ground.
 
-Nothing is a free kill. Every vehicle is loud, can be shot down, and leaves your body standing where you took off. There are also a variety of gadgets to counter the aircrafts: a pilot detector, EMP gear and a hominh Stinger launcher. 
+Nothing is a free kill. Every vehicle is loud, can be shot down, and leaves your body standing where you took off. There are also a variety of gadgets to counter the aircrafts: a pilot detector, EMP gear, a homing Stinger launcher and a self-guided SAM site.
 
 All of it runs server-side, so it holds up on a real multiplayer server. Perfect for realistic modern gun PVP. Everything is data-driven and pretty much ***anything*** can be configured via the mod's configuration file.
 
@@ -32,7 +32,7 @@ This mod was inspired by the [FPV Drones](https://www.curseforge.com/minecraft/m
 - **Mission Planner**: plan waypoint routes on a map, launch from your linked ramps and runways anywhere, land planes back on a runway, re-route units in flight, watch through their cameras or take control.
 - **Recon and target locking**: scouts spot enemies for you and your team, and a locked target stays tracked even
   out of sight.
-- **Counterplay**: the **Pilot Detector**, three EMP devices and the **Stinger** launcher. A plane shot to 0 HP falls burning with its pilot aboard, an EMPed vehicle glides down out of control, then flies on if the EMP wears off.
+- **Counterplay**: the **Pilot Detector**, three EMP devices, the **Stinger** launcher and the **SAM Launcher**, a placed radar site that locks on to enemy aircraft and fires interceptors on its own (fly low behind cover to slip under it). A plane shot to 0 HP falls burning with its pilot aboard, an EMPed vehicle glides down out of control, then flies on if the EMP wears off.
 - **Lasting damage**: vehicles keep their damage when picked up or landed. Only the **Repair Tool**, a blowtorch that overheats if held on too long, patches them up.
 - **Server-friendly**: every stat lives in one config file that reloads in game, and vanilla scoreboard teams drive friendly fire and intel sharing.
 

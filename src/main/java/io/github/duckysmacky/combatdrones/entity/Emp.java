@@ -26,7 +26,8 @@ import java.util.UUID;
  * (motors off, gliding down out of control, see {@code [state.emped]}), per the field's {@link Rules}. A kind that
  * {@code [state.emped]} leaves out is destroyed instead. A hand-flown drone sitting on the ground isn't flying and is
  * left alone. A Stinger missile is hit when it touches the field or its shooter does: destroyed, its warhead goes off
- * where it is; disabled, it stops homing and falls for good.
+ * where it is; disabled, it stops homing and falls for good. A SAM Launcher's radar goes dark for disableSeconds
+ * either way.
  */
 public final class Emp {
     private Emp() {
@@ -64,7 +65,8 @@ public final class Emp {
         AxisAlignedBB reach = new AxisAlignedBB(centre.x, centre.y, centre.z, centre.x, centre.y, centre.z).grow(radius + 4);
         List<UUID> shooters = new ArrayList<>();
         for (Entity entity : world.getEntitiesWithinAABB(Entity.class, reach, entity -> entity != null && !entity.isDead
-                && (isVehicle(entity) || entity instanceof EntityLaunchRamp || isStingerMissile(entity) || entity instanceof EntityPlayer))) {
+                && (isVehicle(entity) || entity instanceof EntityLaunchRamp || entity instanceof EntitySamLauncher || isAntiAirMissile(entity)
+                || entity instanceof EntityPlayer))) {
             AxisAlignedBB box = entity.getEntityBoundingBox();
             if (!FieldContact.touches(centre.x, centre.y, centre.z, radius, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)
                     || spared(fieldOwner, ownerOf(entity), rules.spares)) {
@@ -76,6 +78,14 @@ public final class Emp {
             }
             if (entity instanceof EntityRocket) {
                 zapMissile((EntityRocket) entity, rules);
+                continue;
+            }
+            if (entity instanceof EntitySamLauncher) {
+                EntitySamLauncher sam = (EntitySamLauncher) entity;
+                if (!sam.isEmpDisabled()) {
+                    EffectPacket.empZap(world, new Vec3d(entity.posX, entity.posY + entity.height / 2, entity.posZ), entity.height);
+                }
+                sam.empDisable(rules.disableTicks);
                 continue;
             }
             if (entity instanceof EntityLaunchRamp) {
@@ -113,7 +123,7 @@ public final class Emp {
         }
         // A shooter in the field: their Stinger missiles in flight go with them, wherever they are
         if (!shooters.isEmpty()) {
-            for (EntityRocket missile : world.getEntities(EntityRocket.class, entity -> isStingerMissile(entity) && !entity.isDead
+            for (EntityRocket missile : world.getEntities(EntityRocket.class, entity -> ((EntityRocket) entity).getKind() == EntityRocket.Kind.STINGER && !entity.isDead
                     && shooters.contains(((EntityRocket) entity).getOwner()))) {
                 zapMissile(missile, rules);
             }
@@ -132,8 +142,8 @@ public final class Emp {
         }
     }
 
-    private static boolean isStingerMissile(@Nullable Entity entity) {
-        return entity instanceof EntityRocket && ((EntityRocket) entity).getKind() == EntityRocket.Kind.STINGER;
+    private static boolean isAntiAirMissile(@Nullable Entity entity) {
+        return entity instanceof EntityRocket && ((EntityRocket) entity).getKind().isAntiAir();
     }
 
     /** Server: a vehicle gone to an EMP, already removed: a small blast, or with none, a wreck. */
@@ -168,6 +178,9 @@ public final class Emp {
         }
         if (entity instanceof EntityRocket) {
             return ((EntityRocket) entity).getOwner();
+        }
+        if (entity instanceof EntitySamLauncher) {
+            return ((EntitySamLauncher) entity).getOwner();
         }
         if (entity instanceof EntityPlayer) {
             return entity.getUniqueID();

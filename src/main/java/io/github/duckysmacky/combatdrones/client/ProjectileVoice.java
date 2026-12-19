@@ -44,6 +44,8 @@ final class ProjectileVoice extends EngineVoice {
                     return new ProjectileVoice(entity, "projectile.rocket", 128, 1.25, false);
                 case ARTILLERY:
                     return new ProjectileVoice(entity, "projectile.rocket_heavy", 160, 0.8, false);
+                case INTERCEPTOR:
+                    return new ProjectileVoice(entity, "projectile.rocket", 160, 1.1, false);
                 default:
                     return null;
             }

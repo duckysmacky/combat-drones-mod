@@ -189,7 +189,7 @@ public final class StingerServer {
 
     /** Whoever answers for an aircraft: its owner, if online (only they can fly or watch it). */
     @Nullable
-    private static EntityPlayerMP warneeOf(Entity vehicle) {
+    static EntityPlayerMP warneeOf(Entity vehicle) {
         MinecraftServer server = FMLCommonHandler.instance().getMinecraftServerInstance();
         UUID owner = Emp.ownerOf(vehicle);
         return server == null || owner == null ? null : server.getPlayerList().getPlayerByUUID(owner);

@@ -26,6 +26,12 @@ public final class Tooltips {
         }
     }
 
+    public static void addDamage(float health, List<String> tooltip) {
+        if (health < 1) {
+            tooltip.add(TextFormatting.RED + I18n.format("tooltip.combat_drones.drone.damaged", Math.round(health * 100)));
+        }
+    }
+
     /** Adds the SHIFT hint, or the detail lines when SHIFT is held. Returns true if the details are showing. */
     public static boolean addDetails(String translationKey, List<String> tooltip, Object... args) {
         if (!GuiScreen.isShiftKeyDown()) {

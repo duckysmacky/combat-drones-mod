@@ -5,6 +5,7 @@ import io.github.duckysmacky.combatdrones.entity.EntityCruiseMissile;
 import io.github.duckysmacky.combatdrones.entity.EntityEmpBlast;
 import io.github.duckysmacky.combatdrones.entity.EntityEmpOrb;
 import io.github.duckysmacky.combatdrones.entity.EntityEmpStation;
+import io.github.duckysmacky.combatdrones.entity.EntitySamLauncher;
 import io.github.duckysmacky.combatdrones.entity.EntityHandFlownDrone;
 import io.github.duckysmacky.combatdrones.entity.EntityLaunchRamp;
 import io.github.duckysmacky.combatdrones.entity.EntityMissilePad;
@@ -20,6 +21,7 @@ import io.github.duckysmacky.combatdrones.item.ItemEmpBlast;
 import io.github.duckysmacky.combatdrones.item.ItemEmpGun;
 import io.github.duckysmacky.combatdrones.item.ItemRepairTool;
 import io.github.duckysmacky.combatdrones.item.ItemEmpStation;
+import io.github.duckysmacky.combatdrones.item.ItemSamLauncher;
 import io.github.duckysmacky.combatdrones.item.ItemFuel;
 import io.github.duckysmacky.combatdrones.item.ItemGoggles;
 import io.github.duckysmacky.combatdrones.item.ItemLaunchRamp;
@@ -88,7 +90,7 @@ public final class ModContent {
 
     /**
      * Creative tab position: FPV gear (0+), hand-flown drones (100+), batteries and payloads (200+), ramp gear (400+),
-     * ramp units (500+), their ammo (600+), anti-drone gear (700+), anything else (800).
+     * ramp units (500+), the SAM Launcher (600+), vehicle ammo (650+), anti-drone gear (700+), anything else (800).
      */
     @SafeVarargs
     private static List<Item> concat(Collection<Item>... parts) {
@@ -107,12 +109,14 @@ public final class ModContent {
             boolean handFlown = type != null && type.getCategory() == DroneType.Category.HAND_FLOWN;
             return (handFlown ? 100 : 500) + (index < 0 ? 99 : index);
         }
-        int[] bases = {0, 200, 400, 600, 700};
+        int[] bases = {0, 200, 400, 600, 650, 700};
         List<List<Item>> groups = Arrays.asList(
                 Arrays.asList(fpvRemote, fpvGoggles),
                 Arrays.asList(lightBattery, standardBattery, heavyBattery, fragGrenade, bombLight, bomb, bombHeavy),
                 concat(Arrays.asList(launchRamp, lightRunway, heavyRunway, missionPlanner), fuels.values(), Arrays.asList(missilePad, missileTablet, rocketArtillery)),
-                Arrays.asList(rocket, rocketHeavy, rifleRounds, cannonShell, howitzerShell, aerialBombSmall, aerialBombMedium, aerialBombLarge, artilleryRocket),
+                Arrays.asList(samLauncher),
+                Arrays.asList(rocket, rocketHeavy, rifleRounds, cannonShell, howitzerShell,
+                        aerialBombSmall, aerialBombMedium, aerialBombLarge, artilleryRocket, interceptorMissile),
                 Arrays.asList(pilotDetector, empStation, empBlast, stinger, stingerMissile, empGun, empCell, repairTool));
         for (int group = 0; group < groups.size(); group++) {
             int index = groups.get(group).indexOf(item);
@@ -165,6 +169,8 @@ public final class ModContent {
     public static Item empGun;
     public static Item repairTool;
     public static Item empCell;
+    public static Item samLauncher;
+    public static Item interceptorMissile;
 
     private ModContent() {
     }
@@ -207,6 +213,8 @@ public final class ModContent {
         empGun = register(event, named(new ItemEmpGun(), "emp_gun"));
         repairTool = register(event, named(new ItemRepairTool(), "repair_tool"));
         empCell = register(event, simpleItem("emp_cell"));
+        samLauncher = register(event, named(new ItemSamLauncher(), "sam_launcher"));
+        interceptorMissile = register(event, simpleItem("interceptor_missile").setMaxStackSize(16));
         // One placeable item per data-defined type; the registry name is the type ID
         for (DroneType type : DroneTypes.all()) {
             register(event, named(new ItemDrone(type.getId()), type.getId()));
@@ -343,6 +351,13 @@ public final class ModContent {
                 .id(new ResourceLocation(CombatDrones.MOD_ID, "rocket_artillery"), 12)
                 .name(CombatDrones.MOD_ID + ".rocket_artillery")
                 .tracker(160, 5, false)
+                .build());
+        // Often enough for the turret to follow its target smoothly
+        event.getRegistry().register(EntityEntryBuilder.create()
+                .entity(EntitySamLauncher.class)
+                .id(new ResourceLocation(CombatDrones.MOD_ID, "sam_launcher"), 13)
+                .name(CombatDrones.MOD_ID + ".sam_launcher")
+                .tracker(256, 2, false)
                 .build());
     }
 

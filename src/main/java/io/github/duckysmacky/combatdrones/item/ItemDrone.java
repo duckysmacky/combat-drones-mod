@@ -140,10 +140,7 @@ public class ItemDrone extends Item {
         boolean missile = type.getCategory() == DroneType.Category.VERTICAL_STRIKE;
         tooltip.add(TextFormatting.GRAY + I18n.format(handFlown ? "tooltip.combat_drones.drone.hand_flown"
                 : missile ? "tooltip.combat_drones.drone.vertical_strike" : "tooltip.combat_drones.drone.ramp_launched"));
-        float health = getHealth(stack);
-        if (health < 1) {
-            tooltip.add(TextFormatting.RED + I18n.format("tooltip.combat_drones.drone.damaged", Math.round(health * 100)));
-        }
+        Tooltips.addDamage(getHealth(stack), tooltip);
         if (!handFlown) {
             double fuel = getFuel(stack);
             tooltip.add(TextFormatting.YELLOW + I18n.format("tooltip.combat_drones.drone.fuel",

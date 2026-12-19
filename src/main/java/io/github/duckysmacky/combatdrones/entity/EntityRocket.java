@@ -48,7 +48,8 @@ public class EntityRocket extends Entity implements ChunkAnchor.Holder {
         CANNON_SHELL("cannon_shell", false),
         HOWITZER_SHELL("howitzer_shell", false),
         STINGER("stinger_missile", true),
-        ARTILLERY("artillery_rocket", true);
+        ARTILLERY("artillery_rocket", true),
+        INTERCEPTOR("interceptor_missile", true);
 
         private final String modelName;
         private final boolean rocketMotor;
@@ -70,6 +71,11 @@ public class EntityRocket extends Entity implements ChunkAnchor.Holder {
         /** Flies a ballistic arc instead of straight. */
         public boolean isBallistic() {
             return this == ARTILLERY;
+        }
+
+        /** Homing anti-aircraft missiles: warhead only for airframes, knocked out by EMP fields. */
+        public boolean isAntiAir() {
+            return this == STINGER || this == INTERCEPTOR;
         }
 
         static Kind byIndex(int index) {
@@ -218,13 +224,14 @@ public class EntityRocket extends Entity implements ChunkAnchor.Holder {
             }
         }
         if (hit != null) {
-            boolean stinger = getKind() == Kind.STINGER;
-            // A Stinger's warhead is for airframes: anyone else it runs into only gets the blast
-            if (hit.entityHit != null && directDamage > 0 && !emped && (!stinger || Emp.isVehicle(hit.entityHit))) {
+            Kind kind = getKind();
+            // An anti-air warhead is for airframes: anyone else it runs into only gets the blast
+            if (hit.entityHit != null && directDamage > 0 && !emped && (!kind.isAntiAir() || Emp.isVehicle(hit.entityHit))) {
                 if (hit.entityHit instanceof EntityLivingBase) {
                     hit.entityHit.hurtResistantTime = 0; // the blast right after must still land
                 }
-                hit.entityHit.attackEntityFrom(new EntityDamageSourceIndirect(stinger ? "combat_drones.stinger" : "combat_drones.cannon", this, blame())
+                hit.entityHit.attackEntityFrom(new EntityDamageSourceIndirect(kind == Kind.STINGER ? "combat_drones.stinger"
+                        : kind == Kind.INTERCEPTOR ? "combat_drones.sam" : "combat_drones.cannon", this, blame())
                         .setProjectile(), directDamage);
             }
             explode(hit.hitVec);

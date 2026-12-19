@@ -229,6 +229,22 @@ public final class ModConfig {
     public static double artilleryLayingSeconds = 3.0;
     public static int artilleryRippleTicks = 6;
 
+    // [sam]
+    public static double samHealth = 40.0;
+    public static int samCapacity = 4;
+    public static double samRadarRange = 96.0;
+    public static double samMinRange = 6.0;
+    public static double samMinAltitude = 10.0;
+    public static double samLockSeconds = 5.0;
+    public static double samSalvoSeconds = 10.0;
+    public static double samSlewDegreesPerTick = 8.0;
+    public static double samDamage = 80.0;
+    public static double samBlastPower = 2.0;
+    public static double samMissileSpeed = 2.0;
+    public static double samTurnDegreesPerTick = 15.0;
+    public static double samFuelSeconds = 10.0;
+    public static String samSpares = "team";
+
     // [weapons]
     public static int roundsPerRifleItem = 16;
     public static double rocketSpeed = 3.0;
@@ -743,6 +759,31 @@ public final class ModConfig {
                     "How long the launcher takes to traverse and elevate onto a new target before the first rocket goes.");
             artilleryRippleTicks = (int) defaults.number("artillery.rippleTicks", artilleryRippleTicks, 1, 40, "Ticks between rockets in a salvo.");
 
+            samHealth = defaults.number("sam.health", samHealth, 1, 1000,
+                    "SAM Launcher hit points. At 0 it is wrecked with a small blast; anything can hurt it, blasts included.");
+            samCapacity = (int) defaults.number("sam.capacity", samCapacity, 1, 4, "Interceptor Missiles the launcher holds.");
+            samRadarRange = defaults.number("sam.radarRange", samRadarRange, 16, 256,
+                    "How far the radar sees flying vehicles, in blocks. It needs a clear line of sight to them.");
+            samMinRange = defaults.number("sam.minRange", samMinRange, 0, 64, "Closer than this (blocks) the launcher can't engage.");
+            samMinAltitude = defaults.number("sam.minAltitude", samMinAltitude, 0, 64,
+                    "Ground clutter: a vehicle flying lower than this above the ground under it (or under cover) is invisible to the radar.");
+            samLockSeconds = defaults.number("sam.lockSeconds", samLockSeconds, 0, 30,
+                    "How long the radar must hold a target, with the launcher pointed at it, before it fires, in seconds.");
+            samSalvoSeconds = defaults.number("sam.salvoSeconds", samSalvoSeconds, 0, 60, "Least time between two launches, in seconds.");
+            samSlewDegreesPerTick = defaults.number("sam.slewDegreesPerTick", samSlewDegreesPerTick, 1, 90,
+                    "How fast the launcher turns and elevates onto a target, in degrees per tick.");
+            samDamage = defaults.number("sam.damage", samDamage, 0, 1000,
+                    "Damage an Interceptor Missile does to the aircraft it hits, on top of its blast. Only aircraft take it.");
+            samBlastPower = defaults.number("sam.blastPower", samBlastPower, 0, 10, "Interceptor Missile blast (vanilla TNT = 4).");
+            samMissileSpeed = defaults.number("sam.missileSpeed", samMissileSpeed, 0.5, 10, "Interceptor Missile speed, in blocks/tick.");
+            samTurnDegreesPerTick = defaults.number("sam.turnDegreesPerTick", samTurnDegreesPerTick, 1, 90,
+                    "How hard the missile can turn after its target, in degrees per tick.");
+            samFuelSeconds = defaults.number("sam.fuelSeconds", samFuelSeconds, 1, 60,
+                    "How long the missile flies, in seconds, before it blows up in the air.");
+            samSpares = defaults.choice("sam.spares", samSpares, SPARES,
+                    "Whose aircraft the launcher leaves alone: none, owner (the placer's own) or team (the placer's and their "
+                            + "scoreboard teammates', see general.ignoredTeams).");
+
             roundsPerRifleItem = (int) defaults.number("weapons.roundsPerRifleItem", roundsPerRifleItem, 1, 256,
                     "Gun rounds one Rifle Rounds item loads into a Spitfire's belt.");
             rocketSpeed = defaults.number("weapons.rocketSpeed", rocketSpeed, 0.5, 10, "Rocket speed on top of the plane's own, in blocks/tick.");
@@ -861,6 +902,8 @@ public final class ModConfig {
                     + "planes, missiles in flight). Never locks on to players.");
             defaults.comment("artillery", "MLRS Launcher: a towed rocket launcher fired from a linked Missile Control Tablet. Its unguided "
                     + "rockets fly a high ballistic arc and land spread round the target.");
+            defaults.comment("sam", "SAM Launcher: a placed radar-guided launcher that engages enemy aircraft on its own with "
+                    + "Interceptor Missiles. Never targets players. Lock warnings follow stinger.warnTarget.");
             defaults.comment("weapons", "Armed plane weapons, fired only under manual control.");
             defaults.comment("missiles", "Cruise Missile launch, standby and strike. Its speed, warhead, health and standby fuel are in "
                     + "[drones.cruise_missile].");
