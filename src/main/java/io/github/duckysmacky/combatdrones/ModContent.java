@@ -129,9 +129,9 @@ public final class ModContent {
         return 800;
     }
 
-    /** Cosmetic helmet: no protection, never wears out. Wearing it is what lets a player enter FPV. */
+    /** FPV Goggles do not wear out. */
     private static final ItemArmor.ArmorMaterial GOGGLES_MATERIAL = EnumHelper.addArmorMaterial(
-            CombatDrones.MOD_ID + ":goggles", CombatDrones.MOD_ID + ":goggles", 0, new int[] {0, 0, 0, 0}, 0, SoundEvents.ITEM_ARMOR_EQUIP_LEATHER, 0.0F);
+            CombatDrones.MOD_ID + ":goggles", CombatDrones.MOD_ID + ":goggles", 0, new int[] {0, 0, 0, 2}, 0, SoundEvents.ITEM_ARMOR_EQUIP_LEATHER, 0.0F);
 
     /** Every registered item, in creative-tab order. The client registers one model per entry. */
     public static final List<Item> ITEMS = new ArrayList<>();

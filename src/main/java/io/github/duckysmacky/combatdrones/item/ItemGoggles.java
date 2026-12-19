@@ -12,7 +12,7 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 import javax.annotation.Nullable;
 import java.util.List;
 
-/** FPV Goggles: a cosmetic helmet; wearing them is what lets a player enter FPV. */
+/** Helmet required to enter FPV. */
 public class ItemGoggles extends ItemArmor {
     public ItemGoggles(ArmorMaterial material) {
         super(material, 0, EntityEquipmentSlot.HEAD);
