@@ -50,8 +50,10 @@ public class ItemEmpStation extends ItemWithTooltip {
         }
         if (!world.isRemote) {
             ItemStack stack = player.getHeldItem(hand);
-            world.spawnEntity(new EntityEmpStation(world, pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, player.rotationYaw, player.getUniqueID(),
-                    getCharge(stack)));
+            EntityEmpStation placed = new EntityEmpStation(world, pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5,
+                    player.rotationYaw, player.getUniqueID(), getCharge(stack));
+            placed.restoreHealth(stack);
+            world.spawnEntity(placed);
             world.playSound(null, pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, ModSounds.RAMP_PLACE, SoundCategory.PLAYERS, 0.8F, 1.1F);
             if (!player.capabilities.isCreativeMode) {
                 stack.shrink(1);
@@ -64,6 +66,7 @@ public class ItemEmpStation extends ItemWithTooltip {
     @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
         Tooltips.addSummary(getTranslationKey(), tooltip);
+        Tooltips.addDamage(ItemDrone.getHealth(stack), tooltip);
         tooltip.add(TextFormatting.AQUA + I18n.format("tooltip.combat_drones.emp_station.charge", Math.round(getCharge(stack))));
         Tooltips.addDetails(getTranslationKey(), tooltip);
     }

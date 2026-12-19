@@ -6,7 +6,6 @@ import io.github.duckysmacky.combatdrones.ModContent;
 import io.github.duckysmacky.combatdrones.ModSounds;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.item.ItemEmpStation;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -15,14 +14,12 @@ import net.minecraft.network.datasync.DataSerializers;
 import net.minecraft.network.datasync.EntityDataManager;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.EnumHand;
-import net.minecraft.util.SoundCategory;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
-import net.minecraftforge.items.ItemHandlerHelper;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
@@ -30,11 +27,10 @@ import java.util.UUID;
 /**
  * EMP Field Station: a placed coil that, switched on, keeps a spherical EMP field up around itself, knocking out every
  * drone, unit or missile that flies into it ({@link Emp}). It runs off a charge of {@link #MAX_CHARGE}: draining while
- * on (switching itself off when empty), refilling while off. Anyone can switch it (right-click) or pick it up (sneak +
- * right-click, the charge stays on the item); a hit knocks it down, a blast doesn't. The placer owns it, for
- * {@code [emp_station] spares}.
+ * on (switching itself off when empty), refilling while off. Anyone can switch it; its owner can pick it up with
+ * sneak + right-click, keeping its charge.
  */
-public class EntityEmpStation extends Entity {
+public class EntityEmpStation extends EntityDamageablePlaceable {
     public static final float MAX_CHARGE = 100;
     /** Least charge it can be switched on with, so an empty station doesn't flicker on and off. */
     private static final float MIN_START_CHARGE = 5;
@@ -62,6 +58,7 @@ public class EntityEmpStation extends Entity {
 
     @Override
     protected void entityInit() {
+        super.entityInit();
         dataManager.register(ACTIVE, false);
         dataManager.register(CHARGE, MAX_CHARGE);
         dataManager.register(RADIUS, (float) ModConfig.stationRadius);
@@ -88,6 +85,7 @@ public class EntityEmpStation extends Entity {
     public void onUpdate() {
         super.onUpdate();
         if (world.isRemote) {
+            DamageEffects.damageSmoke(this, getSyncedHealthFraction());
             if (isActive()) {
                 CombatDrones.proxy.empHum(this);
                 crackle();
@@ -132,7 +130,7 @@ public class EntityEmpStation extends Entity {
 
     @Override
     public boolean processInitialInteract(EntityPlayer player, EnumHand hand) {
-        if (hand != EnumHand.MAIN_HAND) {
+        if (isDead || hand != EnumHand.MAIN_HAND || player.getHeldItem(hand).getItem() == ModContent.repairTool) {
             return false;
         }
         if (world.isRemote) {
@@ -140,9 +138,12 @@ public class EntityEmpStation extends Entity {
             return true;
         }
         if (player.isSneaking()) {
-            ItemHandlerHelper.giveItemToPlayer(player, asItem());
-            world.playSound(null, posX, posY, posZ, ModSounds.UNIT_REMOVE, SoundCategory.PLAYERS, 1.0F, 1.1F);
-            setDead();
+            if (player.getUniqueID().equals(owner)) {
+                pickUp(player, asItem(), 1.1F);
+            } else {
+                player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.emp_station.not_owner"), true);
+                Feedback.deny(player);
+            }
         } else if (!isActive() && getCharge() < MIN_START_CHARGE) {
             player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.emp_station.empty"), true);
             Feedback.deny(player);
@@ -168,18 +169,14 @@ public class EntityEmpStation extends Entity {
         }
     }
 
-    /** Knocked down by a hit (dropping itself with its charge); blasts, its own trade, don't move it. */
     @Override
     public boolean attackEntityFrom(DamageSource source, float amount) {
-        if (isEntityInvulnerable(source) || isDead || source.isExplosion()) {
-            return false;
-        }
-        if (!world.isRemote) {
-            entityDropItem(asItem(), 0.5F);
-            world.playSound(null, posX, posY, posZ, ModSounds.UNIT_REMOVE, SoundCategory.PLAYERS, 1.0F, 0.7F);
-            setDead();
-        }
-        return true;
+        return !source.isExplosion() && super.attackEntityFrom(source, amount);
+    }
+
+    @Override
+    double maxHealth() {
+        return ModConfig.stationHealth;
     }
 
     @Override
@@ -207,6 +204,7 @@ public class EntityEmpStation extends Entity {
 
     @Override
     protected void writeEntityToNBT(NBTTagCompound compound) {
+        super.writeEntityToNBT(compound);
         compound.setBoolean("Active", isActive());
         compound.setFloat("Charge", getCharge());
         if (owner != null) {
@@ -216,6 +214,7 @@ public class EntityEmpStation extends Entity {
 
     @Override
     protected void readEntityFromNBT(NBTTagCompound compound) {
+        super.readEntityFromNBT(compound);
         dataManager.set(ACTIVE, compound.getBoolean("Active"));
         dataManager.set(CHARGE, compound.getFloat("Charge"));
         owner = compound.hasUniqueId("Owner") ? compound.getUniqueId("Owner") : null;

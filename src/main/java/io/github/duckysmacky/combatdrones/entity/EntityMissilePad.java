@@ -4,13 +4,13 @@ import net.minecraft.init.SoundEvents;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.ModContent;
 import io.github.duckysmacky.combatdrones.ModSounds;
+import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.item.ItemDrone;
 import io.github.duckysmacky.combatdrones.item.ItemFuel;
 import io.github.duckysmacky.combatdrones.item.ItemMissileTablet;
 import io.github.duckysmacky.combatdrones.type.DroneType;
 import io.github.duckysmacky.combatdrones.type.FuelType;
 import io.github.duckysmacky.combatdrones.type.DroneTypes;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -18,10 +18,8 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.datasync.DataParameter;
 import net.minecraft.network.datasync.DataSerializers;
 import net.minecraft.network.datasync.EntityDataManager;
-import net.minecraft.util.DamageSource;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.SoundCategory;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
@@ -37,9 +35,9 @@ import java.util.UUID;
  * Missile Launch Pad: a flat steel stand holding one Cruise Missile upright. Owned by whoever placed it; only they
  * can load, fuel, link a Missile Control Tablet to it or take the missile back. The missile only becomes an
  * {@link EntityCruiseMissile} when the tablet launches it. Its entity UUID is what tablets link to and what the
- * {@link MissileStore} keys the missile in the air by. Left-click knocks it down, dropping it and its missile.
+ * {@link MissileStore} keys the missile in the air by. Destroying the pad drops only the missile it holds.
  */
-public class EntityMissilePad extends Entity {
+public class EntityMissilePad extends EntityDamageablePlaceable {
     /** Height of the pad's deck, where the missile stands (blocks above the entity origin). */
     public static final double DECK_HEIGHT = 0.375;
 
@@ -63,6 +61,7 @@ public class EntityMissilePad extends Entity {
 
     @Override
     protected void entityInit() {
+        super.entityInit();
         dataManager.register(MISSILE_TYPE, "");
         dataManager.register(FUEL_FRACTION, 0.0F);
     }
@@ -107,19 +106,19 @@ public class EntityMissilePad extends Entity {
 
     @Override
     public boolean processInitialInteract(EntityPlayer player, EnumHand hand) {
+        if (isDead) {
+            return false;
+        }
         ItemStack stack = player.getHeldItem(hand);
         Item item = stack.getItem();
-        if (world.isRemote) {
-            boolean used = item instanceof ItemDrone || item instanceof ItemFuel || item == ModContent.missileTablet || (stack.isEmpty() && player.isSneaking());
-            if (used) {
-                player.swingArm(hand);
-            }
-            return used;
-        }
         boolean handled = item instanceof ItemDrone || item instanceof ItemFuel || item == ModContent.missileTablet
-                || (stack.isEmpty() && player.isSneaking() && isLoaded());
+                || (stack.isEmpty() && player.isSneaking());
         if (!handled) {
             return false;
+        }
+        if (world.isRemote) {
+            player.swingArm(hand);
+            return true;
         }
         if (!isOwnedBy(player)) {
             refuse(player, "message.combat_drones.pad.not_owner");
@@ -131,9 +130,11 @@ public class EntityMissilePad extends Entity {
             ItemMissileTablet.link(stack, this);
             Feedback.done(this, ModSounds.DRONE_LINK, 0.8F);
             status(player, "message.combat_drones.pad.linked");
-        } else {
-            ItemHandlerHelper.giveItemToPlayer(player, takeMissile());
+        } else if (isLoaded()) {
+            ItemHandlerHelper.giveItemToPlayer(player, takeContents());
             Feedback.done(this, ModSounds.UNIT_REMOVE, 0.7F);
+        } else {
+            pickUp(player, new ItemStack(ModContent.missilePad), 0.6F);
         }
         return true;
     }
@@ -183,7 +184,8 @@ public class EntityMissilePad extends Entity {
     }
 
     /** Takes the missile off as its item (fuel kept on the item), emptying the pad. */
-    public ItemStack takeMissile() {
+    @Override
+    protected ItemStack takeContents() {
         DroneType type = getMissileType();
         if (type == null) {
             return ItemStack.EMPTY;
@@ -221,22 +223,9 @@ public class EntityMissilePad extends Entity {
         }
     }
 
-    /** Knocked down: drops itself and whatever missile it held. */
     @Override
-    public boolean attackEntityFrom(DamageSource source, float amount) {
-        if (isEntityInvulnerable(source) || isDead) {
-            return false;
-        }
-        if (!world.isRemote) {
-            ItemStack missile = takeMissile();
-            if (!missile.isEmpty()) {
-                entityDropItem(missile, 0.5F);
-            }
-            entityDropItem(new ItemStack(ModContent.missilePad), 0.5F);
-            world.playSound(null, posX, posY, posZ, ModSounds.UNIT_REMOVE, SoundCategory.PLAYERS, 1.0F, 0.6F);
-            setDead();
-        }
-        return true;
+    double maxHealth() {
+        return ModConfig.missilePadHealth;
     }
 
     /** A refusal: the message, and a tick only the player who tried hears. */
@@ -267,6 +256,7 @@ public class EntityMissilePad extends Entity {
 
     @Override
     protected void writeEntityToNBT(NBTTagCompound compound) {
+        super.writeEntityToNBT(compound);
         compound.setString("Missile", dataManager.get(MISSILE_TYPE));
         if (owner != null) {
             compound.setUniqueId("Owner", owner);
@@ -276,6 +266,7 @@ public class EntityMissilePad extends Entity {
 
     @Override
     protected void readEntityFromNBT(NBTTagCompound compound) {
+        super.readEntityFromNBT(compound);
         dataManager.set(MISSILE_TYPE, compound.getString("Missile"));
         owner = compound.hasUniqueId("Owner") ? compound.getUniqueId("Owner") : null;
         setFuel(compound.getDouble("Fuel"));

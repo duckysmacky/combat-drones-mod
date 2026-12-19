@@ -17,7 +17,6 @@ import io.github.duckysmacky.combatdrones.type.DroneTypes;
 import io.github.duckysmacky.combatdrones.type.Loadout;
 import io.github.duckysmacky.combatdrones.type.AerialBombType;
 import io.github.duckysmacky.combatdrones.type.RocketType;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -25,7 +24,6 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.datasync.DataParameter;
 import net.minecraft.network.datasync.DataSerializers;
 import net.minecraft.network.datasync.EntityDataManager;
-import net.minecraft.util.DamageSource;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.SoundCategory;
@@ -45,11 +43,11 @@ import java.util.UUID;
  * Launch Ramp: a rail placed facing exactly where its placer looks, so loitering munitions can be aimed at any
  * heading. Planes and the recon UAV use runways instead ({@link EntityRunway}), which share all of this.
  * Holds at most one ramp-launched unit (type, owner, fuel) plus the route planned for it; the unit only becomes an
- * {@link EntityRampUnit} when it launches. Left-click (attack) knocks the ramp down, dropping it and its unit.
+ * {@link EntityRampUnit} when it launches. Destroying the ramp drops only the unit it holds.
  * Once its owner links it with a Mission Planner, the unit shows in their planner from anywhere and the ramp keeps
  * its own chunk loaded until the unit leaves, so it can be launched remotely.
  */
-public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder, Repairable {
+public class EntityLaunchRamp extends EntityDamageablePlaceable implements ChunkAnchor.Holder {
     /** Which ramp it is. The rail geometry scales with the length (the 4-block original is scale 1). */
     public enum Kind {
         // Ramps placed before the split default to MUNITION (ordinal 0); ordinal 1 was the retired Plane Ramp
@@ -154,6 +152,7 @@ public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder, Repa
 
     @Override
     protected void entityInit() {
+        super.entityInit();
         dataManager.register(KIND, 0);
         dataManager.register(UNIT_TYPE, "");
         dataManager.register(FUEL_FRACTION, 0.0F);
@@ -281,6 +280,9 @@ public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder, Repa
 
     @Override
     public boolean processInitialInteract(EntityPlayer player, EnumHand hand) {
+        if (isDead) {
+            return false;
+        }
         ItemStack stack = player.getHeldItem(hand);
         if (world.isRemote) {
             boolean handled = stack.getItem() instanceof ItemDrone || stack.getItem() instanceof ItemFuel || ammoWeapon(stack) != null
@@ -298,12 +300,14 @@ public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder, Repa
             loadAmmo(player, stack);
         } else if (stack.getItem() == ModContent.missionPlanner) {
             PlannerServer.linkAndOpen(player, this);
-        } else if (stack.isEmpty() && player.isSneaking() && isLoaded()) {
+        } else if (stack.isEmpty() && player.isSneaking()) {
             if (!isOwnedBy(player)) {
                 refuse(player, "message.combat_drones.ramp.not_owner");
-            } else {
-                ItemHandlerHelper.giveItemToPlayer(player, takeUnit());
+            } else if (isLoaded()) {
+                ItemHandlerHelper.giveItemToPlayer(player, takeContents());
                 Feedback.done(this, ModSounds.UNIT_REMOVE, 1.0F);
+            } else {
+                pickUp(player, new ItemStack(ModContent.rampItem(getKind())), 0.75F);
             }
         } else {
             return false;
@@ -463,7 +467,8 @@ public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder, Repa
     }
 
     /** Takes the unit off as its item (fuel kept on the item), emptying the ramp. */
-    public ItemStack takeUnit() {
+    @Override
+    protected ItemStack takeContents() {
         DroneType type = getUnitType();
         if (type == null) {
             return ItemStack.EMPTY;
@@ -498,14 +503,22 @@ public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder, Repa
         dataManager.set(UNIT_HEALTH, Math.max(0, Math.min(1, fraction)));
     }
 
+    private boolean hasDamagedUnit() {
+        return isLoaded() && getUnitHealth() < 1;
+    }
+
     @Override
     public float repairableHealth() {
-        return isDead || !isLoaded() ? -1 : getUnitHealth();
+        return !isDead && hasDamagedUnit() ? getUnitHealth() : super.repairableHealth();
     }
 
     @Override
     public void repair(float fraction) {
-        setUnitHealth(getUnitHealth() + fraction);
+        if (hasDamagedUnit()) {
+            setUnitHealth(getUnitHealth() + fraction);
+        } else {
+            super.repair(fraction);
+        }
     }
 
     /** Server: puts a unit (back) on it as if installed: a runway taking a plane that just landed. */
@@ -560,22 +573,9 @@ public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder, Repa
         }
     }
 
-    /** Knocked down: drops itself and whatever unit it held. */
     @Override
-    public boolean attackEntityFrom(DamageSource source, float amount) {
-        if (isEntityInvulnerable(source) || isDead) {
-            return false;
-        }
-        if (!world.isRemote) {
-            ItemStack unit = takeUnit();
-            if (!unit.isEmpty()) {
-                entityDropItem(unit, 0.5F);
-            }
-            entityDropItem(new ItemStack(ModContent.rampItem(getKind())), 0.5F);
-            world.playSound(null, posX, posY, posZ, ModSounds.UNIT_REMOVE, SoundCategory.PLAYERS, 1.0F, 0.75F);
-            setDead();
-        }
-        return true;
+    double maxHealth() {
+        return getKind().isRunway() ? ModConfig.runwayHealth : ModConfig.launchRampHealth;
     }
 
     /** A refusal: the message, and a tick only the player who tried hears. */
@@ -606,6 +606,7 @@ public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder, Repa
 
     @Override
     protected void writeEntityToNBT(NBTTagCompound compound) {
+        super.writeEntityToNBT(compound);
         compound.setInteger("Kind", getKind().ordinal());
         compound.setString("Unit", dataManager.get(UNIT_TYPE));
         if (owner != null) {
@@ -621,6 +622,7 @@ public class EntityLaunchRamp extends Entity implements ChunkAnchor.Holder, Repa
 
     @Override
     protected void readEntityFromNBT(NBTTagCompound compound) {
+        super.readEntityFromNBT(compound);
         dataManager.set(KIND, compound.getInteger("Kind"));
         dataManager.set(UNIT_TYPE, DroneTypes.migrateId(compound.getString("Unit")));
         owner = compound.hasUniqueId("Owner") ? compound.getUniqueId("Owner") : null;

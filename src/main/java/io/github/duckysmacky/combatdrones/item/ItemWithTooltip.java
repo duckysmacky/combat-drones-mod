@@ -17,6 +17,7 @@ public class ItemWithTooltip extends Item {
     @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
         Tooltips.addSummary(getTranslationKey(), tooltip);
+        Tooltips.addDamage(ItemDrone.getHealth(stack), tooltip);
         Tooltips.addDetails(getTranslationKey(), tooltip);
     }
 }

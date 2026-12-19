@@ -55,6 +55,7 @@ public class ItemLaunchRamp extends ItemWithTooltip {
         } else {
             placed = new EntityLaunchRamp(world, kind, x, pos.getY() + 1, z, player.rotationYaw);
         }
+        placed.restoreHealth(player.getHeldItem(hand));
         placed.placedBy(player); // owned and linked to the placer's Mission Planner, no extra click needed
         world.spawnEntity(placed);
         world.playSound(null, x, pos.getY() + 1, z, ModSounds.RAMP_PLACE, SoundCategory.PLAYERS, 1.0F, 1.0F);

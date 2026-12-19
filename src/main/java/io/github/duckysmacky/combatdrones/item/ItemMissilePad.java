@@ -22,7 +22,10 @@ public class ItemMissilePad extends ItemWithTooltip {
             return EnumActionResult.FAIL;
         }
         if (!world.isRemote) {
-            world.spawnEntity(new EntityMissilePad(world, pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, player.rotationYaw, player.getUniqueID()));
+            EntityMissilePad placed = new EntityMissilePad(world, pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5,
+                    player.rotationYaw, player.getUniqueID());
+            placed.restoreHealth(player.getHeldItem(hand));
+            world.spawnEntity(placed);
             world.playSound(null, pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, ModSounds.RAMP_PLACE, SoundCategory.PLAYERS, 1.0F, 0.8F);
             if (!player.capabilities.isCreativeMode) {
                 player.getHeldItem(hand).shrink(1);

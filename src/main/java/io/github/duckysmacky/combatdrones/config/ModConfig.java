@@ -31,7 +31,8 @@ import java.util.Map;
  * <ul>
  *   <li>{@code [general]}: global server balance knobs.</li>
  *   <li>{@code [uav]}: recon UAV tracking dots and lock-ons (server).</li>
- *   <li>{@code [runways]}: planes taking off from a runway (server).</li>
+ *   <li>{@code [runways]}: runway health and takeoff settings (server).</li>
+ *   <li>{@code [launch_ramp]} and {@code [missile_pad]}: health of launch equipment (server).</li>
  *   <li>{@code [<id>]}: a hand-flown drone type's own table (shrapnel, grenade extras, lock-on), one for each such type
  *       that detonates on impact or carries a sensor (server).</li>
  *   <li>{@code [pilot_detector]}: the Pilot Detector scanner (server).</li>
@@ -107,9 +108,6 @@ public final class ModConfig {
     public static double maxCarpetLength = 256.0;
     public static double minLaunchFuel = 0.25;
     public static double lowFuelFraction = 0.15;
-    public static double runwaySpoolUpSeconds = 3.0;
-    public static double runwayLiftoffSpeed = 0.5;
-    public static double runwayClimbOutHeight = 8.0;
     public static double maxMarkDistance = 256.0;
 
     public static double designateRange = 512.0;
@@ -119,6 +117,14 @@ public final class ModConfig {
     public static boolean pilotHintEnabled = true;
     public static double pilotHintRange = 48.0;
     public static List<String> ignoredTeams = Collections.singletonList("ffa");
+
+    // [launch_ramp], [runways], [missile_pad]
+    public static double launchRampHealth = 20.0;
+    public static double runwayHealth = 20.0;
+    public static double runwaySpoolUpSeconds = 3.0;
+    public static double runwayLiftoffSpeed = 0.5;
+    public static double runwayClimbOutHeight = 8.0;
+    public static double missilePadHealth = 20.0;
 
     // [uav]
     public static boolean trackingDotsEnabled = true;
@@ -140,6 +146,7 @@ public final class ModConfig {
     public static double detectorPingIntervalSeconds = 0.0;
 
     // [emp_station]
+    public static double stationHealth = 40.0;
     public static double stationRadius = 24.0;
     public static double stationDischargePerSecond = 4.0;
     public static double stationRechargePerSecond = 2.0;
@@ -549,6 +556,10 @@ public final class ModConfig {
                             + "Detector finds them, EMPs that spare teammates still hit them, and nothing is shared. For free-for-all games "
                             + "that put everyone on one team.");
 
+            launchRampHealth = defaults.number("launch_ramp.health", launchRampHealth, 1, 1000,
+                    "Munition Ramp maximum health in HP (half-hearts).");
+            runwayHealth = defaults.number("runways.health", runwayHealth, 1, 1000,
+                    "Maximum health in HP (half-hearts) of both Light and Heavy Runways.");
             runwaySpoolUpSeconds = defaults.number("runways.spoolUpSeconds", runwaySpoolUpSeconds, 0, 30,
                     "How long a plane runs its engine up on the spot before its takeoff roll, in seconds.");
             runwayLiftoffSpeed = defaults.number("runways.liftoffSpeed", runwayLiftoffSpeed, 0.45, 1,
@@ -556,6 +567,8 @@ public final class ModConfig {
                             + "1 block before the runway's far end, so higher means a harder, faster takeoff run.");
             runwayClimbOutHeight = defaults.number("runways.climbOutHeight", runwayClimbOutHeight, 2, 64,
                     "How high over the runway a plane climbs straight ahead before it turns onto its route, in blocks.");
+            missilePadHealth = defaults.number("missile_pad.health", missilePadHealth, 1, 1000,
+                    "Missile Launch Pad maximum health in HP (half-hearts).");
 
             trackingDotsEnabled = defaults.get("uav.trackingDotsEnabled", trackingDotsEnabled,
                     "Enemies a flying recon UAV can see get a red dot above them, visible through walls to its owner (and teammates, "
@@ -592,6 +605,8 @@ public final class ModConfig {
             detectorPingIntervalSeconds = defaults.number("pilot_detector.pingIntervalSeconds", detectorPingIntervalSeconds, 0, 60,
                     "How often a scan's dots update, in seconds. Between updates a dot stays where its body was. 0 = live.");
 
+            stationHealth = defaults.number("emp_station.health", stationHealth, 1, 1000,
+                    "EMP Field Station maximum health in HP (half-hearts).");
             stationRadius = defaults.number("emp_station.radius", stationRadius, 1, 32,
                     "Radius of the station's EMP field, in blocks. Drones, units and missiles flying into it are knocked out as if shot down.");
             stationDischargePerSecond = defaults.number("emp_station.dischargePerSecond", stationDischargePerSecond, 0, 100,
