@@ -74,4 +74,17 @@ class LoadoutTest {
         assertEquals(24, loadout.getAmmo(0));
         assertEquals(0, loadout.getAmmo(1));
     }
+
+    @Test
+    void flarePodCanBeEquippedOnAnyPlane() {
+        DroneType bomberWithFlares = DroneType.parse("test_bomber", new StringReader("{"
+                + "\"category\": \"RAMP_AUTOPILOT\", \"maxSpeed\": 0.8, \"acceleration\": 0.04, \"batteryOrFuelCapacity\": 7200,"
+                + "\"drainRatePerTick\": 1, \"maxHP\": 200, \"defaultCruiseAltitude\": 80, \"controlScheme\": \"STICK\","
+                + "\"weaponType\": \"BOMB_BAY\", \"payloadCapacity\": 48,"
+                + "\"secondaryWeapon\": \"FLARE_POD\", \"secondaryCapacity\": 5}"));
+        Loadout loadout = new Loadout();
+        assertEquals(1, bomberWithFlares.stationOf(DroneType.WeaponType.FLARE_POD));
+        assertEquals(5, loadout.capacity(bomberWithFlares, 1));
+        assertTrue(bomberWithFlares.getWeapon(1).isCountermeasure());
+    }
 }

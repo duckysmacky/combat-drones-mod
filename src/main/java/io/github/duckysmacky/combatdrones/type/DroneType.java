@@ -41,8 +41,19 @@ public final class DroneType {
         }
     }
 
-    /** BOMB_BAY: free-fall bombs released under the plane, by hand or by the autopilot at a route's drop points. */
-    public enum WeaponType { NONE, ROCKET_POD, GUN_MOUNT, CANNON, HOWITZER, BOMB_BAY }
+    /**
+     * BOMB_BAY: free-fall bombs released under the plane, by hand or by the autopilot at a route's drop points.
+     * AIR_MISSILE: aircraft-mounted homing missile (air-to-air and anti-radiation against active SAM/EMP sites).
+     * FLARE_POD: countermeasure flares deployed on demand to decoy incoming homing missiles and disrupt locks.
+     */
+    public enum WeaponType {
+        NONE, ROCKET_POD, GUN_MOUNT, CANNON, HOWITZER, BOMB_BAY, AIR_MISSILE, FLARE_POD;
+
+        /** Countermeasure stations fire on their own key rather than entering the offensive weapon cycle. */
+        public boolean isCountermeasure() {
+            return this == FLARE_POD;
+        }
+    }
 
     /** What a hand-flown drone's payload slots hold: grenades boost a racer's impact blast, bombs are dropped. */
     public enum PayloadKind { GRENADE, BOMB }
@@ -103,6 +114,8 @@ public final class DroneType {
     private double rocketCooldownTicks;
     /** Detonates on any collision (racer family). */
     private boolean impactDetonates;
+    /** Jet aircraft equipped with an afterburner: may hold boost (Space) for a burst of speed at higher fuel burn. */
+    private boolean afterburner;
     /** Planes too big for the Light Runway: they take off from and land on a Heavy Runway. */
     private boolean heavyRunway;
     /** False for the recon UAV: no warhead or weapon, never dives or strikes (a crash can still set off its fuel). */
@@ -387,6 +400,10 @@ public final class DroneType {
 
     public boolean isImpactDetonates() {
         return impactDetonates;
+    }
+
+    public boolean hasAfterburner() {
+        return afterburner;
     }
 
     public boolean isHeavyRunway() {

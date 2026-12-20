@@ -113,6 +113,7 @@ public final class ModConfig {
     public static double designateRange = 512.0;
     public static double boostSpeedMultiplier = 1.5;
     public static double boostFuelMultiplier = 4.0;
+    public static double afterburnerFuelMultiplier = 12.0;
     public static boolean worldBorderCollision = false;
     public static boolean pilotHintEnabled = true;
     public static double pilotHintRange = 48.0;
@@ -251,6 +252,30 @@ public final class ModConfig {
     public static double samTurnDegreesPerTick = 15.0;
     public static double samFuelSeconds = 10.0;
     public static String samSpares = "team";
+
+    // [air_missile]
+    public static double airMissileDamage = 45.0;
+    public static double airMissileBlastPower = 1.25;
+    public static double airMissileLockRange = 160.0;
+    public static double airMissileLockSeconds = 3.5;
+    public static double airMissileLockConeDegrees = 14.0;
+    public static double airMissileSpeed = 3.5;
+    public static double airMissileTurnDegreesPerTick = 11.0;
+    public static double airMissileFuelSeconds = 8.0;
+    public static double airMissileCooldownTicks = 160.0;
+    public static boolean airMissileAllowDumbFire = false;
+    public static String airMissileSpares = "team";
+    public static boolean airMissileWarnTarget = true;
+
+    // [flares]
+    public static int flareBurstCount = 2;
+    public static double flareBurstDurationSeconds = 3.0;
+    public static int flareBurstIntervalTicks = 6;
+    public static double flareCooldownSeconds = 20.0;
+    public static double flareLifetimeSeconds = 7.0;
+    public static double flareDecoyRadius = 28.0;
+    public static double flareDecoyChance = 0.25;
+    public static boolean flareBreakLock = true;
 
     // [weapons]
     public static int roundsPerRifleItem = 16;
@@ -546,7 +571,9 @@ public final class ModConfig {
             boostSpeedMultiplier = defaults.number("general.boostSpeedMultiplier", boostSpeedMultiplier, 1, 4,
                     "Top speed multiplier while a remotely controlled loitering munition boosts (Space).");
             boostFuelMultiplier = defaults.number("general.boostFuelMultiplier", boostFuelMultiplier, 1, 20,
-                    "Fuel burn multiplier while boosting.");
+                    "Fuel burn multiplier while a loitering munition boosts (Space).");
+            afterburnerFuelMultiplier = defaults.number("general.afterburnerFuelMultiplier", afterburnerFuelMultiplier, 1, 50,
+                    "Fuel burn multiplier while a jet afterburner is engaged (Space).");
             worldBorderCollision = defaults.get("general.worldBorderCollision", worldBorderCollision,
                     "Whether drones and ramp units collide with (and crash into) the world border. Off: they fly through it.");
             launchGraceSeconds = defaults.number("general.launchGraceSeconds", launchGraceSeconds, 0, 5,
@@ -806,6 +833,48 @@ public final class ModConfig {
                     "Whose aircraft the launcher leaves alone: none, owner (the placer's own) or team (the placer's and their "
                             + "scoreboard teammates', see general.ignoredTeams).");
 
+            airMissileDamage = defaults.number("air_missile.damage", airMissileDamage, 0, 1000,
+                    "Direct damage a Sidewinder Air-to-Air / SEAD missile deals to an aircraft, SAM Launcher, or EMP Field Station on top of its blast.");
+            airMissileBlastPower = defaults.number("air_missile.blastPower", airMissileBlastPower, 0, 10,
+                    "Sidewinder missile blast power (vanilla TNT = 4).");
+            airMissileLockRange = defaults.number("air_missile.lockRange", airMissileLockRange, 16, 384,
+                    "How far the fighter's seeker can acquire hostile aircraft, SAM Launchers, and active EMP Field Stations, in blocks.");
+            airMissileLockSeconds = defaults.number("air_missile.lockSeconds", airMissileLockSeconds, 0.25, 15,
+                    "How long a target must stay inside the fighter's seeker ring to lock on, in seconds.");
+            airMissileLockConeDegrees = defaults.number("air_missile.lockConeDegrees", airMissileLockConeDegrees, 2, 35,
+                    "Half-angle of the fighter's forward seeker cone, in degrees.");
+            airMissileSpeed = defaults.number("air_missile.missileSpeed", airMissileSpeed, 0.5, 10,
+                    "Sidewinder missile speed, in blocks/tick.");
+            airMissileTurnDegreesPerTick = defaults.number("air_missile.turnDegreesPerTick", airMissileTurnDegreesPerTick, 1, 90,
+                    "How hard the missile can turn after its target, in degrees per tick.");
+            airMissileFuelSeconds = defaults.number("air_missile.fuelSeconds", airMissileFuelSeconds, 1, 60,
+                    "How long the missile flies before self-destructing, in seconds.");
+            airMissileCooldownTicks = defaults.number("air_missile.cooldownTicks", airMissileCooldownTicks, 1, 400,
+                    "Ticks between Sidewinder missile launches.");
+            airMissileAllowDumbFire = defaults.get("air_missile.allowDumbFire", airMissileAllowDumbFire,
+                    "Allow launching Sidewinder missiles without a lock (flies straight ahead, unguided).");
+            airMissileSpares = defaults.choice("air_missile.spares", airMissileSpares, SPARES,
+                    "Whose aircraft and emitters the seeker refuses to lock onto: none, owner, or team (see general.ignoredTeams).");
+            airMissileWarnTarget = defaults.get("air_missile.warnTarget", airMissileWarnTarget,
+                    "Warn the owner of an aircraft being locked onto or chased by a Sidewinder missile.");
+
+            flareBurstCount = (int) defaults.number("flares.burstCount", flareBurstCount, 1, 8,
+                    "Number of burning flare decoys ejected per pulse during a flare burst.");
+            flareBurstDurationSeconds = defaults.number("flares.burstDurationSeconds", flareBurstDurationSeconds, 0.25, 10,
+                    "How long one Flare Cartridge continuously dispenses flare bursts, in seconds.");
+            flareBurstIntervalTicks = (int) defaults.number("flares.burstIntervalTicks", flareBurstIntervalTicks, 2, 40,
+                    "Ticks between consecutive flare pulses during a continuous burst.");
+            flareCooldownSeconds = defaults.number("flares.cooldownSeconds", flareCooldownSeconds, 0.25, 120,
+                    "Cooldown between countermeasure flare usages, in seconds.");
+            flareLifetimeSeconds = defaults.number("flares.lifetimeSeconds", flareLifetimeSeconds, 0.5, 20,
+                    "How long each burning flare stays active in the air, in seconds.");
+            flareDecoyRadius = defaults.number("flares.decoyRadius", flareDecoyRadius, 4, 64,
+                    "Distance in blocks within which a burning flare can lure an incoming homing missile.");
+            flareDecoyChance = defaults.number("flares.decoyChance", flareDecoyChance, 0, 1,
+                    "Probability each individual flare decoys a passing homing missile (rolled once per missile per flare).");
+            flareBreakLock = defaults.get("flares.breakLock", flareBreakLock,
+                    "Popping flares also breaks active Stinger, SAM, and fighter seeker locks on the aircraft.");
+
             roundsPerRifleItem = (int) defaults.number("weapons.roundsPerRifleItem", roundsPerRifleItem, 1, 256,
                     "Gun rounds one Rifle Rounds item loads into a Spitfire's belt.");
             rocketSpeed = defaults.number("weapons.rocketSpeed", rocketSpeed, 0.5, 10, "Rocket speed on top of the plane's own, in blocks/tick.");
@@ -926,6 +995,10 @@ public final class ModConfig {
                     + "rockets fly a high ballistic arc and land spread round the target.");
             defaults.comment("sam", "SAM Launcher: a placed radar-guided launcher that engages enemy aircraft on its own with "
                     + "Interceptor Missiles. Never targets players. Lock warnings follow stinger.warnTarget.");
+            defaults.comment("air_missile", "Sidewinder Air-to-Air / SEAD Missile: fired from fighter jets at locked hostile aircraft, "
+                    + "SAM Launchers, and active EMP Field Stations. Hardened against EMP fields.");
+            defaults.comment("flares", "Countermeasure Flares: deployed from aircraft with a flare pod to decoy incoming homing missiles "
+                    + "(Stinger, SAM Interceptor, Sidewinder) and disrupt active radar/IR locks.");
             defaults.comment("weapons", "Armed plane weapons, fired only under manual control.");
             defaults.comment("missiles", "Cruise Missile launch, standby and strike. Its speed, warhead, health and standby fuel are in "
                     + "[drones.cruise_missile].");

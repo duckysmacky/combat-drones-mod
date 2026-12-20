@@ -803,5 +803,61 @@
     "sounds": [
       "combat_drones:repair_tool/overheat"
     ]
+  },
+  "engine.fighter.near": {
+    "category": "neutral",
+    "subtitle": "subtitles.combat_drones.unit.engine",
+    "sounds": [
+      {
+        "name": "combat_drones:engine/bomber_near",
+        "pitch": 1.35
+      }
+    ]
+  },
+  "engine.fighter.mid": {
+    "category": "neutral",
+    "subtitle": "subtitles.combat_drones.unit.engine",
+    "sounds": [
+      {
+        "name": "combat_drones:engine/bomber_mid",
+        "pitch": 1.25
+      }
+    ]
+  },
+  "engine.fighter.far": {
+    "category": "neutral",
+    "subtitle": "subtitles.combat_drones.unit.engine",
+    "sounds": [
+      {
+        "name": "combat_drones:engine/bomber_far",
+        "pitch": 1.15
+      }
+    ]
+  },
+  "fighter.flare": {
+    "category": "neutral",
+    "subtitle": "subtitles.combat_drones.fighter.flare",
+    "sounds": [
+      {
+        "name": "combat_drones:unit/launch",
+        "pitch": 1.65,
+        "volume": 1.0
+      },
+      {
+        "name": "combat_drones:gunship/rocket",
+        "pitch": 1.8,
+        "volume": 0.9
+      }
+    ]
+  },
+  "fighter.missile_fire": {
+    "category": "neutral",
+    "subtitle": "subtitles.combat_drones.fighter.missile_fire",
+    "sounds": [
+      {
+        "name": "combat_drones:stinger/fire",
+        "pitch": 1.15
+      }
+    ]
   }
 }

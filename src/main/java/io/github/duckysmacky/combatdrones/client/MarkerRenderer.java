@@ -53,10 +53,15 @@ public final class MarkerRenderer {
             marks.addAll(detections);
         }
         Vec3d impact = RemoteController.getBombImpact();
-        if (point == null && impact == null && marks.isEmpty()) {
+        Minecraft minecraft = Minecraft.getMinecraft();
+        Entity seekerTarget = unit != null && unit.getSeekerTargetId() >= 0 && unit.getSeekerProgress() > 0 && minecraft.world != null
+                ? minecraft.world.getEntityByID(unit.getSeekerTargetId()) : null;
+        if (seekerTarget != null && seekerTarget.isDead) {
+            seekerTarget = null;
+        }
+        if (point == null && impact == null && marks.isEmpty() && seekerTarget == null) {
             return;
         }
-        Minecraft minecraft = Minecraft.getMinecraft();
         RenderManager renderManager = minecraft.getRenderManager();
         // Camera-relative feet position, width and height of each mark's target
         List<double[]> places = new ArrayList<>(marks.size());
@@ -81,6 +86,13 @@ public final class MarkerRenderer {
         }
         if (impact != null) {
             impactMark(buffer, impact.x - renderManager.viewerPosX, impact.y + 0.05 - renderManager.viewerPosY, impact.z - renderManager.viewerPosZ);
+        }
+        if (seekerTarget != null) {
+            float partial = event.getPartialTicks();
+            double sx = seekerTarget.lastTickPosX + (seekerTarget.posX - seekerTarget.lastTickPosX) * partial - renderManager.viewerPosX;
+            double sy = seekerTarget.lastTickPosY + (seekerTarget.posY - seekerTarget.lastTickPosY) * partial - renderManager.viewerPosY;
+            double sz = seekerTarget.lastTickPosZ + (seekerTarget.posZ - seekerTarget.lastTickPosZ) * partial - renderManager.viewerPosZ;
+            box(buffer, sx, sy, sz, seekerTarget.width, seekerTarget.height, unit.getSeekerProgress() >= 1.0F ? PLAYER_COLOR : OTHER_COLOR);
         }
         for (int index = 0; index < marks.size(); index++) {
             if (marks.get(index).locked) {
@@ -111,6 +123,15 @@ public final class MarkerRenderer {
                 EntityRenderer.drawNameplate(minecraft.fontRenderer, marks.get(index).name, (float) place[0], (float) place[1] + above,
                         (float) place[2], 0, viewYaw, viewPitch, frontal, false);
             }
+        }
+        if (seekerTarget != null) {
+            float partial = event.getPartialTicks();
+            double sx = seekerTarget.lastTickPosX + (seekerTarget.posX - seekerTarget.lastTickPosX) * partial - renderManager.viewerPosX;
+            double sy = seekerTarget.lastTickPosY + (seekerTarget.posY - seekerTarget.lastTickPosY) * partial - renderManager.viewerPosY;
+            double sz = seekerTarget.lastTickPosZ + (seekerTarget.posZ - seekerTarget.lastTickPosZ) * partial - renderManager.viewerPosZ;
+            float above = (float) ((seekerTarget.height + 0.1) * scaleFor(sx, sy, sz)) + 0.5F;
+            String label = seekerTarget.getName() + " [" + Math.round(unit.getDistance(seekerTarget)) + "m]";
+            EntityRenderer.drawNameplate(minecraft.fontRenderer, label, (float) sx, (float) sy + above, (float) sz, 0, viewYaw, viewPitch, frontal, false);
         }
         GlStateManager.disableBlend();
         GlStateManager.enableCull();

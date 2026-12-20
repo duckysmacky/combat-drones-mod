@@ -26,7 +26,7 @@ This mod was inspired by the [FPV Drones](https://www.curseforge.com/minecraft/m
 
 ## Highlights
 
-- **13 vehicles** in four families: hand-flown FPV and DJI drones, loitering munitions launched from ramps, controllable combat planes and a vertically launched cruise missile.
+- **14 vehicles** in four families: hand-flown FPV and DJI drones, loitering munitions launched from ramps, controllable combat planes (including the Viper strike fighter with lock-on missiles, afterburner and countermeasure flares) and a vertically launched cruise missile.
 - **Rocket artillery**: an MLRS Launcher that lays onto a point picked on a tablet map and ripple-fires a 12-rocket salvo on a high arc.
 - **First-person piloting** through FPV goggles, with an analog-style HUD, signal range and battery drain.
 - **Mission Planner**: plan waypoint routes on a map, launch from your linked ramps and runways anywhere, land planes back on a runway, re-route units in flight, watch through their cameras or take control.
@@ -50,6 +50,7 @@ This mod was inspired by the [FPV Drones](https://www.curseforge.com/minecraft/m
 | Heavy Loitering Munition | Ramp-launched munition | Slower, bigger warhead, flown by hand |
 | Striker | Armed plane | Ground attack with rockets |
 | Spitfire | Armed plane | Fast machine-gun plane for hunting other aircraft |
+| Viper | Heavy strike fighter | Twin-engine jet with lock-on air-to-air / SEAD missiles, nose gun, afterburner and countermeasure flares |
 | Gunship | Armed plane | Huge, slow and loud. Circles overhead while you man the cannon, rockets and howitzer |
 | Stealth Bomber | Armed plane | Flying wing that drops bombs through a bombsight, or by itself along a planned bombing run |
 | Recon UAV | Unarmed plane | Long-endurance scout that marks enemies on your map |

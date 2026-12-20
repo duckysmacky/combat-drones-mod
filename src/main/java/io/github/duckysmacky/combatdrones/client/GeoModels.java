@@ -218,6 +218,9 @@ public final class GeoModels implements IGeoRenderer<Object> {
             bone.setPositionX(0);
             bone.setPositionY(0);
             bone.setPositionZ(0);
+            bone.setScaleX(1.0F);
+            bone.setScaleY(1.0F);
+            bone.setScaleZ(1.0F);
             bone.setHidden(bone.getName().endsWith("_blur") || bone.getName().startsWith("glow"));
         }
     }
@@ -295,6 +298,28 @@ public final class GeoModels implements IGeoRenderer<Object> {
     public static void lights(String name, boolean on, float time) {
         show(name, "glow_nav", on);
         show(name, "glow_strobe", on && time % 24 < 2);
+    }
+
+    /**
+     * Animates every flame bone matching {@code prefix} (like the Repair Tool's blowtorch flame): fast length flicker
+     * along Z with slight volume-preserving cross-section pulse and subtle pitch/yaw wobble about the nozzle pivot.
+     */
+    public static void animateFlame(String name, String prefix, float time, float scaleAmp, float wobbleDeg) {
+        GeoModel model = get(name);
+        if (model == null) {
+            return;
+        }
+        float flicker = (float) Math.sin(time * 2.4F);
+        float sway = (float) Math.sin(time * 1.7F);
+        for (Posed posed : bones(model).values()) {
+            GeoBone bone = posed.bone;
+            if (!bone.isHidden() && bone.getName().startsWith(prefix)) {
+                bone.setScaleZ(1.0F + scaleAmp * flicker);
+                bone.setScaleX(1.0F - scaleAmp * 0.25F * flicker);
+                bone.setScaleY(1.0F - scaleAmp * 0.25F * flicker);
+                rotate(name, bone.getName(), wobbleDeg * flicker, wobbleDeg * sway, 0);
+            }
+        }
     }
 
     /**

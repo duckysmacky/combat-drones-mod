@@ -8,8 +8,10 @@ import io.github.duckysmacky.combatdrones.item.ItemDrone;
 import io.github.duckysmacky.combatdrones.ModSounds;
 import io.github.duckysmacky.combatdrones.network.GunFirePacket;
 import io.github.duckysmacky.combatdrones.network.EffectPacket;
+import io.github.duckysmacky.combatdrones.network.LockWarningPacket;
 import io.github.duckysmacky.combatdrones.network.ModNetwork;
 import io.github.duckysmacky.combatdrones.network.RouteCodec;
+import io.github.duckysmacky.combatdrones.physics.AirSeeker;
 import io.github.duckysmacky.combatdrones.physics.DownedFall;
 import io.github.duckysmacky.combatdrones.physics.DroneSystems;
 import io.github.duckysmacky.combatdrones.physics.FixedWingFlight;
@@ -97,8 +99,13 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     private static final DataParameter<Integer> AMMO_TERTIARY = EntityDataManager.createKey(EntityRampUnit.class, DataSerializers.VARINT);
     private static final DataParameter<Integer> ROCKET_KIND = EntityDataManager.createKey(EntityRampUnit.class, DataSerializers.VARINT);
     private static final DataParameter<Integer> BOMB_KIND = EntityDataManager.createKey(EntityRampUnit.class, DataSerializers.VARINT);
-    /** Weapon station the gunner has selected (gunner scheme). */
+    /** Weapon station the gunner (or stick-flown multi-weapon fighter) has selected. */
     private static final DataParameter<Integer> STATION = EntityDataManager.createKey(EntityRampUnit.class, DataSerializers.VARINT);
+    /** Fighter air-to-air / SEAD missile seeker: entity ID being tracked (-1 = none) and lock progress (0..1). */
+    private static final DataParameter<Integer> SEEKER_TARGET = EntityDataManager.createKey(EntityRampUnit.class, DataSerializers.VARINT);
+    private static final DataParameter<Float> SEEKER_PROGRESS = EntityDataManager.createKey(EntityRampUnit.class, DataSerializers.FLOAT);
+    /** True while a continuous countermeasure flare program is actively firing bursts (for HUD feedback). */
+    private static final DataParameter<Boolean> DISPENSING_FLARES = EntityDataManager.createKey(EntityRampUnit.class, DataSerializers.BOOLEAN);
     /**
      * Per weapon station, for the HUD's reload bars: the world tick the station is ready again and how long its last
      * cooldown was. Only changes when a shot is fired, unlike a countdown that would go out every tick.
@@ -150,6 +157,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     private boolean manualTrigger;
     private boolean manualFree;
     private boolean manualBoost;
+    private boolean manualFlare;
     /** Bomber: the pilot is at the bombsight, so the plane holds the heading and height it had when they sat down. */
     private boolean manualSight;
     private boolean sightHolding;
@@ -177,6 +185,19 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     private int designateCooldown;
     /** Sensor units: lock-on charges. */
     private final SyncedLockCharges lockCharges = new SyncedLockCharges(this, LOCK_KEYS);
+    /** Fighter jets with AIR_MISSILE: forward nose seeker and target lock warning bookkeeping. */
+    private static final int SEEKER_GRACE_TICKS = 5;
+    private static final int SEEKER_WARNING_INTERVAL = 5;
+    private static final float SEEKER_LOCKED_WARN_SECONDS = 1.0F;
+    private final AirSeeker.Tracker airSeeker = new AirSeeker.Tracker(SEEKER_GRACE_TICKS);
+    private int sentSeekerTarget = -1;
+    private float sentSeekerProgress;
+    @Nullable
+    private EntityPlayerMP seekerWarned;
+    private boolean seekerWarnedLocked;
+    private int noLockFeedbackCooldown;
+    /** Reusable countermeasure flare dispenser (active on any plane carrying a FLARE_POD station). */
+    private final FlareDispenser flares = new FlareDispenser();
     /** Per station, ticks until it can fire again; fractional so fire rates aren't limited to 20 / whole ticks. */
     private final double[] weaponCooldown = new double[Loadout.STATIONS];
     /** This tick the autopilot was flying Return's final landing approach. */
@@ -249,6 +270,9 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         dataManager.register(ROCKET_KIND, 0);
         dataManager.register(BOMB_KIND, 0);
         dataManager.register(STATION, 0);
+        dataManager.register(SEEKER_TARGET, -1);
+        dataManager.register(SEEKER_PROGRESS, 0.0F);
+        dataManager.register(DISPENSING_FLARES, false);
         for (int station = 0; station < Loadout.STATIONS; station++) {
             dataManager.register(COOLDOWN_READY_TICK.get(station), 0);
             dataManager.register(COOLDOWN_LENGTH.get(station), 0);
@@ -308,17 +332,40 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         return loadout;
     }
 
-    /** Weapon station the gunner has selected (synced for the HUD). */
+    /** Weapon station the gunner (or multi-weapon stick fighter) has selected (synced for the HUD). */
     public int getSelectedStation() {
         return dataManager.get(STATION);
     }
 
-    private void setLoadout(Loadout loadout) {
+    /** Client: entity ID the aircraft's air-to-air / SEAD missile seeker is tracking, or -1. */
+    public int getSeekerTargetId() {
+        return dataManager.get(SEEKER_TARGET);
+    }
+
+    /** Client: air-to-air / SEAD missile seeker lock progress (0 = none, 1 = locked). */
+    public float getSeekerProgress() {
+        return dataManager.get(SEEKER_PROGRESS);
+    }
+
+    /** Client: true while a continuous countermeasure flare burst program is dispensing. */
+    public boolean isDispensingFlares() {
+        return dataManager.get(DISPENSING_FLARES);
+    }
+
+    void setLoadout(Loadout loadout) {
         dataManager.set(AMMO, loadout.getAmmo(0));
         dataManager.set(AMMO_SECONDARY, loadout.getAmmo(1));
         dataManager.set(AMMO_TERTIARY, loadout.getAmmo(2));
         dataManager.set(ROCKET_KIND, loadout.getRocketKind().ordinal());
         dataManager.set(BOMB_KIND, loadout.getBombKind().ordinal());
+    }
+
+    boolean isStationOnCooldown(int station) {
+        return station >= 0 && station < Loadout.STATIONS && weaponCooldown[station] > 0;
+    }
+
+    void beginStationCooldown(int station, double ticks) {
+        startCooldown(station, ticks);
     }
 
     public float getHealthFraction() {
@@ -411,6 +458,8 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
             return;
         }
         if (rollingOutOn != null && !isDisabled()) {
+            clearAirSeeker();
+            stopFlareProgram();
             rollOut(type);
             return;
         }
@@ -421,6 +470,8 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
             launchGrace--; // counts from leaving the ramp, or from liftoff after a takeoff roll
         }
         if (downedFall(type)) {
+            clearAirSeeker();
+            stopFlareProgram();
             return;
         }
         boolean boosting = isBoosting(type);
@@ -432,6 +483,9 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         if (designateCooldown > 0) {
             designateCooldown--;
         }
+        if (noLockFeedbackCooldown > 0) {
+            noLockFeedbackCooldown--;
+        }
         for (int station = 0; station < Loadout.STATIONS; station++) {
             if (weaponCooldown[station] > 0) {
                 weaponCooldown[station] -= 1; // may dip just below 0; the next shot keeps that remainder
@@ -442,6 +496,14 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         FixedWingFlight.Controls controls = manualControls(type, params, boosting);
         boolean handFlown = controls != null;
         gunnerFire(type);
+        if (manualFlare) {
+            manualFlare = false;
+            if (RemoteSessions.controllerOf(this) != null) {
+                flares.trigger(this, type);
+            }
+        }
+        flares.tick(this, new Vec3d(flight.velocity.x, flight.velocity.y, flight.velocity.z));
+        dataManager.set(DISPENSING_FLARES, flares.isDispensing());
         landingApproach = false;
         Vec3d strikePoint = null;
         if (controls == null && designatedTarget != null) {
@@ -471,7 +533,8 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         dataManager.set(STRIKE_POINT, strikePoint == null ? Optional.absent() : Optional.of(new BlockPos(strikePoint)));
         double thrust = FixedWingFlight.step(flight, controls, params);
         if (controls.engineOn) {
-            double burn = DroneSystems.drainPerTick(type.getDrainRatePerTick(), thrust) * (boosting ? ModConfig.boostFuelMultiplier : 1);
+            double boostMultiplier = type.hasAfterburner() ? ModConfig.afterburnerFuelMultiplier : ModConfig.boostFuelMultiplier;
+            double burn = DroneSystems.drainPerTick(type.getDrainRatePerTick(), thrust) * (boosting ? boostMultiplier : 1);
             fuel = Math.max(0, fuel - burn);
         }
         // Down onto its runway: on the autopilot's landing approach, or flown in by hand
@@ -674,9 +737,9 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         return new Vec3d(last.x, Double.isNaN(groundY) ? launchY : groundY, last.z);
     }
 
-    /** Boost: a remotely controlled munition with fuel whose pilot holds the boost key (fresh input only). */
+    /** Boost: a remotely controlled munition or afterburner jet with fuel whose pilot holds the boost key (fresh input only). */
     private boolean isBoosting(DroneType type) {
-        return manualBoost && type.isImpactDetonates() && fuel > 0 && RemoteSessions.controllerOf(this) != null
+        return manualBoost && (type.isImpactDetonates() || type.hasAfterburner()) && fuel > 0 && RemoteSessions.controllerOf(this) != null
                 && world.getTotalWorldTime() - manualInputTick <= STALE_INPUT_TICKS;
     }
 
@@ -760,6 +823,8 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     private FixedWingFlight.Controls manualControls(DroneType type, FixedWingFlight.Params params, boolean boosting) {
         if (type.getControlScheme() != DroneType.ControlScheme.STICK || RemoteSessions.controllerOf(this) == null) {
             sightHolding = false;
+            manualFlare = false;
+            clearAirSeeker();
             return null;
         }
         // Input stopped arriving (lag spike): centre the stick, keep the throttle
@@ -767,9 +832,16 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
             manualPitch = 0;
             manualRoll = 0;
             manualTrigger = false;
+            manualFlare = false;
         }
+        tickAirSeeker(type);
         if (manualTrigger) {
-            fireWeapon(type, 0, Vec3d.fromPitchYaw(rotationPitch, rotationYaw), true);
+            int station = getSelectedStation();
+            if (station < 0 || station >= Loadout.STATIONS || type.getWeapon(station) == DroneType.WeaponType.NONE
+                    || type.getWeapon(station).isCountermeasure()) {
+                station = 0;
+            }
+            fireWeapon(type, station, Vec3d.fromPitchYaw(rotationPitch, rotationYaw), true);
         }
         if (manualSight && type.stationOf(DroneType.WeaponType.BOMB_BAY) >= 0) {
             if (!sightHolding) {
@@ -816,7 +888,45 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     private void fireWeapon(DroneType type, int station, Vec3d aim, boolean inheritVelocity) {
         Loadout loadout = getLoadout();
         DroneType.WeaponType weapon = type.getWeapon(station);
-        if (weapon == DroneType.WeaponType.NONE || weaponCooldown[station] > 0 || loadout.getAmmo(station) <= 0) {
+        if (weapon == DroneType.WeaponType.NONE || weapon.isCountermeasure() || weaponCooldown[station] > 0 || loadout.getAmmo(station) <= 0) {
+            return;
+        }
+        if (weapon == DroneType.WeaponType.AIR_MISSILE) {
+            Entity lockedTarget = airSeeker.isLocked() ? world.getEntityByID(airSeeker.getLockedId()) : null;
+            if (lockedTarget != null && !lockedTarget.isEntityAlive()) {
+                lockedTarget = null;
+            }
+            if (lockedTarget == null && !ModConfig.airMissileAllowDumbFire) {
+                if (noLockFeedbackCooldown <= 0) {
+                    EntityPlayerMP controller = RemoteSessions.controllerOf(this);
+                    if (controller != null) {
+                        controller.sendStatusMessage(new TextComponentTranslation("message.combat_drones.fighter.no_lock"), true);
+                        Feedback.deny(controller);
+                    }
+                    noLockFeedbackCooldown = 20;
+                }
+                return;
+            }
+            loadout.setAmmo(station, loadout.getAmmo(station) - 1);
+            setLoadout(loadout);
+            startCooldown(station, ModConfig.airMissileCooldownTicks);
+            // Launch alternately from left and right underwing pylons
+            Vec3d right = aim.crossProduct(new Vec3d(0, 1, 0));
+            if (right.lengthSquared() > 1.0E-6) {
+                right = right.normalize();
+            } else {
+                right = new Vec3d(1, 0, 0);
+            }
+            double side = (loadout.getAmmo(station) % 2 == 0 ? 1.0 : -1.0) * (width * 0.65);
+            Vec3d muzzle = new Vec3d(posX, posY + height * 0.35, posZ).add(aim.scale(Math.max(1.2, width * 0.8))).add(right.scale(side));
+            Vec3d carried = inheritVelocity ? new Vec3d(flight.velocity.x, flight.velocity.y, flight.velocity.z) : Vec3d.ZERO;
+            Vec3d velocity = aim.scale(ModConfig.airMissileSpeed).add(carried);
+            world.spawnEntity(new EntityRocket(world, this, owner, muzzle, velocity, EntityRocket.Kind.AIR_MISSILE,
+                    (float) ModConfig.airMissileBlastPower, (float) ModConfig.airMissileDamage)
+                    .home(lockedTarget, ModConfig.airMissileTurnDegreesPerTick, (int) Math.round(ModConfig.airMissileFuelSeconds * 20)));
+            world.playSound(null, posX, posY, posZ, ModSounds.FIGHTER_MISSILE_FIRE, SoundCategory.NEUTRAL, 4.5F, 1.0F);
+            EffectPacket.stingerLaunch(world, muzzle, aim);
+            clearAirSeeker();
             return;
         }
         loadout.setAmmo(station, loadout.getAmmo(station) - 1);
@@ -903,11 +1013,116 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         return Vec3d.fromPitchYaw(pitch + (float) (rand.nextGaussian() * degrees / 2), yaw + (float) (rand.nextGaussian() * degrees / 2));
     }
 
+    private void stopFlareProgram() {
+        flares.stop();
+        if (dataManager.get(DISPENSING_FLARES)) {
+            dataManager.set(DISPENSING_FLARES, false);
+        }
+    }
+
+    /** Server: runs the aircraft's forward air-to-air / SEAD missile seeker while AIR_MISSILE is selected. */
+    private void tickAirSeeker(DroneType type) {
+        int station = getSelectedStation();
+        if (type.getWeapon(station) != DroneType.WeaponType.AIR_MISSILE || getLoadout().getAmmo(station) <= 0) {
+            clearAirSeeker();
+            return;
+        }
+        Vec3d eye = new Vec3d(posX, posY + height / 2, posZ);
+        Vec3d look = Vec3d.fromPitchYaw(rotationPitch, rotationYaw);
+        int currentId = airSeeker.getTargetId();
+        boolean currentValid = false;
+        if (currentId >= 0) {
+            Entity current = world.getEntityByID(currentId);
+            currentValid = isSeekerTarget(current) && angleInSeeker(eye, look, current) >= 0;
+        }
+        int candidateId = -1;
+        if (currentId < 0) {
+            List<AirSeeker.Candidate> candidates = new ArrayList<>();
+            double range = ModConfig.airMissileLockRange;
+            AxisAlignedBB search = getEntityBoundingBox().grow(range);
+            for (Entity entity : world.getEntitiesWithinAABB(Entity.class, search, this::isSeekerTarget)) {
+                double angle = angleInSeeker(eye, look, entity);
+                if (angle >= 0) {
+                    candidates.add(new AirSeeker.Candidate(entity.getEntityId(), angle, entity.getDistanceSq(eye.x, eye.y, eye.z)));
+                }
+            }
+            AirSeeker.Candidate best = AirSeeker.pickBest(candidates);
+            if (best != null) {
+                candidateId = best.entityId;
+            }
+        }
+        int holdTicks = Math.max(1, (int) Math.round(ModConfig.airMissileLockSeconds * 20));
+        airSeeker.tick(currentValid, candidateId, holdTicks);
+        syncAirSeeker();
+    }
+
+    /** Resets the fighter's seeker and clears any lock warning it was sending to a target pilot. */
+    private void clearAirSeeker() {
+        airSeeker.reset();
+        syncAirSeeker();
+    }
+
+    private void syncAirSeeker() {
+        int targetId = airSeeker.getTargetId();
+        float progress = airSeeker.getProgress();
+        if (targetId != sentSeekerTarget || Math.abs(progress - sentSeekerProgress) >= 0.05F
+                || (progress == 0) != (sentSeekerProgress == 0) || (progress >= 1) != (sentSeekerProgress >= 1)) {
+            sentSeekerTarget = targetId;
+            sentSeekerProgress = progress;
+            dataManager.set(SEEKER_TARGET, targetId);
+            dataManager.set(SEEKER_PROGRESS, progress);
+        }
+        Entity entity = targetId >= 0 && ModConfig.airMissileWarnTarget ? world.getEntityByID(targetId) : null;
+        EntityPlayerMP warnee = entity == null ? null : StingerServer.warneeOf(entity);
+        boolean locked = airSeeker.isLocked();
+        if (seekerWarned != null && (seekerWarned != warnee || seekerWarnedLocked != locked) && !seekerWarned.hasDisconnected()) {
+            ModNetwork.CHANNEL.sendTo(new LockWarningPacket(seekerWarnedLocked, 0, LockWarningPacket.STINGER), seekerWarned);
+        }
+        if (warnee != null && (warnee != seekerWarned || locked != seekerWarnedLocked || warnee.ticksExisted % SEEKER_WARNING_INTERVAL == 0)) {
+            ModNetwork.CHANNEL.sendTo(new LockWarningPacket(locked, locked ? SEEKER_LOCKED_WARN_SECONDS : progress, LockWarningPacket.STINGER), warnee);
+        }
+        seekerWarned = warnee;
+        seekerWarnedLocked = locked;
+    }
+
+    /** Hostile flying aircraft, active SAM Launcher, or active EMP Field Station not screened by nearby flares. */
+    private boolean isSeekerTarget(@Nullable Entity entity) {
+        if (entity == null || entity == this || !entity.isEntityAlive() || entity.world != world) {
+            return false;
+        }
+        boolean aircraft = Emp.isVehicle(entity) && !entity.onGround && !isUnitGoingDown(entity);
+        boolean sead = (entity instanceof EntitySamLauncher && !((EntitySamLauncher) entity).isEmpDisabled())
+                || (entity instanceof EntityEmpStation && ((EntityEmpStation) entity).isActive());
+        if (!aircraft && !sead) {
+            return false;
+        }
+        if (Emp.spared(owner, Emp.ownerOf(entity), ModConfig.airMissileSpares)) {
+            return false;
+        }
+        return !(ModConfig.flareBreakLock && aircraft && EntityFlare.hasNearbyFlare(world, entity, ModConfig.flareDecoyRadius));
+    }
+
+    private static boolean isUnitGoingDown(Entity entity) {
+        return entity instanceof EntityRampUnit ? ((EntityRampUnit) entity).isShotDown()
+                : entity instanceof EntityHandFlownDrone && ((EntityHandFlownDrone) entity).isShotDown();
+    }
+
+    private double angleInSeeker(Vec3d eye, Vec3d look, Entity target) {
+        double angle = AirSeeker.angleInCone(look.x, look.y, look.z, target.posX - eye.x, target.posY + target.height / 2 - eye.y,
+                target.posZ - eye.z, ModConfig.airMissileLockRange, ModConfig.airMissileLockConeDegrees);
+        return angle >= 0 && ReconIntel.hasLineOfSight(world, eye, target) ? angle : -1;
+    }
+
     /** Server: latest manual input from the network. Only the current controller's input counts; values arrive clamped. */
     public void acceptManualInput(EntityPlayerMP sender, double pitch, double roll, double throttle, boolean trigger, boolean free, boolean boost,
-                                  boolean sight) {
+                                  boolean sight, int station, boolean flare) {
         if (RemoteSessions.controllerOf(this) != sender) {
             return;
+        }
+        DroneType type = getDroneType();
+        if (type != null && station >= 0 && station < Loadout.STATIONS && type.getWeapon(station) != DroneType.WeaponType.NONE
+                && !type.getWeapon(station).isCountermeasure()) {
+            dataManager.set(STATION, station);
         }
         manualPitch = pitch;
         manualRoll = roll;
@@ -916,6 +1131,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         manualFree = free;
         manualBoost = boost;
         manualSight = sight;
+        manualFlare |= flare;
         manualInputTick = world.getTotalWorldTime();
     }
 
@@ -924,7 +1140,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
      * real direction, the crosshair point (null: on nothing, e.g. the sky) a real point within aiming range, and a
      * station without a weapon falls back to the primary one.
      */
-    public void acceptGunnerInput(EntityPlayerMP sender, Vec3d aim, @Nullable Vec3d target, boolean trigger, int station) {
+    public void acceptGunnerInput(EntityPlayerMP sender, Vec3d aim, @Nullable Vec3d target, boolean trigger, int station, boolean flare) {
         DroneType type = getDroneType();
         double length = aim.length();
         if (RemoteSessions.controllerOf(this) != sender || type == null || type.getControlScheme() != DroneType.ControlScheme.GUNNER
@@ -936,8 +1152,10 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
                 && target.squareDistanceTo(posX, posY, posZ) <= GUNNER_AIM_RANGE * GUNNER_AIM_RANGE;
         gunnerTarget = targetValid ? target : null;
         gunnerTrigger = trigger;
+        manualFlare |= flare;
         gunnerInputTick = world.getTotalWorldTime();
-        boolean validStation = station >= 0 && station < Loadout.STATIONS && type.getWeapon(station) != DroneType.WeaponType.NONE;
+        boolean validStation = station >= 0 && station < Loadout.STATIONS && type.getWeapon(station) != DroneType.WeaponType.NONE
+                && !type.getWeapon(station).isCountermeasure();
         dataManager.set(STATION, validStation ? station : 0);
     }
 
@@ -973,6 +1191,8 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     @Override
     public void setDead() {
         if (!world.isRemote) {
+            clearAirSeeker();
+            stopFlareProgram();
             RemoteSessions.onUnitRemoved(this); // rider home before any explosion
         }
         super.setDead();

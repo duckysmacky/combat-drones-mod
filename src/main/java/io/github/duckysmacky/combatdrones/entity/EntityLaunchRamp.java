@@ -389,6 +389,12 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
         if (stack.getItem() == ModContent.howitzerShell) {
             return DroneType.WeaponType.HOWITZER;
         }
+        if (stack.getItem() == ModContent.airMissile) {
+            return DroneType.WeaponType.AIR_MISSILE;
+        }
+        if (stack.getItem() == ModContent.flareCartridge) {
+            return DroneType.WeaponType.FLARE_POD;
+        }
         return stack.getItem() == ModContent.rifleRounds ? DroneType.WeaponType.GUN_MOUNT : null;
     }
 

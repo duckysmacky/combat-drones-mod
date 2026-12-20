@@ -64,6 +64,11 @@ public class EntityEmpStation extends EntityDamageablePlaceable {
         dataManager.register(RADIUS, (float) ModConfig.stationRadius);
     }
 
+    @Nullable
+    public UUID getOwner() {
+        return owner;
+    }
+
     public boolean isActive() {
         return dataManager.get(ACTIVE);
     }

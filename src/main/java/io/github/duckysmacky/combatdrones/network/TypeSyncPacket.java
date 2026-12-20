@@ -42,6 +42,8 @@ public class TypeSyncPacket implements IMessage {
     private double runwayHealth = ModConfig.runwayHealth;
     private double detectorRange = ModConfig.detectorRange;
     private double artilleryBlast = ModConfig.artilleryBlastPower;
+    private double airMissileLockCone = ModConfig.airMissileLockConeDegrees;
+    private double airMissileBlast = ModConfig.airMissileBlastPower;
     private final Map<String, Double> grenadeBonus = new LinkedHashMap<>();
 
     public TypeSyncPacket() {
@@ -98,6 +100,8 @@ public class TypeSyncPacket implements IMessage {
         ModConfig.runwayHealth = runwayHealth;
         ModConfig.detectorRange = detectorRange;
         ModConfig.artilleryBlastPower = artilleryBlast;
+        ModConfig.airMissileLockConeDegrees = airMissileLockCone;
+        ModConfig.airMissileBlastPower = airMissileBlast;
         grenadeBonus.forEach(ModConfig::applySyncedGrenadeBlastBonus);
     }
 
@@ -159,6 +163,16 @@ public class TypeSyncPacket implements IMessage {
                 grenadeBonus.put(id, buf.readDouble());
             }
         }
+        if (buf.readableBytes() >= 2 * Double.BYTES) {
+            double cone = buf.readDouble();
+            double airBlast = buf.readDouble();
+            if (cone >= 2 && cone <= 35) {
+                airMissileLockCone = cone;
+            }
+            if (airBlast >= 0 && airBlast <= 10) {
+                airMissileBlast = airBlast;
+            }
+        }
     }
 
     @Override
@@ -202,6 +216,8 @@ public class TypeSyncPacket implements IMessage {
         for (String id : typesJson.keySet()) {
             buf.writeDouble(grenadeBonus.get(id));
         }
+        buf.writeDouble(airMissileLockCone);
+        buf.writeDouble(airMissileBlast);
     }
 
     public static class Handler implements IMessageHandler<TypeSyncPacket, IMessage> {

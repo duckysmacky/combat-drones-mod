@@ -230,10 +230,11 @@ public final class StingerServer {
         EffectPacket.stingerLaunch(player.world, muzzle, look);
     }
 
-    /** A flying vehicle this player's launcher will go for. */
+    /** A flying vehicle this player's launcher will go for (flares nearby break the lock). */
     private static boolean lockable(EntityPlayerMP player, @Nullable Entity entity) {
         return entity != null && entity.isEntityAlive() && Emp.isVehicle(entity)
-                && !Emp.spared(player.getUniqueID(), Emp.ownerOf(entity), ModConfig.stingerSpares);
+                && !Emp.spared(player.getUniqueID(), Emp.ownerOf(entity), ModConfig.stingerSpares)
+                && !(ModConfig.flareBreakLock && EntityFlare.hasNearbyFlare(player.world, entity, ModConfig.flareDecoyRadius));
     }
 
     /** Degrees between the player's line of sight and {@code target} if it is inside the seeker circle, in range and in sight; else -1. */

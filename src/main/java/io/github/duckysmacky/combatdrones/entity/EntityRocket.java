@@ -3,6 +3,7 @@ package io.github.duckysmacky.combatdrones.entity;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.physics.ArtilleryBallistics;
 import io.github.duckysmacky.combatdrones.physics.DownedFall;
+import io.github.duckysmacky.combatdrones.physics.FlareDecoy;
 import io.github.duckysmacky.combatdrones.physics.MissileGuidance;
 import io.github.duckysmacky.combatdrones.type.RocketType;
 import net.minecraft.entity.Entity;
@@ -12,6 +13,7 @@ import net.minecraft.network.datasync.DataParameter;
 import net.minecraft.network.datasync.DataSerializers;
 import net.minecraft.network.datasync.EntityDataManager;
 import net.minecraft.util.EntityDamageSourceIndirect;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
@@ -20,6 +22,7 @@ import net.minecraftforge.common.ForgeChunkManager;
 
 import javax.annotation.Nullable;
 import javax.vecmath.Vector3d;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -49,7 +52,8 @@ public class EntityRocket extends Entity implements ChunkAnchor.Holder {
         HOWITZER_SHELL("howitzer_shell", false),
         STINGER("stinger_missile", true),
         ARTILLERY("artillery_rocket", true),
-        INTERCEPTOR("interceptor_missile", true);
+        INTERCEPTOR("interceptor_missile", true),
+        AIR_MISSILE("air_missile", true);
 
         private final String modelName;
         private final boolean rocketMotor;
@@ -73,9 +77,25 @@ public class EntityRocket extends Entity implements ChunkAnchor.Holder {
             return this == ARTILLERY;
         }
 
-        /** Homing anti-aircraft missiles: warhead only for airframes, knocked out by EMP fields. */
+        /** Homing anti-aircraft / SEAD missiles: warhead focused on airframes (and emitters for AIR_MISSILE). */
         public boolean isAntiAir() {
+            return this == STINGER || this == INTERCEPTOR || this == AIR_MISSILE;
+        }
+
+        /** Knocked out by EMP fields. AIR_MISSILE is anti-radiation hardened so it can destroy active EMP stations. */
+        public boolean isEmpVulnerable() {
             return this == STINGER || this == INTERCEPTOR;
+        }
+
+        /** Whether direct-hit damage applies to {@code entity} on impact. */
+        boolean directDamageApplies(Entity entity) {
+            if (!isAntiAir()) {
+                return true;
+            }
+            if (this == AIR_MISSILE) {
+                return Emp.isVehicle(entity) || entity instanceof EntitySamLauncher || entity instanceof EntityEmpStation;
+            }
+            return Emp.isVehicle(entity);
         }
 
         static Kind byIndex(int index) {
@@ -99,6 +119,7 @@ public class EntityRocket extends Entity implements ChunkAnchor.Holder {
     @Nullable
     private Entity target;
     private MissileGuidance guidance;
+    private double turnDegreesPerTick;
     private float blastPower;
     /** Extra damage to an entity it hits directly (cannon shells), on top of the blast. */
     private float directDamage;
@@ -129,6 +150,7 @@ public class EntityRocket extends Entity implements ChunkAnchor.Holder {
     /** Makes it a guided missile after {@code target} (null: unguided), burning out after {@code lifetimeTicks}. */
     public EntityRocket home(@Nullable Entity target, double turnDegreesPerTick, int lifetimeTicks) {
         this.target = target;
+        this.turnDegreesPerTick = turnDegreesPerTick;
         this.guidance = target == null ? null : new MissileGuidance(turnDegreesPerTick);
         this.lifetime = Math.max(1, lifetimeTicks);
         return this;
@@ -203,6 +225,14 @@ public class EntityRocket extends Entity implements ChunkAnchor.Holder {
             to = from.add(motionX, motionY, motionZ);
         }
         Entity chased = getTarget();
+        if (chased != null && !(chased instanceof EntityFlare) && ModConfig.flareDecoyChance > 0 && ModConfig.flareDecoyRadius > 0) {
+            EntityFlare decoy = findDecoyFlare(from, new Vec3d(motionX, motionY, motionZ), chased);
+            if (decoy != null) {
+                target = decoy;
+                guidance = new MissileGuidance(turnDegreesPerTick);
+                chased = decoy;
+            }
+        }
         if (chased != null) {
             Vec3d steered = guidance.track(from, new Vec3d(motionX, motionY, motionZ),
                     new Vec3d(chased.posX, chased.posY + chased.height / 2, chased.posZ),
@@ -212,8 +242,11 @@ public class EntityRocket extends Entity implements ChunkAnchor.Holder {
                 guidance = null;
                 chased = null;
             } else {
-                if (age % 10 == 0) {
-                    StingerServer.warnInbound(chased);
+                if (age % 10 == 0 && !(chased instanceof EntityFlare)) {
+                    boolean warn = getKind() == Kind.AIR_MISSILE ? ModConfig.airMissileWarnTarget : ModConfig.stingerWarnTarget;
+                    if (warn) {
+                        StingerServer.warnInbound(chased);
+                    }
                 }
                 motionX = steered.x;
                 motionY = steered.y;
@@ -224,21 +257,24 @@ public class EntityRocket extends Entity implements ChunkAnchor.Holder {
         RayTraceResult hit = Raytrace.firstResult(world, from, to, shooter);
         if (chased != null) {
             // Proximity fuze: passing close to the target is a hit, however small its hitbox
-            RayTraceResult near = chased.getEntityBoundingBox().grow(PROXIMITY).calculateIntercept(from, to);
+            double grow = chased instanceof EntityFlare ? PROXIMITY + 0.75 : PROXIMITY;
+            RayTraceResult near = chased.getEntityBoundingBox().grow(grow).calculateIntercept(from, to);
             if (near != null && (hit == null || from.squareDistanceTo(near.hitVec) <= from.squareDistanceTo(hit.hitVec))) {
                 hit = new RayTraceResult(chased, near.hitVec);
             }
         }
         if (hit != null) {
             Kind kind = getKind();
-            // An anti-air warhead is for airframes: anyone else it runs into only gets the blast
-            if (hit.entityHit != null && directDamage > 0 && !emped && (!kind.isAntiAir() || Emp.isVehicle(hit.entityHit))) {
+            if (hit.entityHit instanceof EntityFlare) {
+                hit.entityHit.setDead();
+            } else if (hit.entityHit != null && directDamage > 0 && !emped && kind.directDamageApplies(hit.entityHit)) {
                 if (hit.entityHit instanceof EntityLivingBase) {
                     hit.entityHit.hurtResistantTime = 0; // the blast right after must still land
                 }
-                hit.entityHit.attackEntityFrom(new EntityDamageSourceIndirect(kind == Kind.STINGER ? "combat_drones.stinger"
-                        : kind == Kind.INTERCEPTOR ? "combat_drones.sam" : "combat_drones.cannon", this, blame())
-                        .setProjectile(), directDamage);
+                String damageName = kind == Kind.STINGER ? "combat_drones.stinger"
+                        : kind == Kind.INTERCEPTOR ? "combat_drones.sam"
+                        : kind == Kind.AIR_MISSILE ? "combat_drones.air_missile" : "combat_drones.cannon";
+                hit.entityHit.attackEntityFrom(new EntityDamageSourceIndirect(damageName, this, blame()).setProjectile(), directDamage);
             }
             explode(hit.hitVec);
             return;
@@ -252,6 +288,21 @@ public class EntityRocket extends Entity implements ChunkAnchor.Holder {
         if (++age >= lifetime && !emped) {
             explode(to);
         }
+    }
+
+    @Nullable
+    private EntityFlare findDecoyFlare(Vec3d from, Vec3d velocity, Entity chased) {
+        double radius = ModConfig.flareDecoyRadius;
+        Vec3d targetPos = new Vec3d(chased.posX, chased.posY + chased.height / 2, chased.posZ);
+        AxisAlignedBB search = getEntityBoundingBox().union(chased.getEntityBoundingBox()).grow(radius);
+        List<EntityFlare> flares = world.getEntitiesWithinAABB(EntityFlare.class, search, flare -> flare != null && !flare.isDead);
+        for (EntityFlare flare : flares) {
+            if (FlareDecoy.isCandidate(from, velocity, targetPos, flare.getPositionVector(), radius)
+                    && flare.tryDecoy(getEntityId(), ModConfig.flareDecoyChance)) {
+                return flare;
+            }
+        }
+        return null;
     }
 
     private void fall() {

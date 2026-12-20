@@ -1,0 +1,45 @@
+{
+  // Viper: heavy swept-wing twin-tail strike fighter for air superiority and SEAD (Suppression of Enemy Air Defenses).
+  // Takes off from a Heavy Runway on JP-8 Military Grade Fuel, flown by hand from the Mission Planner. Carries lock-on
+  // Sidewinder Air-to-Air / SEAD Missiles (locks onto hostile aircraft, active SAM Launchers, and active EMP Field
+  // Stations), a 20 mm nose autocannon (switchable with J), a 3-second continuous flare dispenser (C or RMB), and an
+  // afterburner (Space).
+  "category": "RAMP_AUTOPILOT",
+  "maxSpeed": 1.25,
+  "acceleration": 0.11,
+  "batteryOrFuelCapacity": 5400,
+  "drainRatePerTick": 1.0,
+  "blastPower": 5.0,
+  // Heavy twin-engine strike fighter: needs a Heavy Runway and JP-8 fuel
+  "heavyRunway": true,
+  // Sidewinder Air-to-Air / SEAD missiles on underwing pylons
+  "payloadCapacity": 6,
+  "maxHP": 135,
+  // Collision box in blocks: heavy fighter fuselage core, not wingtips or tail fins
+  "hitboxWidth": 3.2,
+  "hitboxHeight": 1.2,
+  "defaultCruiseAltitude": 65,
+  "minLoiterAltitude": 60,
+  "minLoiterRadius": 55,
+  "agility": 1.55,
+  "pitchAgility": 1.45,
+  "controlScheme": "STICK",
+  "weaponType": "AIR_MISSILE",
+  // 20 mm nose autocannon fed by Rifle Rounds
+  "secondaryWeapon": "GUN_MOUNT",
+  "secondaryCapacity": 400,
+  // Countermeasure flare salvos fed by Flare Cartridges (each triggers a continuous multi-burst flare program)
+  "tertiaryWeapon": "FLARE_POD",
+  "tertiaryCapacity": 5,
+  "afterburner": true,
+  "motorSoundRange": 220,
+  // Jet turbine loops by distance (fractions of motorSoundRange): close, mid, far
+  "sound": {
+    "crossfade": 0.2,
+    "bands": [
+      {"event": "engine.fighter.near", "until": 0.3},
+      {"event": "engine.fighter.mid", "until": 0.65},
+      {"event": "engine.fighter.far", "until": 1.0}
+    ]
+  }
+}

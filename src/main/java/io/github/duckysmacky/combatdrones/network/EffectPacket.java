@@ -39,7 +39,9 @@ public class EffectPacket implements IMessage {
         /** A Stinger firing: the backblast behind the tube and the motor lighting ahead of it; direction = the shot's. */
         STINGER_LAUNCH,
         /** An EMP Gun firing: a flash and a burst of arcs at the emitter; direction = the shot's. */
-        EMP_GUN_FIRE
+        EMP_GUN_FIRE,
+        /** A countermeasure flare pulse: pyrotechnic pop, cockpit thump, flash and smoke burst under the jet. */
+        FLARE_PULSE
     }
 
     public static final double EXPLOSION_RANGE = 400;
@@ -103,6 +105,11 @@ public class EffectPacket implements IMessage {
     /** An EMP Gun fired from {@code muzzle} along {@code direction}. */
     public static void empGunFire(World world, Vec3d muzzle, Vec3d direction) {
         send(world, new EffectPacket(Kind.EMP_GUN_FIRE, muzzle, direction, 1), LAUNCH_RANGE);
+    }
+
+    /** A countermeasure flare pulse fired from {@code dispenser} while flying along {@code heading}. */
+    public static void flarePulse(World world, Vec3d dispenser, Vec3d heading) {
+        send(world, new EffectPacket(Kind.FLARE_PULSE, dispenser, heading, 1), CANNON_RANGE);
     }
 
     /** To every player within {@code radius} of the strike point. */

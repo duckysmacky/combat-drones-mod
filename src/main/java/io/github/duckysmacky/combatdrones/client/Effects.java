@@ -103,6 +103,9 @@ public final class Effects {
             case EMP_GUN_FIRE:
                 empGunFire(world, player, packet.getPosition(), packet.getDirection());
                 break;
+            case FLARE_PULSE:
+                flarePulse(world, player, packet.getPosition(), packet.getDirection());
+                break;
         }
     }
 
@@ -261,6 +264,37 @@ public final class Effects {
         double distance = player.getPositionEyes(1).distanceTo(muzzle);
         if (distance < 6) {
             Impact.shake((float) (0.25 * (1 - distance / 6)));
+        }
+    }
+
+    /** Countermeasure flare pulse: loud pyrotechnic pop, cockpit thump for the pilot, bright flash and heavy smoke. */
+    private static void flarePulse(World world, EntityPlayer player, Vec3d dispenser, Vec3d heading) {
+        Random random = world.rand;
+        float pitch = 0.92F + random.nextFloat() * 0.18F;
+        EntityRampUnit viewed = RemoteController.getUnit();
+        boolean inCockpit = viewed != null && viewed.getPositionVector().squareDistanceTo(dispenser) < 64.0;
+        if (inCockpit) {
+            play(new PositionedSoundRecord(ModSounds.FIGHTER_FLARE.getSoundName(), SoundCategory.MASTER, 0.85F, pitch * 1.05F,
+                    false, 0, ISound.AttenuationType.NONE, 0, 0, 0), 0);
+            Impact.shake(0.12F);
+        } else {
+            world.playSound(dispenser.x, dispenser.y, dispenser.z, ModSounds.FIGHTER_FLARE, SoundCategory.NEUTRAL, 5.5F, pitch, false);
+        }
+        double distance = player.getPositionEyes(1).distanceTo(dispenser);
+        if (distance > PARTICLE_DISTANCE && !inCockpit) {
+            return;
+        }
+        fx(world, Fx.FLASH, dispenser, Vec3d.ZERO, 0.95F);
+        for (int index = 0; index < 8; index++) {
+            Vec3d out = randomDirection(random);
+            fx(world, Fx.SMOKE, dispenser.add(out.scale(0.35)),
+                    new Vec3d(out.x * 0.12 - heading.x * 0.08, -0.05 + out.y * 0.08, out.z * 0.12 - heading.z * 0.08),
+                    1.35F + random.nextFloat() * 0.5F);
+        }
+        for (int index = 0; index < 5; index++) {
+            Vec3d out = randomDirection(random);
+            fx(world, Fx.FIRE, dispenser, out.scale(0.14).subtract(heading.scale(0.06)), 0.85F);
+            fx(world, Fx.SPARK, dispenser, out.scale(0.28).add(0, -0.08, 0), 0.95F);
         }
     }
 

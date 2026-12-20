@@ -37,15 +37,24 @@ final class Exhaust {
         Vec3d tail = new Vec3d(unit.posX, unit.posY + unit.height / 2, unit.posZ).subtract(nose.scale(tailOffset));
         Vec3d previous = new Vec3d(unit.prevPosX, unit.prevPosY + unit.height / 2, unit.prevPosZ).subtract(nose.scale(tailOffset));
         if (boosting) {
-            int puffs = 4;
-            for (int index = 0; index < puffs; index++) {
-                Vec3d at = interpolate(previous, tail, index / (double) puffs);
-                spawn(world, EnumParticleTypes.SMOKE_LARGE, at, nose.scale(-0.08), random, 0.15);
-                spawn(world, EnumParticleTypes.CLOUD, at, nose.scale(-0.05), random, 0.2);
+            if (type.hasAfterburner()) {
+                for (int index = 0; index < 4; index++) {
+                    Vec3d at = interpolate(previous, tail, index / 4.0);
+                    spawn(world, EnumParticleTypes.SMOKE_LARGE, at, nose.scale(-0.09), random, 0.12);
+                }
+                spawn(world, EnumParticleTypes.FLAME, tail, nose.scale(-0.18), random, 0.04);
+                spawn(world, EnumParticleTypes.FIREWORKS_SPARK, interpolate(previous, tail, 0.5), nose.scale(-0.14), random, 0.05);
+            } else {
+                int puffs = 4;
+                for (int index = 0; index < puffs; index++) {
+                    Vec3d at = interpolate(previous, tail, index / (double) puffs);
+                    spawn(world, EnumParticleTypes.SMOKE_LARGE, at, nose.scale(-0.08), random, 0.15);
+                    spawn(world, EnumParticleTypes.CLOUD, at, nose.scale(-0.05), random, 0.2);
+                }
+                spawn(world, EnumParticleTypes.FLAME, tail, nose.scale(-0.15), random, 0.05);
+                spawn(world, EnumParticleTypes.FLAME, interpolate(previous, tail, 0.5), nose.scale(-0.12), random, 0.05);
             }
-            spawn(world, EnumParticleTypes.FLAME, tail, nose.scale(-0.15), random, 0.05);
-            spawn(world, EnumParticleTypes.FLAME, interpolate(previous, tail, 0.5), nose.scale(-0.12), random, 0.05);
-        } else if (type.isImpactDetonates() || unit.ticksExisted % 4 == 0) {
+        } else if (type.isImpactDetonates() || type.hasAfterburner() || unit.ticksExisted % 4 == 0) {
             spawn(world, EnumParticleTypes.SMOKE_NORMAL, tail, nose.scale(-0.03), random, 0.05);
             if (type.isImpactDetonates()) {
                 spawn(world, EnumParticleTypes.SMOKE_NORMAL, interpolate(previous, tail, 0.5), nose.scale(-0.03), random, 0.05);

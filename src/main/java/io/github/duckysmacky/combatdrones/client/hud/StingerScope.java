@@ -33,6 +33,11 @@ public final class StingerScope {
         fov = degrees;
     }
 
+    /** Last rendered world field of view, degrees (shared with the Fighter HUD seeker circle). */
+    public static float getFov() {
+        return fov;
+    }
+
     /** Not aiming: a reminder under the crosshair when the tube is empty. */
     public static void drawHip(ScaledResolution resolution, float partialTicks) {
         ItemStack stack = LauncherController.held();

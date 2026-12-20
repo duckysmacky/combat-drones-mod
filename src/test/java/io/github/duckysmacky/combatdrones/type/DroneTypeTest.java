@@ -72,9 +72,9 @@ class DroneTypeTest {
     @Test
     void bundledTypesHaveTheirKind() throws IOException {
         Path types = Paths.get("src/main/resources/assets/combat_drones/drone_types");
-        String[][] expected = {{"rocket_plane", "PLANE"}, {"bullet_plane", "PLANE"}, {"gunship", "PLANE"}, {"stealth_bomber", "PLANE"},
-                {"recon_uav", "PLANE"}, {"loitering_light", "MUNITION"}, {"loitering_heavy", "MUNITION"}, {"racer_drone", "DRONE"},
-                {"dji_drone", "DRONE"}, {"cruise_missile", "MISSILE"}};
+        String[][] expected = {{"rocket_plane", "PLANE"}, {"bullet_plane", "PLANE"}, {"fighter_jet", "PLANE"}, {"gunship", "PLANE"},
+                {"stealth_bomber", "PLANE"}, {"recon_uav", "PLANE"}, {"loitering_light", "MUNITION"}, {"loitering_heavy", "MUNITION"},
+                {"racer_drone", "DRONE"}, {"dji_drone", "DRONE"}, {"cruise_missile", "MISSILE"}};
         for (String[] entry : expected) {
             try (Reader reader = Files.newBufferedReader(types.resolve(entry[0] + ".json"))) {
                 assertEquals(DroneType.Kind.valueOf(entry[1]), DroneType.parse(entry[0], reader).getKind(), entry[0]);
@@ -97,10 +97,27 @@ class DroneTypeTest {
     /** The big planes need the Heavy Runway; everything else that lands fits the Light one. */
     @Test
     void bundledHeavyRunwayTypes() throws IOException {
-        for (String id : new String[]{"gunship", "stealth_bomber", "rocket_plane", "bullet_plane", "recon_uav"}) {
+        for (String id : new String[]{"gunship", "stealth_bomber", "rocket_plane", "bullet_plane", "fighter_jet", "recon_uav"}) {
             try (Reader reader = Files.newBufferedReader(Paths.get("src/main/resources/assets/combat_drones/drone_types/" + id + ".json"))) {
-                assertEquals(id.equals("gunship") || id.equals("stealth_bomber"), DroneType.parse(id, reader).isHeavyRunway(), id);
+                assertEquals(id.equals("gunship") || id.equals("stealth_bomber") || id.equals("fighter_jet"),
+                        DroneType.parse(id, reader).isHeavyRunway(), id);
             }
+        }
+    }
+
+    /** Viper heavy strike fighter carries lock-on missiles, nose gun, countermeasure flares, and an afterburner. */
+    @Test
+    void fighterJetHasMultiStationLoadoutAndAfterburner() throws IOException {
+        try (Reader reader = Files.newBufferedReader(Paths.get("src/main/resources/assets/combat_drones/drone_types/fighter_jet.json"))) {
+            DroneType viper = DroneType.parse("fighter_jet", reader);
+            assertTrue(viper.isHeavyRunway());
+            assertTrue(viper.hasAfterburner());
+            assertEquals(DroneType.WeaponType.AIR_MISSILE, viper.getWeapon(0));
+            assertEquals(DroneType.WeaponType.GUN_MOUNT, viper.getWeapon(1));
+            assertEquals(DroneType.WeaponType.FLARE_POD, viper.getWeapon(2));
+            assertTrue(viper.getWeapon(2).isCountermeasure());
+            assertFalse(viper.getWeapon(0).isCountermeasure());
+            assertEquals(FuelType.JP8, FuelType.forUnit(viper));
         }
     }
 

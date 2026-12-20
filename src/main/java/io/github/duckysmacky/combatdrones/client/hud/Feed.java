@@ -18,6 +18,8 @@ public enum Feed {
     NOSECAM("nosecam"),
     /** Striker and Spitfire: a green head-up display over a clear picture. */
     FLIGHT(null),
+    /** Viper fighter jet: green military HUD with air-to-air / SEAD seeker ring, weapon selector and flare counter. */
+    FIGHTER(null),
     /** Stealth Bomber from the cockpit: the planes' head-up display plus the bay. */
     BOMBER(null),
     /** Stealth Bomber's bombsight: a monochrome look straight down with a drift line and range ladder. */
@@ -55,7 +57,9 @@ public enum Feed {
             case MISSILE:
                 return MISSILE;
             default:
-                return type.isImpactDetonates() ? NOSECAM : type.stationOf(DroneType.WeaponType.BOMB_BAY) >= 0 ? BOMBER : FLIGHT;
+                return type.isImpactDetonates() ? NOSECAM
+                        : type.stationOf(DroneType.WeaponType.AIR_MISSILE) >= 0 ? FIGHTER
+                        : type.stationOf(DroneType.WeaponType.BOMB_BAY) >= 0 ? BOMBER : FLIGHT;
         }
     }
 }

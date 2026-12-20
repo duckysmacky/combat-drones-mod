@@ -2,16 +2,20 @@ package io.github.duckysmacky.combatdrones.client.hud;
 
 import io.github.duckysmacky.combatdrones.client.DroneKeys;
 import io.github.duckysmacky.combatdrones.client.RemoteController;
+import io.github.duckysmacky.combatdrones.client.Tooltips;
+import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
 import io.github.duckysmacky.combatdrones.item.ItemDrone;
 import io.github.duckysmacky.combatdrones.physics.BombBallistics;
 import io.github.duckysmacky.combatdrones.physics.HandFlownFlight;
 import io.github.duckysmacky.combatdrones.type.DroneType;
 import io.github.duckysmacky.combatdrones.type.Loadout;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.resources.I18n;
+import net.minecraft.entity.Entity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 
@@ -78,6 +82,10 @@ public final class UnitFeed {
             case NOSECAM:
                 nosecam(unit, centerX, centerY, left, right, top, bottom, mode, heading, altitude, speed, fuel, fuelText, fuelColor, healthText, healthColor);
                 break;
+            case FIGHTER:
+                fighter(resolution, unit, type, centerX, centerY, left, right, top, bottom, mode, heading, altitude, speed, fuelText, fuelColor,
+                        healthText, healthColor, pitch, roll);
+                break;
             default:
                 flight(resolution, unit, type, centerX, centerY, left, right, top, bottom, mode, heading, altitude, speed, fuelText, fuelColor,
                         healthText, healthColor, pitch, roll);
@@ -103,7 +111,13 @@ public final class UnitFeed {
             y += Ui.LINE;
         }
         if (unit.isBoosting()) {
-            Ui.text(I18n.format("hud.combat_drones.boost"), x, y, Ui.WARN);
+            DroneType type = unit.getDroneType();
+            String boostKey = type != null && type.hasAfterburner() ? "hud.combat_drones.afterburner" : "hud.combat_drones.boost";
+            Ui.text(I18n.format(boostKey), x, y, Ui.WARN);
+            y += Ui.LINE;
+        }
+        if (unit.isDispensingFlares()) {
+            Ui.text(I18n.format("hud.combat_drones.flares_active"), x, y, Ui.blink(3) ? Ui.WARN : Ui.alpha(Ui.WARN, 0.55F));
             y += Ui.LINE;
         }
         if (RemoteController.getZoom() > 1) {
@@ -114,11 +128,14 @@ public final class UnitFeed {
     private static OsdFont.Icon weaponIcon(DroneType.WeaponType weapon) {
         switch (weapon) {
             case ROCKET_POD:
+            case AIR_MISSILE:
                 return OsdFont.Icon.ROCKET;
             case GUN_MOUNT:
                 return OsdFont.Icon.BULLET;
             case BOMB_BAY:
                 return OsdFont.Icon.BOMB;
+            case FLARE_POD:
+                return OsdFont.Icon.WARNING;
             default:
                 return OsdFont.Icon.SHELL;
         }
@@ -129,14 +146,15 @@ public final class UnitFeed {
         Loadout loadout = unit.getLoadout();
         int armed = 0;
         for (int station = 0; station < Loadout.STATIONS; station++) {
-            if (type.getWeapon(station) != DroneType.WeaponType.NONE) {
+            DroneType.WeaponType weapon = type.getWeapon(station);
+            if (weapon != DroneType.WeaponType.NONE && !weapon.isCountermeasure()) {
                 armed++;
             }
         }
         int line = 0;
         for (int station = 0; station < Loadout.STATIONS; station++) {
             DroneType.WeaponType weapon = type.getWeapon(station);
-            if (weapon == DroneType.WeaponType.NONE) {
+            if (weapon == DroneType.WeaponType.NONE || weapon.isCountermeasure()) {
                 continue;
             }
             String ammo = I18n.format("hud.combat_drones.ammo." + ItemDrone.ammoKey(type, station, loadout), loadout.getAmmo(station),
@@ -146,6 +164,21 @@ public final class UnitFeed {
             Ui.labelledRight(weaponIcon(weapon), ammo, right, y, color);
             Widgets.reload(unit, station, right - Ui.width(ammo), y + 9, Ui.width(ammo));
         }
+    }
+
+    /** Countermeasure flare counter & cooldown bar, shared across any plane feed that carries a FLARE_POD station. */
+    private static void drawFlares(EntityRampUnit unit, DroneType type, int right, int y, int baseColor) {
+        int flareStation = type.stationOf(DroneType.WeaponType.FLARE_POD);
+        if (flareStation < 0) {
+            return;
+        }
+        Loadout loadout = unit.getLoadout();
+        int flares = loadout.getAmmo(flareStation);
+        int maxFlares = loadout.capacity(type, flareStation);
+        String flareText = I18n.format("hud.combat_drones.fighter.flares", flares, maxFlares, Tooltips.keyName(DroneKeys.COUNTERMEASURES));
+        int flareColor = flares <= 0 ? Ui.DANGER : unit.isDispensingFlares() ? Ui.WARN : baseColor;
+        Ui.labelledRight(OsdFont.Icon.WARNING, flareText, right, y, flareColor);
+        Widgets.reload(unit, flareStation, right - Ui.width(flareText), y + 9, Ui.width(flareText));
     }
 
     /** Striker and Spitfire: head-up display in green over a clear picture. */
@@ -163,6 +196,7 @@ public final class UnitFeed {
             Widgets.ladder(right, centerY, altitude, Widgets.ALTITUDE_PIXELS, Widgets.ALTITUDE_TICK, false, green);
         }
         weapons(unit, type, right, bottom - 10, -1, Ui.WARN);
+        drawFlares(unit, type, right, bottom + 16, Ui.alpha(green, 0.9F));
         if (RemoteController.isStickControl()) {
             Ui.labelled(OsdFont.Icon.THROTTLE, I18n.format("hud.combat_drones.percent", Ui.percent(RemoteController.getThrottle())), left, bottom + 16, green);
         }
@@ -178,6 +212,103 @@ public final class UnitFeed {
         Ui.endLines();
     }
 
+    /** Viper fighter jet: military green HUD with forward missile seeker circle, weapon selector and flare dispenser readout. */
+    private static void fighter(ScaledResolution resolution, EntityRampUnit unit, DroneType type, int centerX, int centerY, int left, int right,
+                                int top, int bottom, String mode, double heading, double altitude, double speed, String fuelText, int fuelColor,
+                                String healthText, int healthColor, double pitch, double roll) {
+        int green = Ui.HUD_GREEN;
+        int selected = RemoteController.isControl() ? RemoteController.getStickStation() : unit.getSelectedStation();
+        Widgets.tape(centerX, top - 12, heading, green);
+        Ui.text(mode, left, top, green);
+        states(unit, left, top + Ui.LINE, green);
+        Ui.labelledRight(OsdFont.Icon.FUEL, fuelText, right, top, fuelColor == Ui.TEXT ? green : fuelColor);
+        Widgets.marks(right, top + Ui.LINE);
+        Widgets.speedLadder(left, centerY, speed, green);
+        if (altitude >= 0) {
+            Widgets.ladder(right, centerY, altitude, Widgets.ALTITUDE_PIXELS, Widgets.ALTITUDE_TICK, false, green);
+        }
+        weapons(unit, type, right, bottom - 10, selected, Ui.alpha(green, 0.85F));
+        drawFlares(unit, type, right, bottom + 16, Ui.alpha(green, 0.9F));
+        if (RemoteController.isStickControl()) {
+            Ui.labelled(OsdFont.Icon.THROTTLE, I18n.format("hud.combat_drones.percent", Ui.percent(RemoteController.getThrottle())), left, bottom + 16, green);
+            Ui.textCentered(I18n.format("hud.combat_drones.fighter.hint", Tooltips.keyName(DroneKeys.SWITCH_WEAPON),
+                    Tooltips.keyName(DroneKeys.COUNTERMEASURES)), centerX, bottom + 16 + Ui.LINE, Ui.alpha(green, 0.7F));
+        }
+        Ui.labelled(OsdFont.Icon.HEALTH, healthText, left, bottom + 16 + Ui.LINE, healthColor == Ui.TEXT ? green : healthColor);
+
+        Widgets.horizon(resolution, centerX, centerY, pitch, roll, green, true);
+
+        // Flight path marker: a circle with wings and a fin
+        BufferBuilder buffer = Ui.beginLines(2.0F);
+        Ui.circle(buffer, centerX + 0.5, centerY + 0.5, 4, 12, green);
+        Ui.line(buffer, centerX - 11.5, centerY + 0.5, centerX - 3.5, centerY + 0.5, green);
+        Ui.line(buffer, centerX + 4.5, centerY + 0.5, centerX + 12.5, centerY + 0.5, green);
+        Ui.line(buffer, centerX + 0.5, centerY - 3.5, centerX + 0.5, centerY - 8.5, green);
+        Ui.endLines();
+
+        // Forward air-to-air / SEAD seeker ring whenever the missile station is active
+        if (type.getWeapon(selected) == DroneType.WeaponType.AIR_MISSILE) {
+            drawFighterSeeker(resolution, unit, selected, centerX, centerY, green);
+        }
+    }
+
+    private static void drawFighterSeeker(ScaledResolution resolution, EntityRampUnit unit, int station, int centerX, int centerY, int green) {
+        float progress = unit.getSeekerProgress();
+        boolean locked = progress >= 1.0F;
+        boolean hasAmmo = unit.getLoadout().getAmmo(station) > 0;
+        int tone = !hasAmmo ? Ui.DANGER : locked ? Ui.DANGER : progress > 0 ? Ui.WARN : Ui.alpha(green, 0.6F);
+        double fov = Math.max(20.0, StingerScope.getFov());
+        double radius = Math.tan(Math.toRadians(ModConfig.airMissileLockConeDegrees)) / Math.tan(Math.toRadians(fov / 2.0))
+                * resolution.getScaledHeight() / 2.0;
+        radius = Math.max(22.0, Math.min(72.0, radius));
+        int segments = 60;
+
+        BufferBuilder ring = Ui.beginLines(1.5F);
+        Ui.circle(ring, centerX + 0.5, centerY + 0.5, radius, segments, Ui.alpha(tone, locked ? 0.95F : 0.55F));
+        for (int quarter = 0; quarter < 4; quarter++) {
+            double angle = Math.PI / 2 * quarter;
+            Ui.line(ring, centerX + 0.5 + Math.cos(angle) * (radius - 4), centerY + 0.5 + Math.sin(angle) * (radius - 4),
+                    centerX + 0.5 + Math.cos(angle) * (radius + 4), centerY + 0.5 + Math.sin(angle) * (radius + 4), tone);
+        }
+        Ui.endLines();
+
+        if (progress > 0 && hasAmmo) {
+            BufferBuilder arc = Ui.beginLines(2.5F);
+            int steps = locked ? segments : Math.max(1, Math.round(segments * progress));
+            for (int step = 0; step < steps; step++) {
+                double from = Math.PI * 2 * step / segments - Math.PI / 2;
+                double to = Math.PI * 2 * (step + 1) / segments - Math.PI / 2;
+                Ui.line(arc, centerX + 0.5 + Math.cos(from) * radius, centerY + 0.5 + Math.sin(from) * radius,
+                        centerX + 0.5 + Math.cos(to) * radius, centerY + 0.5 + Math.sin(to) * radius, tone);
+            }
+            Ui.endLines();
+            int gap = (int) Math.round(locked ? radius * 0.42 : radius * (1.2 - 0.5 * progress));
+            if (!locked || Ui.blink(4)) {
+                Ui.brackets(centerX, centerY, gap, gap, locked ? 6 : 4, tone);
+            }
+        }
+
+        int targetId = unit.getSeekerTargetId();
+        Entity target = targetId >= 0 && Minecraft.getMinecraft().world != null ? Minecraft.getMinecraft().world.getEntityByID(targetId) : null;
+        if (target != null && progress > 0 && hasAmmo) {
+            int labelY = (int) (centerY - radius - 20);
+            Ui.textCentered(target.getName(), centerX, labelY, tone);
+            Ui.textCentered(I18n.format("hud.combat_drones.stinger.range", Math.round(unit.getDistance(target))), centerX, labelY + 10, tone);
+        }
+        int statusY = (int) (centerY + radius + 8);
+        if (!hasAmmo) {
+            Ui.textCentered(I18n.format("hud.combat_drones.fighter.missiles_empty"), centerX, statusY, Ui.DANGER);
+        } else if (locked) {
+            if (Ui.blink(3)) {
+                Ui.textCentered(I18n.format("hud.combat_drones.fighter.shoot"), centerX, statusY, Ui.DANGER);
+            }
+        } else if (progress > 0) {
+            Ui.textCentered(I18n.format("hud.combat_drones.locking", Ui.percent(progress)), centerX, statusY, Ui.WARN);
+        } else {
+            Ui.textCentered(I18n.format("hud.combat_drones.fighter.seeking"), centerX, statusY, Ui.alpha(green, 0.65F));
+        }
+    }
+
     /** Gunship: a gunner sight. Long reticle, a frame, flight data down the sides and the selected weapon in a box. */
     private static void gunner(EntityRampUnit unit, DroneType type, int centerX, int centerY, int left, int right, int top, int bottom,
                                String mode, double heading, double altitude, double speed, String fuelText, int fuelColor, String healthText,
@@ -187,6 +318,9 @@ public final class UnitFeed {
         Ui.text(I18n.format("hud.combat_drones.zoom", RemoteController.getZoom()), left, top + Ui.LINE, Ui.TEXT);
         Ui.labelled(OsdFont.Icon.ALTITUDE, I18n.format("hud.combat_drones.metres", Widgets.number(altitude)), left, top + Ui.LINE * 2, Ui.DIM);
         Ui.labelled(OsdFont.Icon.SPEED, I18n.format("hud.combat_drones.blocks_per_second", Math.round(speed)), left, top + Ui.LINE * 3, Ui.DIM);
+        if (unit.isDispensingFlares()) {
+            Ui.text(I18n.format("hud.combat_drones.flares_active"), left, top + Ui.LINE * 4, Ui.blink(3) ? Ui.WARN : Ui.alpha(Ui.WARN, 0.55F));
+        }
         Ui.labelledRight(OsdFont.Icon.FUEL, fuelText, right, top, fuelColor);
         Ui.labelledRight(OsdFont.Icon.HEALTH, healthText, right, top + Ui.LINE, healthColor);
         Widgets.marks(right, top + Ui.LINE * 2);
@@ -213,6 +347,7 @@ public final class UnitFeed {
             Widgets.reload(unit, station, centerX - 14, centerY + 13, 28);
         }
         weapons(unit, type, right, bottom - 10, RemoteController.isGunner() ? station : -1, Ui.DIM);
+        drawFlares(unit, type, right, bottom + 16, Ui.TEXT);
     }
 
     /**
@@ -245,7 +380,13 @@ public final class UnitFeed {
         Ui.text(I18n.format("hud.combat_drones.zoom", RemoteController.getZoom()), left, top + Ui.LINE, Ui.TEXT);
         Ui.labelled(OsdFont.Icon.ALTITUDE, I18n.format("hud.combat_drones.metres", Widgets.number(altitude)), left, top + Ui.LINE * 2, Ui.DIM);
         Ui.labelled(OsdFont.Icon.SPEED, I18n.format("hud.combat_drones.blocks_per_second", Math.round(speed)), left, top + Ui.LINE * 3, Ui.DIM);
+        if (unit.isDispensingFlares()) {
+            Ui.text(I18n.format("hud.combat_drones.flares_active"), left, top + Ui.LINE * 4, Ui.blink(3) ? Ui.WARN : Ui.alpha(Ui.WARN, 0.55F));
+        }
         Ui.text(I18n.format("hud.combat_drones.heading", Math.round(heading)), left, top + Ui.LINE * 4, Ui.DIM);
+        if (unit.isDispensingFlares()) {
+            Ui.text(I18n.format("hud.combat_drones.flares_active"), left, top + Ui.LINE * 5, Ui.blink(3) ? Ui.WARN : Ui.alpha(Ui.WARN, 0.55F));
+        }
         Ui.labelledRight(OsdFont.Icon.FUEL, fuelText, right, top, fuelColor);
         Ui.labelledRight(OsdFont.Icon.HEALTH, healthText, right, top + Ui.LINE, healthColor);
         Widgets.marks(right, top + Ui.LINE * 2);
@@ -258,6 +399,7 @@ public final class UnitFeed {
         }
         Widgets.reload(unit, 0, centerX - 14, centerY + 13, 28);
         weapons(unit, type, right, bottom - 10, 0, Ui.DIM);
+        drawFlares(unit, type, right, bottom + 16, Ui.TEXT);
         Ui.textCentered(I18n.format("hud.combat_drones.bomb.flight_hint", GameSettings.getKeyDisplayString(DroneKeys.BOMB_SIGHT.getKeyCode())),
                 centerX, height - 12, Ui.DIM);
     }

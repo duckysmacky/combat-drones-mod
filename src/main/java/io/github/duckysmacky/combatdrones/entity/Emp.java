@@ -143,7 +143,7 @@ public final class Emp {
     }
 
     private static boolean isAntiAirMissile(@Nullable Entity entity) {
-        return entity instanceof EntityRocket && ((EntityRocket) entity).getKind().isAntiAir();
+        return entity instanceof EntityRocket && ((EntityRocket) entity).getKind().isEmpVulnerable();
     }
 
     /** Server: a vehicle gone to an EMP, already removed: a small blast, or with none, a wreck. */
@@ -181,6 +181,9 @@ public final class Emp {
         }
         if (entity instanceof EntitySamLauncher) {
             return ((EntitySamLauncher) entity).getOwner();
+        }
+        if (entity instanceof EntityEmpStation) {
+            return ((EntityEmpStation) entity).getOwner();
         }
         if (entity instanceof EntityPlayer) {
             return entity.getUniqueID();

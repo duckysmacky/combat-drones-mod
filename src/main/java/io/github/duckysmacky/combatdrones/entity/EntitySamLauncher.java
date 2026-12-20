@@ -219,6 +219,9 @@ public class EntitySamLauncher extends Entity implements Repairable {
         if (entity.posY - world.getHeight(new BlockPos(entity)).getY() < ModConfig.samMinAltitude) {
             return false;
         }
+        if (ModConfig.flareBreakLock && EntityFlare.hasNearbyFlare(world, entity, ModConfig.flareDecoyRadius)) {
+            return false;
+        }
         return ReconIntel.hasLineOfSight(world, new Vec3d(posX, posY + RADAR_HEIGHT, posZ), entity);
     }
 

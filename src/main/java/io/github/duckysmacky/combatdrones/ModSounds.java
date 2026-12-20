@@ -80,6 +80,10 @@ public final class ModSounds {
     public static final SoundEvent REPAIR_TOOL_LOOP = create("repair_tool.loop");
     public static final SoundEvent REPAIR_TOOL_OVERHEAT = create("repair_tool.overheat");
 
+    /** Fighter Jet: countermeasure flare pop and Sidewinder rail launch. */
+    public static final SoundEvent FIGHTER_FLARE = create("fighter.flare");
+    public static final SoundEvent FIGHTER_MISSILE_FIRE = create("fighter.missile_fire");
+
     private ModSounds() {
     }
 
@@ -95,6 +99,7 @@ public final class ModSounds {
                 DRONE_PLACE, DRONE_PICKUP, UNIT_INSTALL, UNIT_REMOVE, UNIT_AMMO, PAD_LOAD, RAMP_PLACE,
                 DETECTOR_PING, DETECTOR_CONTACT, EMP_STATION_ON, EMP_STATION_OFF, EMP_HUM, EMP_ZAP, EMP_CHARGE, EMP_BLAST,
                 STINGER_FIRE, STINGER_RELOAD, EMP_GUN_CHARGE, EMP_GUN_CANCEL, EMP_GUN_FIRE, EMP_GUN_RELOAD,
-                REPAIR_TOOL_IGNITE, REPAIR_TOOL_LOOP, REPAIR_TOOL_OVERHEAT);
+                REPAIR_TOOL_IGNITE, REPAIR_TOOL_LOOP, REPAIR_TOOL_OVERHEAT,
+                FIGHTER_FLARE, FIGHTER_MISSILE_FIRE);
     }
 }

@@ -17,12 +17,15 @@ import io.github.duckysmacky.combatdrones.physics.BombBallistics;
 import io.github.duckysmacky.combatdrones.type.DroneType;
 import io.github.duckysmacky.combatdrones.type.Loadout;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.audio.ISound;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.entity.Entity;
 import net.minecraft.network.play.client.CPacketEntityAction;
 import net.minecraft.util.MovementInput;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.SoundCategory;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RayTraceResult;
@@ -100,6 +103,17 @@ public final class RemoteController {
     private static boolean freeMode;
     /** Gunner seat: the selected weapon station. */
     private static int gunnerStation;
+    /** Stick flight (multi-weapon fighters): selected offensive weapon station. */
+    private static int stickStation;
+    /** Stick flight: flare deploy pressed (key or RMB), sent once on the next tick. */
+    private static boolean pendingFlare;
+    /** Fighter seeker audio: beep countdown while acquiring and steady loop while locked. */
+    private static final int SEEKER_MAX_BEEP_TICKS = 10;
+    private static final int SEEKER_MIN_BEEP_TICKS = 2;
+    private static float lastSeekerProgress;
+    private static int seekerBeepDelay;
+    @Nullable
+    private static ISound seekerLockTone;
     /** Bomber: looking down through the bombsight instead of flying from the cockpit. */
     private static boolean bombSight;
     /** Bombsight: where a bomb released this tick would land and how it falls, or null. */
@@ -178,6 +192,11 @@ public final class RemoteController {
         return throttle;
     }
 
+    /** Currently selected offensive weapon station under stick flight (0 for single-weapon planes). */
+    public static int getStickStation() {
+        return stickStation;
+    }
+
     public static int getZoom() {
         return zoom;
     }
@@ -222,6 +241,11 @@ public final class RemoteController {
         ClientIntel.resetLock();
         zoom = 1;
         gunnerStation = 0;
+        stickStation = 0;
+        pendingFlare = false;
+        lastSeekerProgress = 0;
+        seekerBeepDelay = 0;
+        stopSeekerTone(minecraft);
         bombSight = false;
         triggerReleased = false;
         stickPitch = 0;
@@ -235,6 +259,8 @@ public final class RemoteController {
     }
 
     private static void stop(Minecraft minecraft) {
+        stopSeekerTone(minecraft);
+        lastSeekerProgress = 0;
         if (minecraft.player != null && minecraft.getRenderViewEntity() == unit) {
             minecraft.setRenderViewEntity(minecraft.player);
         }
@@ -244,6 +270,34 @@ public final class RemoteController {
         unitId = -1;
         unit = null;
         control = false;
+    }
+
+    private static void stopSeekerTone(Minecraft minecraft) {
+        if (seekerLockTone != null) {
+            minecraft.getSoundHandler().stopSound(seekerLockTone);
+            seekerLockTone = null;
+        }
+    }
+
+    private static void updateSeekerTones(Minecraft minecraft, float progress) {
+        if (progress > 0 && lastSeekerProgress <= 0) {
+            seekerBeepDelay = 0;
+        } else if (progress <= 0 && lastSeekerProgress > 0 && lastSeekerProgress < 1) {
+            UiSounds.play(UiSounds.LOCK_LOST);
+        }
+        lastSeekerProgress = progress;
+        if (progress > 0 && progress < 1 && --seekerBeepDelay <= 0) {
+            UiSounds.play(UiSounds.STINGER_SEEK, 0.85F + progress * 0.5F);
+            seekerBeepDelay = Math.round(SEEKER_MAX_BEEP_TICKS - (SEEKER_MAX_BEEP_TICKS - SEEKER_MIN_BEEP_TICKS) * progress);
+        }
+        boolean locked = progress >= 1;
+        if (locked && (seekerLockTone == null || !minecraft.getSoundHandler().isSoundPlaying(seekerLockTone))) {
+            seekerLockTone = new PositionedSoundRecord(new ResourceLocation(CombatDrones.MOD_ID, UiSounds.STINGER_LOCK), SoundCategory.MASTER, 0.65F, 1.0F,
+                    true, 0, ISound.AttenuationType.NONE, 0, 0, 0);
+            minecraft.getSoundHandler().playSound(seekerLockTone);
+        } else if (!locked && seekerLockTone != null) {
+            stopSeekerTone(minecraft);
+        }
     }
 
     @SubscribeEvent
@@ -297,7 +351,8 @@ public final class RemoteController {
             // A/D (or the roll keys) steer the held heading; the packet's roll carries that turn
             double steer = axis(DroneKeys.ROLL_RIGHT.isKeyDown() || minecraft.gameSettings.keyBindRight.isKeyDown(),
                     DroneKeys.ROLL_LEFT.isKeyDown() || minecraft.gameSettings.keyBindLeft.isKeyDown());
-            ModNetwork.CHANNEL.sendToServer(new PlaneInputPacket(unitId, 0, steer, throttle, isTriggerHeld(minecraft), freeMode, false, true));
+            ModNetwork.CHANNEL.sendToServer(new PlaneInputPacket(unitId, 0, steer, throttle, isTriggerHeld(minecraft), freeMode, false, true,
+                    0, consumeFlareTrigger()));
         } else if (unit != null && isMissile()) {
             sendMissileSteer(minecraft);
         } else if (unit != null && isStickControl()) {
@@ -308,6 +363,7 @@ public final class RemoteController {
             // Click-designate flies itself; only boost goes up each tick
             ModNetwork.CHANNEL.sendToServer(new PlaneInputPacket(unitId, 0, 0, 0, false, false, isBoostKeyDown(minecraft), false));
         }
+        updateSeekerTones(minecraft, unit != null && isStickControl() && !isMissile() ? unit.getSeekerProgress() : 0);
     }
 
     /**
@@ -342,6 +398,21 @@ public final class RemoteController {
             minecraft.player.sendStatusMessage(new TextComponentTranslation(freeMode ? "message.combat_drones.remote.mode_free"
                     : "message.combat_drones.remote.mode_assisted"), true);
         }
+        DroneType type = unit.getDroneType();
+        if (type != null && DroneKeys.SWITCH_WEAPON.isPressed()) {
+            for (int step = 1; step <= Loadout.STATIONS; step++) {
+                int next = (stickStation + step) % Loadout.STATIONS;
+                DroneType.WeaponType weapon = type.getWeapon(next);
+                if (weapon != DroneType.WeaponType.NONE && !weapon.isCountermeasure()) {
+                    if (next != stickStation) {
+                        stickStation = next;
+                        minecraft.getSoundHandler().playSound(PositionedSoundRecord.getMasterRecord(ModSounds.DRONE_BEEP, 1.3F));
+                    }
+                    break;
+                }
+            }
+        }
+        boolean flare = consumeFlareTrigger();
         double[] mouse = takeMouseMovement();
         double mouseRight = mouse[0] * ModConfig.planeMouseSensitivity;
         // Mouse forward (view pitch goes down) pushes the nose down, like a flight stick
@@ -364,7 +435,8 @@ public final class RemoteController {
             throttle = Math.max(0, throttle - THROTTLE_STEP);
         }
         boolean trigger = isTriggerHeld(minecraft);
-        ModNetwork.CHANNEL.sendToServer(new PlaneInputPacket(unitId, pitch, roll, throttle, trigger, freeMode, isBoostKeyDown(minecraft), false));
+        ModNetwork.CHANNEL.sendToServer(new PlaneInputPacket(unitId, pitch, roll, throttle, trigger, freeMode, isBoostKeyDown(minecraft), false,
+                stickStation, flare));
     }
 
     /**
@@ -399,7 +471,8 @@ public final class RemoteController {
         if (DroneKeys.SWITCH_WEAPON.isPressed()) {
             for (int step = 1; step <= Loadout.STATIONS; step++) {
                 int next = (gunnerStation + step) % Loadout.STATIONS;
-                if (type.getWeapon(next) != DroneType.WeaponType.NONE) {
+                DroneType.WeaponType weapon = type.getWeapon(next);
+                if (weapon != DroneType.WeaponType.NONE && !weapon.isCountermeasure()) {
                     if (next != gunnerStation) {
                         gunnerStation = next;
                         minecraft.getSoundHandler().playSound(PositionedSoundRecord.getMasterRecord(ModSounds.DRONE_BEEP, 1.3F));
@@ -417,7 +490,17 @@ public final class RemoteController {
             RayTraceResult hit = Raytrace.firstResult(unit.world, eye, eye.add(aim.scale(ANCHOR_RANGE)), unit);
             target = hit != null ? hit.hitVec : null;
         }
-        ModNetwork.CHANNEL.sendToServer(new GunnerInputPacket(unitId, aim, target, trigger, gunnerStation));
+        ModNetwork.CHANNEL.sendToServer(new GunnerInputPacket(unitId, aim, target, trigger, gunnerStation, consumeFlareTrigger()));
+    }
+
+    /** Consumes any pending countermeasure flare press (from C key or RMB), usable by any plane with a FLARE_POD. */
+    private static boolean consumeFlareTrigger() {
+        boolean flare = pendingFlare;
+        pendingFlare = false;
+        while (DroneKeys.COUNTERMEASURES.isPressed()) {
+            flare = true;
+        }
+        return flare;
     }
 
     /** LMB held in the world, ignoring a press that began before the session did or that closed a screen. */
@@ -589,6 +672,12 @@ public final class RemoteController {
                     && scheme() == DroneType.ControlScheme.CLICK_DESIGNATE) {
                 Vec3d direction = Vec3d.fromPitchYaw(cameraPitch, cameraYaw);
                 ModNetwork.CHANNEL.sendToServer(new DesignatePacket(unitId, direction));
+            }
+            // Any controllable plane with a FLARE_POD: right-click pops countermeasure flares alongside the C key
+            DroneType type = unit == null ? null : unit.getDroneType();
+            if (event.getButton() == 1 && event.isButtonstate() && control && !isMissile()
+                    && type != null && type.stationOf(DroneType.WeaponType.FLARE_POD) >= 0) {
+                pendingFlare = true;
             }
         }
     }

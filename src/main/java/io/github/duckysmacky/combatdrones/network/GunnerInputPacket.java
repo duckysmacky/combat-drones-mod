@@ -24,16 +24,18 @@ public class GunnerInputPacket implements IMessage {
     private Vec3d target;
     private boolean trigger;
     private int station;
+    private boolean flare;
 
     public GunnerInputPacket() {
     }
 
-    public GunnerInputPacket(int unitId, Vec3d aim, @Nullable Vec3d target, boolean trigger, int station) {
+    public GunnerInputPacket(int unitId, Vec3d aim, @Nullable Vec3d target, boolean trigger, int station, boolean flare) {
         this.unitId = unitId;
         this.aim = aim;
         this.target = target;
         this.trigger = trigger;
         this.station = station;
+        this.flare = flare;
     }
 
     @Override
@@ -43,6 +45,7 @@ public class GunnerInputPacket implements IMessage {
         target = buf.readBoolean() ? new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble()) : null;
         trigger = buf.readBoolean();
         station = buf.readUnsignedByte();
+        flare = buf.readBoolean();
     }
 
     @Override
@@ -59,6 +62,7 @@ public class GunnerInputPacket implements IMessage {
         }
         buf.writeBoolean(trigger);
         buf.writeByte(station);
+        buf.writeBoolean(flare);
     }
 
     public static class Handler implements IMessageHandler<GunnerInputPacket, IMessage> {
@@ -68,7 +72,7 @@ public class GunnerInputPacket implements IMessage {
             FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> {
                 Entity entity = player.world.getEntityByID(message.unitId);
                 if (entity instanceof EntityRampUnit) {
-                    ((EntityRampUnit) entity).acceptGunnerInput(player, message.aim, message.target, message.trigger, message.station);
+                    ((EntityRampUnit) entity).acceptGunnerInput(player, message.aim, message.target, message.trigger, message.station, message.flare);
                 }
             });
             return null;

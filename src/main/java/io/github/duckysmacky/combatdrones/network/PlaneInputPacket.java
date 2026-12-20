@@ -23,11 +23,18 @@ public class PlaneInputPacket implements IMessage {
     private boolean free;
     private boolean boost;
     private boolean sight;
+    private int station;
+    private boolean flare;
 
     public PlaneInputPacket() {
     }
 
     public PlaneInputPacket(int unitId, double pitch, double roll, double throttle, boolean trigger, boolean free, boolean boost, boolean sight) {
+        this(unitId, pitch, roll, throttle, trigger, free, boost, sight, 0, false);
+    }
+
+    public PlaneInputPacket(int unitId, double pitch, double roll, double throttle, boolean trigger, boolean free, boolean boost, boolean sight,
+                            int station, boolean flare) {
         this.unitId = unitId;
         this.pitch = pitch;
         this.roll = roll;
@@ -36,6 +43,8 @@ public class PlaneInputPacket implements IMessage {
         this.free = free;
         this.boost = boost;
         this.sight = sight;
+        this.station = station;
+        this.flare = flare;
     }
 
     @Override
@@ -49,6 +58,8 @@ public class PlaneInputPacket implements IMessage {
         free = buf.readBoolean();
         boost = buf.readBoolean();
         sight = buf.readBoolean();
+        station = buf.readByte();
+        flare = buf.readBoolean();
     }
 
     private static double clamp(float value, double min) {
@@ -65,6 +76,8 @@ public class PlaneInputPacket implements IMessage {
         buf.writeBoolean(free);
         buf.writeBoolean(boost);
         buf.writeBoolean(sight);
+        buf.writeByte(station);
+        buf.writeBoolean(flare);
     }
 
     public static class Handler implements IMessageHandler<PlaneInputPacket, IMessage> {
@@ -76,7 +89,7 @@ public class PlaneInputPacket implements IMessage {
                 if (entity instanceof EntityRampUnit) {
                     // The unit itself rejects anyone who isn't its controller
                     ((EntityRampUnit) entity).acceptManualInput(player, message.pitch, message.roll, message.throttle, message.trigger, message.free, message.boost,
-                            message.sight);
+                            message.sight, message.station, message.flare);
                 }
             });
             return null;

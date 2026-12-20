@@ -28,6 +28,19 @@ public final class DroneKeys {
         }
     };
 
+    /** Live only while controlling a plane (stick, bombsight, or gunner), so C never clashes on foot. */
+    private static final IKeyConflictContext FLYING_PLANE = new IKeyConflictContext() {
+        @Override
+        public boolean isActive() {
+            return Minecraft.getMinecraft().currentScreen == null && RemoteController.isControl() && !RemoteController.isMissile();
+        }
+
+        @Override
+        public boolean conflicts(IKeyConflictContext other) {
+            return other == this;
+        }
+    };
+
     public static final KeyBinding TOGGLE_FPV = new KeyBinding("key.combat_drones.toggle_fpv", Keyboard.KEY_G, CATEGORY);
     /** Cycles Acro, Angle, Hover. */
     public static final KeyBinding FLIGHT_MODE = new KeyBinding("key.combat_drones.flight_mode", Keyboard.KEY_H, CATEGORY);
@@ -47,7 +60,11 @@ public final class DroneKeys {
     /** Stinger and EMP Gun: load a round. Read by its key state, so it works even when another mod's binding takes the press. */
     public static final KeyBinding RELOAD = new KeyBinding("key.combat_drones.reload", HOLDING_LAUNCHER, Keyboard.KEY_R, CATEGORY);
 
-    static final KeyBinding[] ALL = {TOGGLE_FPV, FLIGHT_MODE, MOTORS, PITCH_FORWARD, PITCH_BACK, ROLL_LEFT, ROLL_RIGHT, SWITCH_WEAPON, BOMB_SIGHT, RELOAD};
+    /** Aircraft with a flare pod: deploy countermeasure flares (also bound to right-click while flying). */
+    public static final KeyBinding COUNTERMEASURES = new KeyBinding("key.combat_drones.countermeasures", FLYING_PLANE, Keyboard.KEY_C, CATEGORY);
+
+    static final KeyBinding[] ALL = {TOGGLE_FPV, FLIGHT_MODE, MOTORS, PITCH_FORWARD, PITCH_BACK, ROLL_LEFT, ROLL_RIGHT, SWITCH_WEAPON, BOMB_SIGHT,
+            RELOAD, COUNTERMEASURES};
 
     private DroneKeys() {
     }

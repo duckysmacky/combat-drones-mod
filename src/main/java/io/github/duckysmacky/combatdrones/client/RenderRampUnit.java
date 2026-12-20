@@ -72,6 +72,12 @@ public class RenderRampUnit extends Render<EntityRampUnit> {
         GeoModels.lights(model, running, time);
         GeoModels.show(model, "glow_boost", unit.isBoosting());
         GeoModels.show(model, "glow_exhaust", running); // jet exhausts
+        if (running) {
+            GeoModels.animateFlame(model, "glow_exhaust", time, 0.12F, 2.0F);
+        }
+        if (unit.isBoosting()) {
+            GeoModels.animateFlame(model, "glow_boost", time, 0.22F, 3.0F);
+        }
 
         float roll = MathHelper.clamp(MathHelper.wrapDegrees(unit.getBank() - unit.prevBank) * SURFACE_GAIN, -SURFACE_LIMIT, SURFACE_LIMIT);
         float pitch = MathHelper.clamp((unit.rotationPitch - unit.prevRotationPitch) * SURFACE_GAIN, -SURFACE_LIMIT, SURFACE_LIMIT);
@@ -92,7 +98,8 @@ public class RenderRampUnit extends Render<EntityRampUnit> {
         if (tips > 0) {
             Loadout loadout = unit.getLoadout();
             for (int station = 0; station < Loadout.STATIONS; station++) {
-                if (type.getWeapon(station) == DroneType.WeaponType.ROCKET_POD) {
+                DroneType.WeaponType weapon = type.getWeapon(station);
+                if (weapon == DroneType.WeaponType.ROCKET_POD || weapon == DroneType.WeaponType.AIR_MISSILE) {
                     int capacity = loadout.capacity(type, station);
                     int left = capacity <= 0 ? 0 : MathHelper.ceil(tips * loadout.getAmmo(station) / (float) capacity);
                     for (int tip = left; tip < tips; tip++) {

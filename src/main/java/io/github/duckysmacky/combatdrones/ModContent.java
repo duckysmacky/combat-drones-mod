@@ -6,6 +6,7 @@ import io.github.duckysmacky.combatdrones.entity.EntityCruiseMissile;
 import io.github.duckysmacky.combatdrones.entity.EntityEmpBlast;
 import io.github.duckysmacky.combatdrones.entity.EntityEmpOrb;
 import io.github.duckysmacky.combatdrones.entity.EntityEmpStation;
+import io.github.duckysmacky.combatdrones.entity.EntityFlare;
 import io.github.duckysmacky.combatdrones.entity.EntitySamLauncher;
 import io.github.duckysmacky.combatdrones.entity.EntityHandFlownDrone;
 import io.github.duckysmacky.combatdrones.entity.EntityLaunchRamp;
@@ -88,7 +89,7 @@ public final class ModContent {
 
     /** Hand-flown, then ramp-launched drones in this order; types not listed go last in their group. */
     private static final List<String> DRONE_TAB_ORDER = Arrays.asList("racer_drone", "standard_drone", "recon_drone", "fiber_drone", "dji_drone",
-            "loitering_light", "loitering_heavy", "rocket_plane", "bullet_plane", "gunship", "stealth_bomber", "recon_uav", "cruise_missile");
+            "loitering_light", "loitering_heavy", "rocket_plane", "bullet_plane", "fighter_jet", "gunship", "stealth_bomber", "recon_uav", "cruise_missile");
 
     /**
      * Creative tab position: FPV gear (0+), hand-flown drones (100+), batteries and payloads (200+), ramp gear (400+),
@@ -117,7 +118,7 @@ public final class ModContent {
                 Arrays.asList(lightBattery, standardBattery, heavyBattery, fragGrenade, bombLight, bomb, bombHeavy),
                 concat(Arrays.asList(launchRamp, lightRunway, heavyRunway, missionPlanner), fuels.values(), Arrays.asList(missilePad, missileTablet, rocketArtillery)),
                 Arrays.asList(samLauncher),
-                Arrays.asList(rocket, rocketHeavy, rifleRounds, cannonShell, howitzerShell,
+                Arrays.asList(rocket, rocketHeavy, rifleRounds, airMissile, flareCartridge, cannonShell, howitzerShell,
                         aerialBombSmall, aerialBombMedium, aerialBombLarge, artilleryRocket, interceptorMissile),
                 Arrays.asList(pilotDetector, empStation, empBlast, stinger, stingerMissile, empGun, empCell, repairTool));
         for (int group = 0; group < groups.size(); group++) {
@@ -158,6 +159,8 @@ public final class ModContent {
     public static Item rocket;
     public static Item rocketHeavy;
     public static Item rifleRounds;
+    public static Item airMissile;
+    public static Item flareCartridge;
     public static Item cannonShell;
     public static Item howitzerShell;
     public static Item aerialBombSmall;
@@ -205,6 +208,9 @@ public final class ModContent {
         rocketHeavy = register(event, named(new ItemWithTooltip("tooltip.combat_drones.drone.blast",
                 RocketType.HEAVY::getBlastPower), RocketType.HEAVY.itemName()).setMaxStackSize(16));
         rifleRounds = register(event, simpleItem("rifle_rounds"));
+        airMissile = register(event, named(new ItemWithTooltip("tooltip.combat_drones.drone.blast",
+                () -> ModConfig.airMissileBlastPower), "air_missile").setMaxStackSize(16));
+        flareCartridge = register(event, simpleItem("flare_cartridge").setMaxStackSize(16));
         cannonShell = register(event, simpleItem("cannon_shell"));
         howitzerShell = register(event, simpleItem("howitzer_shell").setMaxStackSize(16));
         aerialBombSmall = register(event, simpleItem(AerialBombType.SMALL.itemName()));
@@ -363,6 +369,13 @@ public final class ModContent {
                 .id(new ResourceLocation(CombatDrones.MOD_ID, "sam_launcher"), 13)
                 .name(CombatDrones.MOD_ID + ".sam_launcher")
                 .tracker(256, 2, false)
+                .build());
+        // Burning countermeasure flares: fast-moving bright decoys visible from far away
+        event.getRegistry().register(EntityEntryBuilder.create()
+                .entity(EntityFlare.class)
+                .id(new ResourceLocation(CombatDrones.MOD_ID, "flare"), 14)
+                .name(CombatDrones.MOD_ID + ".flare")
+                .tracker(256, 1, true)
                 .build());
     }
 
