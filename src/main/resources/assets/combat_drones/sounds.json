@@ -709,11 +709,11 @@
   },
   "radar.sweep": {
     "subtitle": "subtitles.combat_drones.radar.sweep",
-    "sounds": ["combat_drones:radar/sweep"]
+    "sounds": [{"name": "combat_drones:detector/ping", "volume": 0.5, "pitch": 1.5}]
   },
   "radar.contact": {
     "subtitle": "subtitles.combat_drones.radar.contact",
-    "sounds": ["combat_drones:radar/contact"]
+    "sounds": [{"name": "combat_drones:detector/contact", "volume": 0.5}]
   },
   "emp.station_on": {
     "category": "block",

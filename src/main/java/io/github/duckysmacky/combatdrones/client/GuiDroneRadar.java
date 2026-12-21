@@ -12,16 +12,26 @@ import io.github.duckysmacky.combatdrones.type.DroneType;
 import io.github.duckysmacky.combatdrones.type.DroneTypes;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.resources.I18n;
+import org.lwjgl.input.Mouse;
 
+import java.io.IOException;
 import java.util.Locale;
 
 final class GuiDroneRadar extends GuiScreen {
     private static final int ICON_SIZE = 18;
     private final PlannerTerrainMap terrain = new PlannerTerrainMap();
+    private final RadarViewport viewport;
     private RadarScanPacket scan;
     private int age;
+    private int mapSize;
+    private int left;
+    private int top;
+    private boolean panning;
+    private int lastMouseX;
+    private int lastMouseY;
 
     GuiDroneRadar(RadarScanPacket scan) {
+        viewport = new RadarViewport(scan.x, scan.z);
         update(scan);
     }
 
@@ -29,6 +39,14 @@ final class GuiDroneRadar extends GuiScreen {
         this.scan = scan;
         age = 0;
         UiSounds.play(scan.contacts.isEmpty() ? UiSounds.RADAR_SWEEP : UiSounds.RADAR_CONTACT);
+    }
+
+    @Override
+    public void initGui() {
+        mapSize = Math.min(width - 20, height - 48);
+        left = (width - mapSize) / 2;
+        top = (height - mapSize) / 2;
+        panning = false;
     }
 
     @Override
@@ -46,48 +64,59 @@ final class GuiDroneRadar extends GuiScreen {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         drawDefaultBackground();
-        int size = Math.min(width - 20, height - 48);
-        if (size < 16 || mc.world == null) {
+        if (mapSize < 16 || mc.world == null) {
             return;
         }
-        int left = (width - size) / 2;
-        int top = (height - size) / 2;
-        int right = left + size;
-        int bottom = top + size;
-        int midX = left + size / 2;
-        int midY = top + size / 2;
-        double scale = (double) size / scan.size;
+        int right = left + mapSize;
+        int bottom = top + mapSize;
+        double midX = left + mapSize / 2.0;
+        double midY = top + mapSize / 2.0;
+        double visibleBlocks = viewport.visibleBlocks(scan.size);
+        double scale = mapSize / visibleBlocks;
 
-        Ui.panel(left - 4, top - 20, size + 8, size + 38);
+        Ui.panel(left - 4, top - 20, mapSize + 8, mapSize + 38);
         Ui.rect(left, top, right, bottom, Ui.SCREEN);
-        terrain.update(mc.world, scan.x, scan.z, scan.size);
-        terrain.draw(left, top, right, bottom, scan.x, scan.z, scale);
+        terrain.update(mc.world, viewport.centerX, viewport.centerZ, visibleBlocks);
+        terrain.draw(left, top, right, bottom, viewport.centerX, viewport.centerZ, scale);
         Ui.rect(left, top, right, bottom, 0x40192326);
 
-        int sweep = top + Math.min(size - 1, (int) (size * (age + partialTicks) / scan.interval));
-        Ui.rect(left, sweep, right, sweep + 1, Ui.alpha(Ui.HUD_GREEN, 0.65F));
         Ui.clip(left + 1, top + 1, right - 1, bottom - 1);
         try {
+            drawSweep(midX, midY, scale, partialTicks);
             for (Contact contact : scan.contacts) {
-                drawContact(contact, midX, midY, scale);
+                int x = viewport.screenX(scan.x + contact.x, midX, scale);
+                int y = viewport.screenY(scan.z + contact.z, midY, scale);
+                if (x + ICON_SIZE >= left && x - ICON_SIZE < right && y + ICON_SIZE >= top && y - ICON_SIZE < bottom) {
+                    drawContact(contact, x, y);
+                }
             }
+            Ui.brackets(viewport.screenX(scan.x, midX, scale), viewport.screenY(scan.z, midY, scale), 4, 4, 2, Ui.TEXT);
         } finally {
             Ui.endClip();
         }
-        Ui.brackets(midX, midY, 4, 4, 2, Ui.TEXT);
-        Ui.frame(left, top, size, size);
+        Ui.frame(left, top, mapSize, mapSize);
 
         fontRenderer.drawStringWithShadow(I18n.format("item.combat_drones.drone_radar.name"), left, top - 14, Ui.TEXT);
         String coverage = I18n.format("gui.combat_drones.radar.coverage", scan.size);
         fontRenderer.drawStringWithShadow(coverage, right - fontRenderer.getStringWidth(coverage), top - 14, Ui.DIM);
-        fontRenderer.drawStringWithShadow(I18n.format("gui.combat_drones.radar.north"), midX - 3, top + 5, Ui.TEXT);
+        fontRenderer.drawStringWithShadow(I18n.format("gui.combat_drones.radar.north"), (int) midX - 3, top + 5, Ui.TEXT);
         fontRenderer.drawStringWithShadow(I18n.format("gui.combat_drones.radar.contacts", scan.contacts.size()), left + 6, top + 5, Ui.TEXT);
-        drawLegend(left, bottom + 5, size);
+        drawLegend(left, bottom + 5, mapSize);
     }
 
-    private void drawContact(Contact contact, int midX, int midY, double scale) {
-        int x = midX + (int) Math.round(contact.x * scale);
-        int y = midY + (int) Math.round(contact.z * scale);
+    private void drawSweep(double midX, double midY, double scale, float partialTicks) {
+        double half = scan.size / 2.0;
+        int scanLeft = viewport.screenX(scan.x - half, midX, scale);
+        int scanTop = viewport.screenY(scan.z - half, midY, scale);
+        int scanRight = viewport.screenX(scan.x + half, midX, scale);
+        int scanBottom = viewport.screenY(scan.z + half, midY, scale);
+        float progress = Math.min(1, (age + partialTicks) / scan.interval);
+        int sweep = scanTop + (int) ((scanBottom - scanTop - 1) * progress);
+        Ui.outline(scanLeft, scanTop, scanRight - scanLeft, scanBottom - scanTop, Ui.alpha(Ui.HUD_GREEN, 0.4F));
+        Ui.rect(scanLeft, sweep, scanRight, sweep + 1, Ui.alpha(Ui.HUD_GREEN, 0.65F));
+    }
+
+    private void drawContact(Contact contact, int x, int y) {
         DroneType type = DroneTypes.get(contact.model);
         String model = type == null ? contact.model : GeoModels.nameFor(type);
         Ui.brackets(x, y, 11, 11, 4, color(contact.affiliation));
@@ -111,6 +140,34 @@ final class GuiDroneRadar extends GuiScreen {
             case TEAM: return Ui.OK;
             default: return Ui.DANGER;
         }
+    }
+
+    @Override
+    protected void mouseClicked(int mouseX, int mouseY, int button) {
+        panning = (button == 0 || button == 1) && mouseX >= left && mouseX < left + mapSize
+                && mouseY >= top && mouseY < top + mapSize;
+        lastMouseX = mouseX;
+        lastMouseY = mouseY;
+    }
+
+    @Override
+    protected void mouseClickMove(int mouseX, int mouseY, int button, long timeSinceLastClick) {
+        if (panning) {
+            viewport.pan(mouseX - lastMouseX, mouseY - lastMouseY, mapSize / viewport.visibleBlocks(scan.size));
+            lastMouseX = mouseX;
+            lastMouseY = mouseY;
+        }
+    }
+
+    @Override
+    protected void mouseReleased(int mouseX, int mouseY, int state) {
+        panning = false;
+    }
+
+    @Override
+    public void handleMouseInput() throws IOException {
+        super.handleMouseInput();
+        viewport.zoom(Mouse.getEventDWheel());
     }
 
     @Override
