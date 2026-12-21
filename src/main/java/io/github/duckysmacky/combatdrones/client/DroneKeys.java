@@ -28,11 +28,11 @@ public final class DroneKeys {
         }
     };
 
-    /** Live only while controlling a plane (stick, bombsight, or gunner), so C never clashes on foot. */
-    private static final IKeyConflictContext FLYING_PLANE = new IKeyConflictContext() {
+    /** Live while controlling or viewing an aircraft, so C stays free on foot. */
+    private static final IKeyConflictContext IN_AIRCRAFT_SESSION = new IKeyConflictContext() {
         @Override
         public boolean isActive() {
-            return Minecraft.getMinecraft().currentScreen == null && RemoteController.isControl() && !RemoteController.isMissile();
+            return Minecraft.getMinecraft().currentScreen == null && RemoteController.isActive() && !RemoteController.isMissile();
         }
 
         @Override
@@ -60,8 +60,8 @@ public final class DroneKeys {
     /** Stinger and EMP Gun: load a round. Read by its key state, so it works even when another mod's binding takes the press. */
     public static final KeyBinding RELOAD = new KeyBinding("key.combat_drones.reload", HOLDING_LAUNCHER, Keyboard.KEY_R, CATEGORY);
 
-    /** Aircraft with a flare pod: deploy countermeasure flares (also bound to right-click while flying). */
-    public static final KeyBinding COUNTERMEASURES = new KeyBinding("key.combat_drones.countermeasures", FLYING_PLANE, Keyboard.KEY_C, CATEGORY);
+    /** Aircraft with a flare pod: deploy countermeasure flares. */
+    public static final KeyBinding COUNTERMEASURES = new KeyBinding("key.combat_drones.countermeasures", IN_AIRCRAFT_SESSION, Keyboard.KEY_C, CATEGORY);
 
     private static final IKeyConflictContext REMOTE_PLANNER = new IKeyConflictContext() {
         @Override

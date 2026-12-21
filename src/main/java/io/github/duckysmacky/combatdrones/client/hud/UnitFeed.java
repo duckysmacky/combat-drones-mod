@@ -263,8 +263,8 @@ public final class UnitFeed {
         drawFlares(unit, type, right, bottom + 16, Ui.alpha(green, 0.9F));
         if (RemoteController.isStickControl()) {
             Ui.labelled(OsdFont.Icon.THROTTLE, I18n.format("hud.combat_drones.percent", Ui.percent(RemoteController.getThrottle())), left, bottom + 16, green);
-            Ui.textCentered(I18n.format("hud.combat_drones.fighter.hint", Tooltips.keyName(DroneKeys.SWITCH_WEAPON),
-                    Tooltips.keyName(DroneKeys.COUNTERMEASURES)), centerX, bottom + 16 + Ui.LINE, Ui.alpha(green, 0.7F));
+            Ui.textCentered(I18n.format("hud.combat_drones.fighter.hint", Tooltips.keyName(DroneKeys.SWITCH_WEAPON)),
+                    centerX, bottom + 16 + Ui.LINE, Ui.alpha(green, 0.7F));
         }
         Ui.labelled(OsdFont.Icon.HEALTH, healthText, left, bottom + 16 + Ui.LINE, healthColor == Ui.TEXT ? green : healthColor);
 

@@ -108,8 +108,6 @@ public final class RemoteController {
     private static int gunnerStation;
     /** Stick flight (multi-weapon fighters): selected offensive weapon station. */
     private static int stickStation;
-    /** Stick flight: flare deploy pressed (key or RMB), sent once on the next tick. */
-    private static boolean pendingFlare;
     /** Fighter seeker audio: beep countdown while acquiring and steady loop while locked. */
     private static final int SEEKER_MAX_BEEP_TICKS = 10;
     private static final int SEEKER_MIN_BEEP_TICKS = 2;
@@ -286,7 +284,6 @@ public final class RemoteController {
         zoom = 1;
         gunnerStation = 0;
         stickStation = 0;
-        pendingFlare = false;
         lastSeekerProgress = 0;
         seekerBeepDelay = 0;
         stopSeekerTone(minecraft);
@@ -571,10 +568,9 @@ public final class RemoteController {
         ModNetwork.CHANNEL.sendToServer(new GunnerInputPacket(unitId, aim, target, trigger, gunnerStation, consumeFlareTrigger()));
     }
 
-    /** Consumes any pending countermeasure flare press (from C key or RMB), usable by any plane with flares. */
+    /** Consumes the countermeasure key presses and requests one burst. */
     private static boolean consumeFlareTrigger() {
-        boolean flare = pendingFlare;
-        pendingFlare = false;
+        boolean flare = false;
         while (DroneKeys.COUNTERMEASURES.isPressed()) {
             flare = true;
         }
@@ -764,12 +760,6 @@ public final class RemoteController {
                     && scheme() == DroneType.ControlScheme.CLICK_DESIGNATE) {
                 Vec3d direction = Vec3d.fromPitchYaw(cameraPitch, cameraYaw);
                 ModNetwork.CHANNEL.sendToServer(new DesignatePacket(unitId, direction));
-            }
-            // Any plane with flares, flown or watched: right-click pops them alongside the C key
-            DroneType type = unit == null ? null : unit.getDroneType();
-            if (event.getButton() == 1 && event.isButtonstate() && !isMissile()
-                    && type != null && type.stationOf(DroneType.WeaponType.FLARE_POD) >= 0) {
-                pendingFlare = true;
             }
         }
     }
