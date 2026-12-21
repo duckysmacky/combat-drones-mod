@@ -421,7 +421,7 @@ public final class RemoteSessions {
         return false;
     }
 
-    private static boolean isHoldingPlanner(EntityPlayer player) {
+    static boolean isHoldingPlanner(EntityPlayer player) {
         for (EnumHand hand : EnumHand.values()) {
             if (player.getHeldItem(hand).getItem() == ModContent.missionPlanner) {
                 return true;

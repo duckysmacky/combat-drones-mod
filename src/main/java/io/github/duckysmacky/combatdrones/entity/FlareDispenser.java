@@ -28,9 +28,10 @@ final class FlareDispenser {
 
     /**
      * Attempts to start a continuous multi-burst flare program on {@code unit}. Consumes one Flare Cartridge from the
-     * aircraft's {@code FLARE_POD} station and starts its cooldown. Returns true if a burst began.
+     * aircraft's {@code FLARE_POD} station and starts its cooldown. Returns true if a burst began; {@code requester}
+     * hears about an empty dispenser.
      */
-    boolean trigger(EntityRampUnit unit, DroneType type) {
+    boolean trigger(EntityRampUnit unit, DroneType type, EntityPlayerMP requester) {
         int station = type.stationOf(DroneType.WeaponType.FLARE_POD);
         if (station < 0 || programTicks > 0 || unit.isStationOnCooldown(station)) {
             return false;
@@ -38,11 +39,8 @@ final class FlareDispenser {
         Loadout loadout = unit.getLoadout();
         if (loadout.getAmmo(station) <= 0) {
             if (emptyFeedbackCooldown <= 0) {
-                EntityPlayerMP controller = RemoteSessions.sessionPlayerOf(unit);
-                if (controller != null) {
-                    controller.sendStatusMessage(new TextComponentTranslation("message.combat_drones.fighter.no_flares"), true);
-                    Feedback.deny(controller);
-                }
+                requester.sendStatusMessage(new TextComponentTranslation("message.combat_drones.fighter.no_flares"), true);
+                Feedback.deny(requester);
                 emptyFeedbackCooldown = 20;
             }
             return false;

@@ -52,6 +52,11 @@ public class PlannerOpenPacket implements IMessage {
         public boolean switchingToSecondary;
         /** Dual-mode aircraft: seconds remaining in the active switch. */
         public float modeSwitchSecondsLeft;
+        /** Flare dispenser reload: ticks left and the whole cooldown's length (0 = ready). */
+        public int flareCooldownTicks;
+        public int flareCooldownLength;
+        /** Client: when the flares are ready again, by {@link System#currentTimeMillis()}. */
+        public long flareReadyMillis;
 
         void write(ByteBuf buf) {
             buf.writeInt(entityId);
@@ -81,6 +86,14 @@ public class PlannerOpenPacket implements IMessage {
             buf.writeBoolean(modeSwitching);
             buf.writeBoolean(switchingToSecondary);
             buf.writeFloat(modeSwitchSecondsLeft);
+            buf.writeInt(flareCooldownTicks);
+            buf.writeInt(flareCooldownLength);
+        }
+
+        /** Client: share of the flare reload done, 1 when ready. */
+        public float flareReadiness() {
+            long left = flareReadyMillis - System.currentTimeMillis();
+            return left <= 0 || flareCooldownLength <= 0 ? 1 : 1 - Math.min(1, left / (flareCooldownLength * 50F));
         }
 
         public boolean isGrounded() {
@@ -122,6 +135,9 @@ public class PlannerOpenPacket implements IMessage {
             view.modeSwitching = buf.readBoolean();
             view.switchingToSecondary = buf.readBoolean();
             view.modeSwitchSecondsLeft = buf.readFloat();
+            view.flareCooldownTicks = buf.readInt();
+            view.flareCooldownLength = buf.readInt();
+            view.flareReadyMillis = System.currentTimeMillis() + view.flareCooldownTicks * 50L;
             return view;
         }
     }

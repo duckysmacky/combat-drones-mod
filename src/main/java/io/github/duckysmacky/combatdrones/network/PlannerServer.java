@@ -10,6 +10,7 @@ import io.github.duckysmacky.combatdrones.entity.RemoteSessions;
 import io.github.duckysmacky.combatdrones.physics.Route;
 import io.github.duckysmacky.combatdrones.physics.RouteValidator;
 import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.Loadout;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -126,6 +127,8 @@ public final class PlannerServer {
             view.modeSwitching = unit.isModeSwitching();
             view.switchingToSecondary = unit.isSwitchingToSecondary();
             view.modeSwitchSecondsLeft = unit.getModeSwitchSecondsLeft(0);
+            view.flareCooldownTicks = unit.getCooldownTicks(Loadout.FLARES);
+            view.flareCooldownLength = unit.getCooldownLength(Loadout.FLARES);
             packet.units.add(view);
         }
         ModNetwork.CHANNEL.sendTo(packet, player);

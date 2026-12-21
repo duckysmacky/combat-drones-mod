@@ -166,7 +166,9 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     private boolean manualTrigger;
     private boolean manualFree;
     private boolean manualBoost;
-    private boolean manualFlare;
+    /** Who asked for flares since the last tick (they get the "no flares left" feedback), or null. */
+    @Nullable
+    private EntityPlayerMP flareRequester;
     /** Bomber: the pilot is at the bombsight, so the plane holds the heading and height it had when they sat down. */
     private boolean manualSight;
     private boolean sightHolding;
@@ -209,6 +211,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     @Nullable
     private EntityPlayerMP seekerWarned;
     private boolean seekerWarnedLocked;
+    private int seekerWarnedVehicle = -1;
     private int noLockFeedbackCooldown;
     /** Reusable countermeasure flare dispenser (active on any plane carrying a FLARE_POD station). */
     private final FlareDispenser flares = new FlareDispenser();
@@ -619,6 +622,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     /** Server tick of a unit with a known type: route autopilot or manual flight, fuel, movement and collisions. */
     protected void serverUpdate(DroneType type) {
         if (takingOff && !isDisabled()) {
+            flareRequester = null;
             takeoffRoll(type);
             return;
         }
@@ -665,11 +669,9 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         FixedWingFlight.Controls controls = manualControls(type, params, boosting);
         boolean handFlown = controls != null;
         gunnerFire(type);
-        if (manualFlare) {
-            manualFlare = false;
-            if (RemoteSessions.sessionPlayerOf(this) != null) {
-                flares.trigger(this, type);
-            }
+        if (flareRequester != null) {
+            flares.trigger(this, type, flareRequester);
+            flareRequester = null;
         }
         flares.tick(this, new Vec3d(flight.velocity.x, flight.velocity.y, flight.velocity.z));
         dataManager.set(DISPENSING_FLARES, flares.isDispensing());
@@ -1019,7 +1021,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
             manualPitch = 0;
             manualRoll = 0;
             manualTrigger = false;
-            manualFlare = false;
+            flareRequester = null;
         }
         tickAirSeeker(type);
         boolean inBombSight = type.isBomber() && isSecondaryMode();
@@ -1172,7 +1174,12 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         return length <= 0 || remaining <= 0 ? 0 : Math.min(1, remaining / (float) length);
     }
 
-    /** Client: the length of {@code station}'s last cooldown, in ticks. */
+    /** Server: whole ticks until {@code station} can fire again. */
+    public int getCooldownTicks(int station) {
+        return Math.max(0, (int) Math.ceil(weaponCooldown[station]));
+    }
+
+    /** The length of {@code station}'s last cooldown, in ticks. */
     public int getCooldownLength(int station) {
         return dataManager.get(COOLDOWN_LENGTH.get(station));
     }
@@ -1204,6 +1211,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
 
     private void stopFlareProgram() {
         flares.stop();
+        flareRequester = null;
         if (dataManager.get(DISPENSING_FLARES)) {
             dataManager.set(DISPENSING_FLARES, false);
         }
@@ -1264,14 +1272,18 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         Entity entity = targetId >= 0 && ModConfig.airMissileWarnTarget ? world.getEntityByID(targetId) : null;
         EntityPlayerMP warnee = entity == null ? null : StingerServer.warneeOf(entity);
         boolean locked = airSeeker.isLocked();
-        if (seekerWarned != null && (seekerWarned != warnee || seekerWarnedLocked != locked) && !seekerWarned.hasDisconnected()) {
-            ModNetwork.CHANNEL.sendTo(new LockWarningPacket(seekerWarnedLocked, 0, LockWarningPacket.STINGER), seekerWarned);
+        int vehicleId = warnee == null ? -1 : entity.getEntityId();
+        if (seekerWarned != null && (seekerWarned != warnee || seekerWarnedLocked != locked || seekerWarnedVehicle != vehicleId)
+                && !seekerWarned.hasDisconnected()) {
+            ModNetwork.CHANNEL.sendTo(LockWarningPacket.ended(seekerWarnedLocked, LockWarningPacket.STINGER, seekerWarnedVehicle, getEntityId()), seekerWarned);
         }
-        if (warnee != null && (warnee != seekerWarned || locked != seekerWarnedLocked || warnee.ticksExisted % SEEKER_WARNING_INTERVAL == 0)) {
-            ModNetwork.CHANNEL.sendTo(new LockWarningPacket(locked, locked ? SEEKER_LOCKED_WARN_SECONDS : progress, LockWarningPacket.STINGER), warnee);
+        if (warnee != null && (warnee != seekerWarned || locked != seekerWarnedLocked || vehicleId != seekerWarnedVehicle
+                || warnee.ticksExisted % SEEKER_WARNING_INTERVAL == 0)) {
+            ModNetwork.CHANNEL.sendTo(new LockWarningPacket(locked, locked ? SEEKER_LOCKED_WARN_SECONDS : progress, LockWarningPacket.STINGER, entity, getEntityId()), warnee);
         }
         seekerWarned = warnee;
         seekerWarnedLocked = locked;
+        seekerWarnedVehicle = vehicleId;
     }
 
     /** Hostile flying aircraft, active SAM Launcher, or active EMP Field Station not screened by nearby flares. */
@@ -1320,14 +1332,20 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         manualFree = free;
         manualBoost = boost;
         manualSight = sight;
-        manualFlare |= flare;
+        if (flare) {
+            flareRequester = sender;
+        }
         manualInputTick = world.getTotalWorldTime();
     }
 
-    /** Server: a flare press from whoever is in this unit's session, flying it or just watching. */
+    /**
+     * Server: a flare press from whoever is in this unit's session (flying it or just watching), or from its owner on
+     * the Mission Planner.
+     */
     public void requestFlares(EntityPlayerMP sender) {
-        if (RemoteSessions.sessionPlayerOf(this) == sender) {
-            manualFlare = true;
+        if (RemoteSessions.sessionPlayerOf(this) == sender
+                || sender.getUniqueID().equals(getOwner()) && RemoteSessions.isHoldingPlanner(sender)) {
+            flareRequester = sender;
         }
     }
 
@@ -1349,7 +1367,9 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
                 && target.squareDistanceTo(posX, posY, posZ) <= GUNNER_AIM_RANGE * GUNNER_AIM_RANGE;
         gunnerTarget = targetValid ? target : null;
         gunnerTrigger = trigger;
-        manualFlare |= flare;
+        if (flare) {
+            flareRequester = sender;
+        }
         gunnerInputTick = world.getTotalWorldTime();
         boolean validStation = station >= 0 && station < Loadout.STATIONS && type.getWeapon(station) != DroneType.WeaponType.NONE
                 && !type.getWeapon(station).isCountermeasure();

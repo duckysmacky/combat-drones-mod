@@ -60,6 +60,7 @@ public final class StingerServer {
         @Nullable
         EntityPlayerMP warned;
         boolean warnedLocked;
+        int warnedVehicle = -1;
     }
 
     private static final Map<UUID, State> STATES = new HashMap<>();
@@ -100,7 +101,7 @@ public final class StingerServer {
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         State state = STATES.remove(event.player.getUniqueID());
         if (state != null) {
-            warn(state, null, false, 0);
+            warn(state, event.player.getEntityId(), null, false, 0);
         }
     }
 
@@ -110,7 +111,7 @@ public final class StingerServer {
         if (state.reloading > 0) {
             LauncherReload.cancel(player, (ItemStinger) ModContent.stinger);
         }
-        warn(state, null, false, 0);
+        warn(state, player.getEntityId(), null, false, 0);
         if (state.sentTarget >= 0 || state.sentProgress > 0) {
             ModNetwork.CHANNEL.sendTo(new StingerStatePacket(-1, 0), player);
         }
@@ -161,29 +162,34 @@ public final class StingerServer {
             ModNetwork.CHANNEL.sendTo(new StingerStatePacket(target, progress), player);
         }
         Entity entity = target >= 0 && ModConfig.stingerWarnTarget ? player.world.getEntityByID(target) : null;
-        warn(state, entity == null ? null : warneeOf(entity), state.locked >= 0, progress);
+        warn(state, player.getEntityId(), entity, state.locked >= 0, progress);
     }
 
     /**
      * Keeps the player whose aircraft is being sought or locked told, every few ticks, and tells the last one when it
      * stops.
      */
-    private static void warn(State state, @Nullable EntityPlayerMP warnee, boolean locked, float progress) {
-        if (state.warned != null && (state.warned != warnee || state.warnedLocked != locked) && !state.warned.hasDisconnected()) {
-            ModNetwork.CHANNEL.sendTo(new LockWarningPacket(state.warnedLocked, 0, LockWarningPacket.STINGER), state.warned);
+    private static void warn(State state, int launcherId, @Nullable Entity vehicle, boolean locked, float progress) {
+        EntityPlayerMP warnee = vehicle == null ? null : warneeOf(vehicle);
+        int vehicleId = warnee == null ? -1 : vehicle.getEntityId();
+        if (state.warned != null && (state.warned != warnee || state.warnedLocked != locked || state.warnedVehicle != vehicleId)
+                && !state.warned.hasDisconnected()) {
+            ModNetwork.CHANNEL.sendTo(LockWarningPacket.ended(state.warnedLocked, LockWarningPacket.STINGER, state.warnedVehicle, launcherId), state.warned);
         }
-        if (warnee != null && (warnee != state.warned || locked != state.warnedLocked || warnee.ticksExisted % WARNING_INTERVAL_TICKS == 0)) {
-            ModNetwork.CHANNEL.sendTo(new LockWarningPacket(locked, locked ? LOCKED_WARNING_SECONDS : progress, LockWarningPacket.STINGER), warnee);
+        if (warnee != null && (warnee != state.warned || locked != state.warnedLocked || vehicleId != state.warnedVehicle
+                || warnee.ticksExisted % WARNING_INTERVAL_TICKS == 0)) {
+            ModNetwork.CHANNEL.sendTo(new LockWarningPacket(locked, locked ? LOCKED_WARNING_SECONDS : progress, LockWarningPacket.STINGER, vehicle, launcherId), warnee);
         }
         state.warned = warnee;
         state.warnedLocked = locked;
+        state.warnedVehicle = vehicleId;
     }
 
-    /** A missile in flight keeps its target's warning up. */
-    static void warnInbound(Entity target) {
+    /** A missile in flight keeps its target's warning up, under the launcher that fired it. */
+    static void warnInbound(Entity target, Entity launcher) {
         EntityPlayerMP warnee = ModConfig.stingerWarnTarget ? warneeOf(target) : null;
         if (warnee != null) {
-            ModNetwork.CHANNEL.sendTo(new LockWarningPacket(true, LOCKED_WARNING_SECONDS, LockWarningPacket.STINGER), warnee);
+            ModNetwork.CHANNEL.sendTo(new LockWarningPacket(true, LOCKED_WARNING_SECONDS, LockWarningPacket.STINGER, target, launcher.getEntityId()), warnee);
         }
     }
 

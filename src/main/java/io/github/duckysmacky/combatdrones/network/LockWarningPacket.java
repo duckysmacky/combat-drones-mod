@@ -1,8 +1,12 @@
 package io.github.duckysmacky.combatdrones.network;
 
 import io.github.duckysmacky.combatdrones.client.ClientPacketHandlers;
+import io.github.duckysmacky.combatdrones.entity.LockOnCarrier;
+import io.github.duckysmacky.combatdrones.type.DroneType;
 import io.netty.buffer.ByteBuf;
+import net.minecraft.entity.Entity;
 import net.minecraftforge.fml.common.FMLCommonHandler;
+import net.minecraftforge.fml.common.network.ByteBufUtils;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
@@ -10,7 +14,9 @@ import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 /**
  * Server to a player a Recon UAV or Recon Drone is after, or whose aircraft a Stinger is ({@code source}). {@code locked} false: a
  * lock-on on them is building ({@code value} = progress 0..1, 0 = it stopped). {@code locked} true: they're locked on
- * ({@code value} = seconds left, 0 = it ended). Never says who.
+ * ({@code value} = seconds left, 0 = it ended). Never says who. Warnings about one of their aircraft carry its entity
+ * id and type id ({@code vehicleId} -1 and an empty type when the warning is about the player themself), plus the
+ * launcher's entity id so two launchers on one aircraft stay two warnings.
  */
 public class LockWarningPacket implements IMessage {
     public static final int UAV = 0;
@@ -22,6 +28,9 @@ public class LockWarningPacket implements IMessage {
     private boolean locked;
     private float value;
     private int source;
+    private int vehicleId = -1;
+    private String vehicleType = "";
+    private int launcherId = -1;
 
     public LockWarningPacket() {
     }
@@ -36,6 +45,23 @@ public class LockWarningPacket implements IMessage {
         this.source = source;
     }
 
+    /** A warning about {@code vehicle}, one of the player's aircraft, from the launcher {@code launcherId}. */
+    public LockWarningPacket(boolean locked, float value, int source, Entity vehicle, int launcherId) {
+        this(locked, value, source);
+        this.vehicleId = vehicle.getEntityId();
+        this.launcherId = launcherId;
+        DroneType type = vehicle instanceof LockOnCarrier ? ((LockOnCarrier) vehicle).getDroneType() : null;
+        this.vehicleType = type == null ? "" : type.getId();
+    }
+
+    /** The end of {@code launcherId}'s warning about the vehicle {@code vehicleId}. */
+    public static LockWarningPacket ended(boolean locked, int source, int vehicleId, int launcherId) {
+        LockWarningPacket packet = new LockWarningPacket(locked, 0, source);
+        packet.vehicleId = vehicleId;
+        packet.launcherId = launcherId;
+        return packet;
+    }
+
     public int getSource() {
         return source;
     }
@@ -48,11 +74,26 @@ public class LockWarningPacket implements IMessage {
         return value;
     }
 
+    public int getVehicleId() {
+        return vehicleId;
+    }
+
+    public String getVehicleType() {
+        return vehicleType;
+    }
+
+    public int getLauncherId() {
+        return launcherId;
+    }
+
     @Override
     public void fromBytes(ByteBuf buf) {
         locked = buf.readBoolean();
         value = buf.readFloat();
         source = buf.readByte();
+        vehicleId = buf.readInt();
+        vehicleType = ByteBufUtils.readUTF8String(buf);
+        launcherId = buf.readInt();
     }
 
     @Override
@@ -60,6 +101,9 @@ public class LockWarningPacket implements IMessage {
         buf.writeBoolean(locked);
         buf.writeFloat(value);
         buf.writeByte(source);
+        buf.writeInt(vehicleId);
+        ByteBufUtils.writeUTF8String(buf, vehicleType);
+        buf.writeInt(launcherId);
     }
 
     public static class Handler implements IMessageHandler<LockWarningPacket, IMessage> {

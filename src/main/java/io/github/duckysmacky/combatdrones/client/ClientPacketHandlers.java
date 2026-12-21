@@ -106,7 +106,8 @@ public final class ClientPacketHandlers {
     }
 
     public static void onLockWarning(LockWarningPacket packet) {
-        ClientIntel.setWarning(packet.isLocked(), packet.getValue(), packet.getSource());
+        ClientIntel.setWarning(packet.isLocked(), packet.getValue(), packet.getSource(), packet.getVehicleId(), packet.getVehicleType(),
+                packet.getLauncherId());
     }
 
     public static void onStingerState(StingerStatePacket packet) {

@@ -333,6 +333,7 @@ public final class ModConfig {
     public static double planeMouseSensitivity = 1.0;
     public static int maxEngineVoices = 4;
     public static int maxProjectileSounds = 6;
+    public static int maxLockWarnings = 3;
 
     /**
      * Every knob's compiled default, captured before the first load (static initializers run in source order, so
@@ -1080,6 +1081,8 @@ public final class ModConfig {
                 "How many drone/plane engines you hear at once: the nearest ones in earshot. Each takes up to 3 sound channels.");
         maxProjectileSounds = (int) defaults.number("client.maxProjectileSounds", (Integer) compiledDefault("maxProjectileSounds"), 1, 32,
                 "How many rockets, shells and bombs in flight you hear at once: the nearest ones in earshot.");
+        maxLockWarnings = (int) defaults.number("client.maxLockWarnings", (Integer) compiledDefault("maxLockWarnings"), 1, 10,
+                "How many lock-on warning banners stack down the top of the screen at once (oldest first).");
     }
 
     /** The lock-on keys of {@code table}; {@code unit} names the vehicle in their comments. */

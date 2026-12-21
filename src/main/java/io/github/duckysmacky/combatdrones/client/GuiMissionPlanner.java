@@ -1,6 +1,7 @@
 package io.github.duckysmacky.combatdrones.client;
 
 import io.github.duckysmacky.combatdrones.CombatDrones;
+import io.github.duckysmacky.combatdrones.client.hud.OsdFont;
 import io.github.duckysmacky.combatdrones.client.hud.UiSounds;
 import io.github.duckysmacky.combatdrones.client.hud.Ui;
 import io.github.duckysmacky.combatdrones.client.hud.UiButton;
@@ -9,6 +10,7 @@ import io.github.duckysmacky.combatdrones.item.ItemMissionPlanner;
 import io.github.duckysmacky.combatdrones.type.Loadout;
 import io.github.duckysmacky.combatdrones.entity.EntityLaunchRamp;
 import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
+import io.github.duckysmacky.combatdrones.network.FlarePacket;
 import io.github.duckysmacky.combatdrones.network.IntelPacket;
 import io.github.duckysmacky.combatdrones.network.ModNetwork;
 import io.github.duckysmacky.combatdrones.network.PlannerMarkPacket;
@@ -95,6 +97,9 @@ public class GuiMissionPlanner extends GuiScreen {
     private static final int BUTTON_LAUNCH_FLY = 13;
     private static final int BUTTON_RETURN = 14;
     private static final int BUTTON_MODE = 15;
+    private static final int BUTTON_FLARES = 16;
+    /** Lock-on building on a unit: its warning triangle in the list. */
+    private static final int LOCKING_COLOR = 0xFFF28C28;
     private static final int RUNWAY_COLOR = 0xC0E8E8E8;
     private static final int RUNWAY_TAKEN = 0x80808890;
     private static final int TARGET_COLOR = Ui.DANGER;
@@ -156,6 +161,7 @@ public class GuiMissionPlanner extends GuiScreen {
     private GuiButton markButton;
     private GuiButton returnButton;
     private UiButton modeButton;
+    private GuiButton flareButton;
 
     public GuiMissionPlanner(PlannerOpenPacket view) {
         this.view = view;
@@ -295,11 +301,15 @@ public class GuiMissionPlanner extends GuiScreen {
         x += fit(viewLabel) + 4;
         controlButton = addButton(new UiButton(BUTTON_CONTROL, x, y, fit(control), 20, control));
         x += fit(control) + 4;
+        // Flares sit at the row's right end; Return gives way to them
+        int flareWidth = fit(I18n.format("gui.combat_drones.planner.flares", 99, 99));
+        int flareX = mapRight - flareWidth;
+        flareButton = addButton(new UiButton(BUTTON_FLARES, flareX, y, flareWidth, 20, ""));
         String returnLabel = I18n.format("gui.combat_drones.planner.return_runway");
-        if (x + fit(returnLabel) > mapRight) {
+        if (x + fit(returnLabel) > flareX - 4) {
             returnLabel = I18n.format("gui.combat_drones.planner.return_short");
         }
-        returnButton = addButton(new UiButton(BUTTON_RETURN, x, y, Math.min(fit(returnLabel), mapRight - x), 20, returnLabel));
+        returnButton = addButton(new UiButton(BUTTON_RETURN, x, y, Math.min(fit(returnLabel), flareX - 4 - x), 20, returnLabel));
         addButton(new UiButton(BUTTON_CLOSE, width - MARGIN - 50, 5, 50, 18, I18n.format("gui.done")));
 
         int panelY = height - 26;
@@ -353,6 +363,24 @@ public class GuiMissionPlanner extends GuiScreen {
         launchFlyButton.enabled = fueled;
         returnButton.visible = !grounded && unit != null && unit.allowedTerminals.contains(Route.TerminalAction.RETURN);
         returnButton.enabled = returnButton.visible && !unit.recalling && landingRunway(unit) != null;
+
+        flareButton.visible = !grounded && unit != null && type != null && type.getStationCapacity(Loadout.FLARES) > 0;
+        if (flareButton.visible) {
+            int flares = unit.loadout.getAmmo(Loadout.FLARES);
+            flareButton.displayString = I18n.format("gui.combat_drones.planner.flares", flares, type.getStationCapacity(Loadout.FLARES));
+        }
+        updateFlareButton();
+    }
+
+    /** Per frame: the reload fills along the button, which only takes a press once it is done. */
+    private void updateFlareButton() {
+        PlannerOpenPacket.UnitView unit = currentUnit();
+        if (!flareButton.visible || unit == null) {
+            return;
+        }
+        float readiness = unit.flareReadiness();
+        ((UiButton) flareButton).progress = readiness;
+        flareButton.enabled = unit.entityId >= 0 && unit.loadout.getAmmo(Loadout.FLARES) > 0 && readiness >= 1;
     }
 
     /** Where the selected route's Return lands: the runway picked on the map, else the unit's own. */
@@ -400,6 +428,7 @@ public class GuiMissionPlanner extends GuiScreen {
         drawPanel(mouseX, mouseY);
         drawMap(mouseX, mouseY);
         drawStats();
+        updateFlareButton();
         super.drawScreen(mouseX, mouseY, partialTicks);
         if (editingRadius && !waypoints.isEmpty()) {
             drawCenteredString(fontRenderer, I18n.format("gui.combat_drones.planner.radius_hint", Math.round(previewRadius(mouseX, mouseY))),
@@ -464,8 +493,11 @@ public class GuiMissionPlanner extends GuiScreen {
                     : unit.recalling ? I18n.format("gui.combat_drones.planner.returning") + " " : "";
             // Number keys 1..9, 0 pick the first ten rows
             String prefix = (index < 10 ? (index + 1) % 10 + ". " : "") + tag;
-            String line = prefix + fontRenderer.trimStringToWidth(unitName(unit), PANEL_WIDTH - 34 - fontRenderer.getStringWidth(prefix)) + " "
-                    + percent(unit.fuelFraction) + "%";
+            ClientIntel.Warning warning = unit.isGrounded() ? null : ClientIntel.getWarning(unit.entityId);
+            // Room for the warning triangle, drawn over the gap after the prefix
+            String gap = warning != null ? "   " : "";
+            String line = prefix + gap + fontRenderer.trimStringToWidth(unitName(unit),
+                    PANEL_WIDTH - 34 - fontRenderer.getStringWidth(prefix + gap)) + " " + percent(unit.fuelFraction) + "%";
             int color = index == selectedUnit ? Ui.SELECT : unit.isGrounded() ? Ui.FRIENDLY : Ui.TEXT;
             if (index == selectedUnit) {
                 Ui.rect(MARGIN - 3, y - 2, MARGIN + PANEL_WIDTH + 3, y + ROW - 2, 0x50FBE678);
@@ -474,6 +506,9 @@ public class GuiMissionPlanner extends GuiScreen {
             Ui.rect(MARGIN, y + 8, MARGIN + (int) Math.round(PANEL_WIDTH * Math.max(0, Math.min(1, unit.fuelFraction))), y + 9,
                     unit.fuelFraction < view.minLaunchFuel ? Ui.DANGER : Ui.alpha(Ui.OK, 0.6F));
             fontRenderer.drawStringWithShadow(line, MARGIN, y - 1, color);
+            if (warning != null) {
+                drawWarningTriangle(warning, MARGIN + fontRenderer.getStringWidth(prefix) + 1, y - 1);
+            }
             y += ROW;
         }
         y += 4;
@@ -509,6 +544,14 @@ public class GuiMissionPlanner extends GuiScreen {
             fontRenderer.drawStringWithShadow(line, MARGIN, y - 1, color);
             y += ROW;
         }
+    }
+
+    /** Pulsing orange while a lock-on builds on the unit, faster red once it holds or a missile is on its way. */
+    private static void drawWarningTriangle(ClientIntel.Warning warning, int x, int y) {
+        boolean locked = warning.getLockedMillisLeft() > 0;
+        double hertz = locked ? 3 : 1.5;
+        float pulse = 0.5F + 0.5F * (float) Math.sin(Minecraft.getSystemTime() / 1000.0 * Math.PI * 2 * hertz);
+        OsdFont.icon(OsdFont.Icon.WARNING, x, y, Ui.alpha(locked ? Ui.DANGER : LOCKING_COLOR, 0.35F + 0.65F * pulse));
     }
 
     private void drawMap(int mouseX, int mouseY) {
@@ -1304,6 +1347,11 @@ public class GuiMissionPlanner extends GuiScreen {
                 PlannerOpenPacket.UnitView unit = currentUnit();
                 if (unit != null && modeButton.visible && !unit.modeSwitching) {
                     ModNetwork.CHANNEL.sendToServer(new UnitModePacket(unit.entityId, true));
+                }
+                break;
+            case BUTTON_FLARES:
+                if (currentUnit() != null) {
+                    ModNetwork.CHANNEL.sendToServer(new FlarePacket(currentUnit().entityId));
                 }
                 break;
             case BUTTON_RETURN:

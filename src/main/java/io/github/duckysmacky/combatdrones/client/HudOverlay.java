@@ -11,6 +11,7 @@ import io.github.duckysmacky.combatdrones.client.hud.Ui;
 import io.github.duckysmacky.combatdrones.client.hud.UiSounds;
 import io.github.duckysmacky.combatdrones.client.hud.UnitFeed;
 import io.github.duckysmacky.combatdrones.client.hud.Widgets;
+import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.entity.EntityCruiseMissile;
 import io.github.duckysmacky.combatdrones.entity.EntityHandFlownDrone;
 import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
@@ -31,6 +32,7 @@ import net.minecraftforge.fml.relauncher.Side;
 
 import javax.annotation.Nullable;
 import java.util.EnumSet;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -156,7 +158,12 @@ public final class HudOverlay {
             drawStrikeAlert(resolution);
             top += 38;
         }
-        if (drawLockAlert(resolution, top)) {
+        int shown = 0;
+        for (ClientIntel.Warning warning : ClientIntel.getWarnings()) {
+            if (shown++ >= ModConfig.maxLockWarnings) {
+                break;
+            }
+            drawLockAlert(resolution, top, warning);
             top += 38;
         }
         drawScannedAlert(resolution, top);
@@ -164,30 +171,27 @@ public final class HudOverlay {
 
     /**
      * A Recon UAV or Recon Drone is after this player: a blinking LOCK-ON WARNING with a filling bar while a lock-on builds, then a
-     * steady TRACKED banner with the time left while it holds. The same for a Stinger after the player's aircraft,
-     * with a MISSILE LOCK banner.
+     * steady TRACKED banner with the time left while it holds. The same for a Stinger, SAM or fighter after one of the
+     * player's aircraft, with the aircraft named and a MISSILE LOCK banner.
      */
-    private static boolean drawLockAlert(ScaledResolution resolution, int top) {
-        float building = ClientIntel.getWarningProgress();
-        long lockedMillis = ClientIntel.getLockedMillisLeft();
-        if (building <= 0 && lockedMillis <= 0) {
-            return false;
-        }
+    private static void drawLockAlert(ScaledResolution resolution, int top, ClientIntel.Warning warning) {
+        float building = warning.getProgress();
         boolean bright = Ui.blink(building > 0 ? 4 : 1);
         String title;
         String sub;
-        if (ClientIntel.isStingerWarning()) {
-            // A missile launcher on this player's aircraft
-            title = I18n.format(building > 0 ? "hud.combat_drones.lock_warning" : "hud.combat_drones.missile_lock");
+        if (warning.isMissile()) {
+            String vehicle = warning.vehicleType.isEmpty() ? I18n.format("hud.combat_drones.aircraft")
+                    : I18n.format("item.combat_drones." + warning.vehicleType + ".name");
+            title = I18n.format(building > 0 ? "hud.combat_drones.lock_warning.vehicle" : "hud.combat_drones.missile_lock.vehicle",
+                    vehicle.toUpperCase(Locale.ROOT));
             sub = I18n.format(building > 0 ? "hud.combat_drones.missile_warning.sub" : "hud.combat_drones.missile_lock.sub");
         } else {
-            String drone = ClientIntel.isReconDroneWarning() ? ".recon_drone" : "";
+            String drone = warning.isReconDrone() ? ".recon_drone" : "";
             title = I18n.format(building > 0 ? "hud.combat_drones.lock_warning" : "hud.combat_drones.lock_tracked" + drone);
             sub = building > 0 ? I18n.format("hud.combat_drones.lock_warning.sub" + drone)
-                    : I18n.format("hud.combat_drones.lock_tracked.sub", Widgets.clock(lockedMillis));
+                    : I18n.format("hud.combat_drones.lock_tracked.sub", Widgets.clock(warning.getLockedMillisLeft()));
         }
         drawAlert(resolution, top, title, sub, bright, building);
-        return true;
     }
 
     /** A Pilot Detector found this player's stand-in body: a steady banner with the time its dot has left. */

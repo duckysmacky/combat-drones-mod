@@ -253,7 +253,7 @@ public class EntityRocket extends Entity implements ChunkAnchor.Holder {
                 if (age % 10 == 0 && !(chased instanceof EntityFlare)) {
                     boolean warn = getKind() == Kind.AIR_MISSILE ? ModConfig.airMissileWarnTarget : ModConfig.stingerWarnTarget;
                     if (warn) {
-                        StingerServer.warnInbound(chased);
+                        StingerServer.warnInbound(chased, shooter != null ? shooter : this);
                     }
                 }
                 motionX = steered.x;

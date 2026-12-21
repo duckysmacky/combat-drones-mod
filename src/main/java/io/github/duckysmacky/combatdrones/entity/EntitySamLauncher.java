@@ -80,6 +80,7 @@ public class EntitySamLauncher extends Entity implements Repairable {
     @Nullable
     private EntityPlayerMP warned;
     private boolean warnedLocked;
+    private int warnedVehicle = -1;
 
     /** Client: {@code ticksExisted} when it was last handled, for the settle animation. */
     public int handledAt = -100;
@@ -306,14 +307,16 @@ public class EntitySamLauncher extends Entity implements Repairable {
     /** Keeps whoever answers for the target told, every few ticks, and tells the last one when it stops. */
     private void warn(@Nullable Entity target, boolean locked, float progress) {
         EntityPlayerMP warnee = target != null && ModConfig.stingerWarnTarget ? StingerServer.warneeOf(target) : null;
-        if (warned != null && (warned != warnee || warnedLocked != locked) && !warned.hasDisconnected()) {
-            ModNetwork.CHANNEL.sendTo(new LockWarningPacket(warnedLocked, 0, LockWarningPacket.STINGER), warned);
+        int vehicleId = warnee == null ? -1 : target.getEntityId();
+        if (warned != null && (warned != warnee || warnedLocked != locked || warnedVehicle != vehicleId) && !warned.hasDisconnected()) {
+            ModNetwork.CHANNEL.sendTo(LockWarningPacket.ended(warnedLocked, LockWarningPacket.STINGER, warnedVehicle, getEntityId()), warned);
         }
-        if (warnee != null && (warnee != warned || locked != warnedLocked || ticksExisted % WARNING_INTERVAL_TICKS == 0)) {
-            ModNetwork.CHANNEL.sendTo(new LockWarningPacket(locked, locked ? LOCKED_WARNING_SECONDS : progress, LockWarningPacket.STINGER), warnee);
+        if (warnee != null && (warnee != warned || locked != warnedLocked || vehicleId != warnedVehicle || ticksExisted % WARNING_INTERVAL_TICKS == 0)) {
+            ModNetwork.CHANNEL.sendTo(new LockWarningPacket(locked, locked ? LOCKED_WARNING_SECONDS : progress, LockWarningPacket.STINGER, target, getEntityId()), warnee);
         }
         warned = warnee;
         warnedLocked = locked;
+        warnedVehicle = vehicleId;
     }
 
     @Override

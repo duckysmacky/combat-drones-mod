@@ -9,7 +9,7 @@ import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
-/** Client to server: pop flares on the unit the player is watching, for sessions with no stick or gunner input. */
+/** Client to server: pop flares on a unit, from a session with no stick or gunner input or from the Mission Planner. */
 public class FlarePacket implements IMessage {
     private int unitId;
 
