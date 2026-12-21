@@ -2,8 +2,8 @@ package io.github.duckysmacky.combatdrones.network;
 
 import io.github.duckysmacky.combatdrones.client.ClientPacketHandlers;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.util.math.Vec2f;
 import net.minecraftforge.fml.common.FMLCommonHandler;
+import net.minecraftforge.fml.common.network.ByteBufUtils;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
@@ -13,7 +13,40 @@ import java.util.List;
 
 /** A radar scan's centre, coverage and contacts relative to the centre. */
 public class RadarScanPacket implements IMessage {
-    public static final int MAX_CONTACTS = 0xFFFF;
+    public static final int MAX_CONTACTS = 4096;
+
+    public enum Affiliation {
+        OWN, TEAM, ENEMY
+    }
+
+    public static final class Contact {
+        public final float x;
+        public final float z;
+        public final float heading;
+        public final String model;
+        public final Affiliation affiliation;
+
+        public Contact(float x, float z, float heading, String model, Affiliation affiliation) {
+            this.x = x;
+            this.z = z;
+            this.heading = heading;
+            this.model = model;
+            this.affiliation = affiliation;
+        }
+
+        private static Contact read(ByteBuf buf) {
+            return new Contact(buf.readFloat(), buf.readFloat(), buf.readFloat(), ByteBufUtils.readUTF8String(buf),
+                    Affiliation.values()[buf.readUnsignedByte()]);
+        }
+
+        private void write(ByteBuf buf) {
+            buf.writeFloat(x);
+            buf.writeFloat(z);
+            buf.writeFloat(heading);
+            ByteBufUtils.writeUTF8String(buf, model);
+            buf.writeByte(affiliation.ordinal());
+        }
+    }
 
     public boolean open;
     public int dimension;
@@ -21,12 +54,12 @@ public class RadarScanPacket implements IMessage {
     public double z;
     public int size;
     public int interval;
-    public List<Vec2f> contacts;
+    public List<Contact> contacts;
 
     public RadarScanPacket() {
     }
 
-    public RadarScanPacket(boolean open, int dimension, double x, double z, int size, int interval, List<Vec2f> contacts) {
+    public RadarScanPacket(boolean open, int dimension, double x, double z, int size, int interval, List<Contact> contacts) {
         this.open = open;
         this.dimension = dimension;
         this.x = x;
@@ -51,7 +84,7 @@ public class RadarScanPacket implements IMessage {
         int count = buf.readUnsignedShort();
         contacts = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            contacts.add(new Vec2f(buf.readFloat(), buf.readFloat()));
+            contacts.add(Contact.read(buf));
         }
     }
 
@@ -64,9 +97,8 @@ public class RadarScanPacket implements IMessage {
         buf.writeShort(size);
         buf.writeShort(interval);
         buf.writeShort(contacts.size());
-        for (Vec2f contact : contacts) {
-            buf.writeFloat(contact.x);
-            buf.writeFloat(contact.y);
+        for (Contact contact : contacts) {
+            contact.write(buf);
         }
     }
 

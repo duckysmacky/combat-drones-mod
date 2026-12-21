@@ -2,6 +2,7 @@ package io.github.duckysmacky.combatdrones.client.hud;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
@@ -43,6 +44,17 @@ public final class Ui {
 
     public static void rect(int left, int top, int right, int bottom, int argb) {
         Gui.drawRect(left, top, right, bottom, argb);
+    }
+
+    public static void clip(int left, int top, int right, int bottom) {
+        Minecraft mc = Minecraft.getMinecraft();
+        int factor = new ScaledResolution(mc).getScaleFactor();
+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+        GL11.glScissor(left * factor, mc.displayHeight - bottom * factor, (right - left) * factor, (bottom - top) * factor);
+    }
+
+    public static void endClip() {
+        GL11.glDisable(GL11.GL_SCISSOR_TEST);
     }
 
     /** A one-pixel horizontal line from x0 to x1 (exclusive) with a dark outline. */

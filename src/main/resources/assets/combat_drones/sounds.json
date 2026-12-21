@@ -707,6 +707,14 @@
       "combat_drones:detector/contact"
     ]
   },
+  "radar.sweep": {
+    "subtitle": "subtitles.combat_drones.radar.sweep",
+    "sounds": ["combat_drones:radar/sweep"]
+  },
+  "radar.contact": {
+    "subtitle": "subtitles.combat_drones.radar.contact",
+    "sounds": ["combat_drones:radar/contact"]
+  },
   "emp.station_on": {
     "category": "block",
     "subtitle": "subtitles.combat_drones.emp.station_on",

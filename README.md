@@ -33,7 +33,8 @@ This mod was inspired by the [FPV Drones](https://www.curseforge.com/minecraft/m
 - **Recon and target locking**: scouts spot enemies for you and your team, and a locked target stays tracked even
   out of sight.
 - **Handheld Drone Radar**: right-click to plot nearby aircraft and missiles on a map every two seconds across a
-  256-block square by default. Low-flying planes and the Stealth Bomber stay off the map.
+  512-block square by default. Top-down models show heading, with blue markers for your vehicles, green for your
+  team's and red for enemies. Low-flying planes and the Stealth Bomber stay off the map.
 - **Counterplay**: the **Pilot Detector**, three EMP devices, the **Stinger** launcher and the **SAM Launcher**, a placed radar site that locks on to enemy aircraft and fires interceptors on its own (fly low behind cover to slip under it). A sharp turn as a missile closes in can make it fly past and lose track of you. A plane shot to 0 HP falls burning with its pilot aboard, an EMPed vehicle glides down out of control, then flies on if the EMP wears off.
 - **Lasting damage**: vehicles keep their damage when picked up or landed. Only the **Repair Tool**, a blowtorch that overheats if held on too long, patches them up.
 - **Reusable loadouts**: picked-up drones keep their battery, remaining charge and payload. Vehicles removed from a ramp or runway keep their fuel and ammo.

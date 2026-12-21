@@ -10,7 +10,6 @@ import io.github.duckysmacky.combatdrones.physics.CruiseMissileFlight;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
@@ -413,7 +412,7 @@ public class GuiMissileTablet extends GuiScreen {
         if (mc.player != null) {
             marker(mc.player.posX, mc.player.posZ, Ui.TEXT, 2);
         }
-        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        Ui.endClip();
         Ui.textCentered(I18n.format("hud.combat_drones.compass.n"), width / 2.0F + 1, mapTop + 4, Ui.TEXT);
     }
 
@@ -434,7 +433,7 @@ public class GuiMissileTablet extends GuiScreen {
         circle(buffer, mouseX, mouseY, status.steerReach * scale, 48, (color & 0xFFFFFF) | 0x70000000);
         tessellator.draw();
         endLines();
-        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        Ui.endClip();
         Gui.drawRect(mouseX, mouseY, mouseX + 1, mouseY + 1, color);
         String readout = valid ? String.format(Locale.ROOT, "%d, %d  %d m", Math.round(toWorldX(mouseX)), Math.round(toWorldZ(mouseY)),
                 Math.round(distanceFromPad(toWorldX(mouseX), toWorldZ(mouseY)))) : I18n.format("gui.combat_drones.tablet.out_of_range");
@@ -443,9 +442,7 @@ public class GuiMissileTablet extends GuiScreen {
 
     /** Line drawing over the map, clipped to it. */
     private void beginLines() {
-        int factor = new ScaledResolution(mc).getScaleFactor();
-        GL11.glEnable(GL11.GL_SCISSOR_TEST);
-        GL11.glScissor(screenLeft * factor, mc.displayHeight - screenBottom * factor, (screenRight - screenLeft) * factor, (screenBottom - mapTop) * factor);
+        Ui.clip(screenLeft, mapTop, screenRight, screenBottom);
         GlStateManager.disableTexture2D();
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,

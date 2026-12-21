@@ -4,15 +4,19 @@ import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.item.ItemDroneRadar;
 import io.github.duckysmacky.combatdrones.network.ModNetwork;
 import io.github.duckysmacky.combatdrones.network.RadarScanPacket;
+import io.github.duckysmacky.combatdrones.network.RadarScanPacket.Affiliation;
+import io.github.duckysmacky.combatdrones.network.RadarScanPacket.Contact;
 import io.github.duckysmacky.combatdrones.type.DroneType;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec2f;
+
+import javax.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.WeakHashMap;
 
 /** Server-side snapshots for the handheld radar. */
@@ -37,12 +41,16 @@ public final class DroneRadar {
 
         int size = ModConfig.radarSize;
         double half = size / 2.0;
-        List<Vec2f> contacts = new ArrayList<>();
+        List<Contact> contacts = new ArrayList<>();
         for (Entity entity : player.world.loadedEntityList) {
             double x = entity.posX - player.posX;
             double z = entity.posZ - player.posZ;
-            if (Math.abs(x) <= half && Math.abs(z) <= half && isVisible(entity)) {
-                contacts.add(new Vec2f((float) x, (float) z));
+            if (Math.abs(x) > half || Math.abs(z) > half || !entity.isEntityAlive()) {
+                continue;
+            }
+            Contact contact = contactFor(player, entity, (float) x, (float) z);
+            if (contact != null) {
+                contacts.add(contact);
                 if (contacts.size() == RadarScanPacket.MAX_CONTACTS) {
                     break;
                 }
@@ -53,15 +61,39 @@ public final class DroneRadar {
         ModNetwork.CHANNEL.sendTo(packet, player);
     }
 
-    private static boolean isVisible(Entity entity) {
-        boolean rocket = entity instanceof EntityRocket && ((EntityRocket) entity).getKind().hasRocketMotor();
-        if (!entity.isEntityAlive() || !(Emp.isVehicle(entity) || rocket)
-                || EntityRampUnit.hasRadarStealth(entity)) {
-            return false;
+    @Nullable
+    private static Contact contactFor(EntityPlayerMP player, Entity entity, float x, float z) {
+        String model;
+        float heading = entity.rotationYaw;
+        if (entity instanceof EntityRocket) {
+            EntityRocket.Kind kind = ((EntityRocket) entity).getKind();
+            if (!kind.hasRocketMotor()) {
+                return null;
+            }
+            model = kind.modelName();
+            if (entity.motionX != 0 || entity.motionZ != 0) {
+                heading = (float) Math.toDegrees(Math.atan2(-entity.motionX, entity.motionZ));
+            }
+        } else if (Emp.isVehicle(entity)) {
+            DroneType type = entity instanceof EntityRampUnit ? ((EntityRampUnit) entity).getDroneType()
+                    : ((EntityHandFlownDrone) entity).getDroneType();
+            if (type == null || type.hasRadarStealth() || fliesBelowRadar(entity, type)) {
+                return null;
+            }
+            model = type.getId();
+        } else {
+            return null;
         }
-        DroneType type = entity instanceof EntityRampUnit ? ((EntityRampUnit) entity).getDroneType() : null;
-        return type == null || type.getKind() != DroneType.Kind.PLANE
-                || entity.posY - entity.world.getHeight(new BlockPos(entity)).getY() >= ModConfig.radarMinPlaneAltitude;
+
+        UUID owner = Emp.ownerOf(entity);
+        Affiliation affiliation = player.getUniqueID().equals(owner) ? Affiliation.OWN
+                : owner != null && Teams.isTeammate(owner, player) ? Affiliation.TEAM : Affiliation.ENEMY;
+        return new Contact(x, z, heading, model, affiliation);
+    }
+
+    private static boolean fliesBelowRadar(Entity entity, DroneType type) {
+        return type.getKind() == DroneType.Kind.PLANE
+                && entity.posY - entity.world.getHeight(new BlockPos(entity)).getY() < ModConfig.radarMinPlaneAltitude;
     }
 
     private static final class Scan {

@@ -150,7 +150,7 @@ public final class ModConfig {
     public static double detectorPingIntervalSeconds = 0.0;
 
     // [drone_radar]
-    public static int radarSize = 256;
+    public static int radarSize = 512;
     public static double radarScanSeconds = 2.0;
     public static double radarMinPlaneAltitude = 10.0;
 
