@@ -31,6 +31,8 @@
   // 105 mm howitzer: few, slow, huge shells
   "tertiaryWeapon": "HOWITZER",
   "tertiaryCapacity": 8,
+  // Countermeasure flare salvos fed by Flare Cartridges
+  "flareCapacity": 10,
   // Loud on purpose: everyone below should know it's overhead
   "motorSoundRange": 256,
   // Engine loops by distance (fractions of motorSoundRange): close, mid, far

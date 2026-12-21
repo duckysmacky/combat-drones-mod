@@ -888,7 +888,7 @@ public final class ModConfig {
             flareDecoyChance = defaults.number("flares.decoyChance", flareDecoyChance, 0, 1,
                     "Probability each individual flare decoys a passing homing missile (rolled once per missile per flare).");
             flareBreakLock = defaults.get("flares.breakLock", flareBreakLock,
-                    "Popping flares also breaks active Stinger, SAM, and fighter seeker locks on the aircraft.");
+                    "Popping flares breaks active Stinger, SAM and fighter seeker locks on the aircraft, and missiles already chasing it lose track.");
 
             roundsPerRifleItem = (int) defaults.number("weapons.roundsPerRifleItem", roundsPerRifleItem, 1, 256,
                     "Gun rounds one Rifle Rounds item loads into a Spitfire's belt.");
@@ -1024,8 +1024,9 @@ public final class ModConfig {
                     + "Interceptor Missiles. Never targets players. Lock warnings follow stinger.warnTarget.");
             defaults.comment("air_missile", "Sidewinder Air-to-Air / SEAD Missile: fired from fighter jets at locked hostile aircraft, "
                     + "SAM Launchers, and active EMP Field Stations. Hardened against EMP fields.");
-            defaults.comment("flares", "Countermeasure Flares: deployed from aircraft with a flare pod to decoy incoming homing missiles "
-                    + "(Stinger, SAM Interceptor, Sidewinder) and disrupt active radar/IR locks.");
+            defaults.comment("flares", "Countermeasure Flares: deployed from any plane carrying them to decoy incoming homing missiles "
+                    + "(Stinger, SAM Interceptor, Sidewinder) and disrupt active radar/IR locks. How many each plane holds is its "
+                    + "flareCapacity in [drones.<type>].");
             defaults.comment("weapons", "Armed plane weapons, fired only under manual control.");
             defaults.comment("gunship", "Gunship dual-mode settings (Flight mode vs Gunner mode).");
             defaults.comment("bomber", "Stealth Bomber dual-mode and thruster boost settings (Flight mode vs Bombsight mode).");

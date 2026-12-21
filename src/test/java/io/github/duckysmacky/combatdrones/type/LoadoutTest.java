@@ -76,15 +76,18 @@ class LoadoutTest {
     }
 
     @Test
-    void flarePodCanBeEquippedOnAnyPlane() {
-        DroneType bomberWithFlares = DroneType.parse("test_bomber", new StringReader("{"
+    void flaresHaveTheirOwnStation() {
+        String bomber = "{"
                 + "\"category\": \"RAMP_AUTOPILOT\", \"maxSpeed\": 0.8, \"acceleration\": 0.04, \"batteryOrFuelCapacity\": 7200,"
                 + "\"drainRatePerTick\": 1, \"maxHP\": 200, \"defaultCruiseAltitude\": 80, \"controlScheme\": \"STICK\","
-                + "\"weaponType\": \"BOMB_BAY\", \"payloadCapacity\": 48,"
-                + "\"secondaryWeapon\": \"FLARE_POD\", \"secondaryCapacity\": 5}"));
+                + "\"weaponType\": \"BOMB_BAY\", \"payloadCapacity\": 48";
+        DroneType bomberWithFlares = DroneType.parse("test_bomber", new StringReader(bomber + ", \"flareCapacity\": 5}"));
         Loadout loadout = new Loadout();
-        assertEquals(1, bomberWithFlares.stationOf(DroneType.WeaponType.FLARE_POD));
-        assertEquals(5, loadout.capacity(bomberWithFlares, 1));
-        assertTrue(bomberWithFlares.getWeapon(1).isCountermeasure());
+        assertEquals(Loadout.FLARES, bomberWithFlares.stationOf(DroneType.WeaponType.FLARE_POD));
+        assertEquals(5, loadout.capacity(bomberWithFlares, Loadout.FLARES));
+        assertTrue(bomberWithFlares.getWeapon(Loadout.FLARES).isCountermeasure());
+
+        assertThrows(IllegalArgumentException.class, () -> DroneType.parse("test_bomber",
+                new StringReader(bomber + ", \"secondaryWeapon\": \"FLARE_POD\", \"secondaryCapacity\": 5}")));
     }
 }

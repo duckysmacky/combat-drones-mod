@@ -13,9 +13,8 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Reusable countermeasure flare dispenser for any aircraft carrying a {@link DroneType.WeaponType#FLARE_POD} station.
- * Adding {@code FLARE_POD} to any plane's JSON automatically enables runway loading, 3-second multi-burst dispensing,
- * audio/smoke effects, HUD readouts, and missile decoy behavior with no per-plane code.
+ * Countermeasure flare dispenser for any plane with a 'flareCapacity' (the {@link DroneType.WeaponType#FLARE_POD}
+ * station): runway loading, multi-burst dispensing, effects, HUD readouts and missile decoys need no per-plane code.
  */
 final class FlareDispenser {
     private int programTicks;
@@ -39,7 +38,7 @@ final class FlareDispenser {
         Loadout loadout = unit.getLoadout();
         if (loadout.getAmmo(station) <= 0) {
             if (emptyFeedbackCooldown <= 0) {
-                EntityPlayerMP controller = RemoteSessions.controllerOf(unit);
+                EntityPlayerMP controller = RemoteSessions.sessionPlayerOf(unit);
                 if (controller != null) {
                     controller.sendStatusMessage(new TextComponentTranslation("message.combat_drones.fighter.no_flares"), true);
                     Feedback.deny(controller);
@@ -56,6 +55,10 @@ final class FlareDispenser {
         // Cooldown is measured between flare usages, at least the duration of the active burst itself
         double cooldownTicks = Math.max(programTicks, ModConfig.flareCooldownSeconds * 20);
         unit.beginStationCooldown(station, cooldownTicks);
+
+        if (ModConfig.flareBreakLock) {
+            EntityRocket.breakLocksOn(unit);
+        }
         return true;
     }
 

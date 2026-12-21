@@ -178,6 +178,14 @@ public class EntityRocket extends Entity implements ChunkAnchor.Holder {
         return dataManager.get(EMPED);
     }
 
+    /** Server: every guided missile chasing {@code target} loses it and flies on unguided. */
+    public static void breakLocksOn(Entity target) {
+        for (EntityRocket rocket : target.world.getEntities(EntityRocket.class, rocket -> rocket != null && rocket.target == target)) {
+            rocket.target = null;
+            rocket.guidance = null;
+        }
+    }
+
     /** Server: knocked out by an EMP for good: it stops homing and falls until it hits something. */
     public void empDisable() {
         target = null;

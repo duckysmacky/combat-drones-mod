@@ -22,6 +22,8 @@
   "armed": false,
   // Sweeps for enemies in line of sight and marks them on the owner's Mission Planner; its camera can lock targets
   "sensor": true,
+  // Countermeasure flare salvos fed by Flare Cartridges
+  "flareCapacity": 1,
   "motorSoundRange": 128,
   // Engine loops by distance (fractions of motorSoundRange): close, mid, far
   "sound": {

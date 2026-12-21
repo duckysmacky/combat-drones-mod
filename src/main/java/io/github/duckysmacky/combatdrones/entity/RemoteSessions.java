@@ -348,6 +348,13 @@ public final class RemoteSessions {
         return session != null && session.control && !session.drone ? session.player : null;
     }
 
+    /** The player in {@code unit}'s session, flying it or just watching, or null. */
+    @Nullable
+    public static EntityPlayerMP sessionPlayerOf(EntityRampUnit unit) {
+        Session session = sessionOf(unit);
+        return session != null && !session.drone ? session.player : null;
+    }
+
     @Nullable
     private static Session sessionOf(Entity unit) {
         for (Session session : SESSIONS.values()) {

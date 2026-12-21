@@ -110,6 +110,8 @@ public final class DroneType {
     /** Optional third weapon station (the gunship's howitzer) and the rounds it holds. */
     private WeaponType tertiaryWeapon = WeaponType.NONE;
     private int tertiaryCapacity;
+    /** Flare Cartridges the countermeasure dispenser holds (its own station, see {@link Loadout#FLARES}); 0 = none. */
+    private int flareCapacity;
     /** Ticks between rockets for this type's rocket pod; 0 = the global [weapons] rocketCooldownTicks. */
     private double rocketCooldownTicks;
     /** Detonates on any collision (racer family). */
@@ -161,6 +163,7 @@ public final class DroneType {
                             && category != Category.RAMP_AUTOPILOT)
                     || (name.equals("secondaryCapacity") && secondaryWeapon == WeaponType.NONE)
                     || (name.equals("tertiaryCapacity") && tertiaryWeapon == WeaponType.NONE)
+                    || (name.equals("flareCapacity") && category != Category.RAMP_AUTOPILOT)
                     || (name.equals("rocketCooldownTicks") && stationOf(WeaponType.ROCKET_POD) < 0)) {
                 continue;
             }
@@ -199,6 +202,10 @@ public final class DroneType {
         require(tertiaryWeapon == WeaponType.NONE || (tertiaryCapacity > 0 && secondaryWeapon != WeaponType.NONE
                         && tertiaryWeapon != weaponType && tertiaryWeapon != secondaryWeapon),
                 "a 'tertiaryWeapon' needs 'tertiaryCapacity' > 0, a secondary weapon, and must differ from both");
+        require(weaponType != WeaponType.FLARE_POD && secondaryWeapon != WeaponType.FLARE_POD && tertiaryWeapon != WeaponType.FLARE_POD,
+                "flares go in 'flareCapacity', not a weapon station");
+        require(flareCapacity >= 0, "'flareCapacity' must be >= 0");
+        require(flareCapacity == 0 || category == Category.RAMP_AUTOPILOT, "only ramp-launched types can carry flares");
         require(maxSpeed > 0, "'maxSpeed' must be > 0");
         require(acceleration > 0, "'acceleration' must be > 0");
         require(batteryOrFuelCapacity > 0, "'batteryOrFuelCapacity' must be > 0");
@@ -391,7 +398,7 @@ public final class DroneType {
         return rocketCooldownTicks;
     }
 
-    /** The weapon on {@code station} (0 = primary, 1 = secondary, 2 = tertiary), or NONE. */
+    /** The weapon on {@code station} (0 = primary, 1 = secondary, 2 = tertiary, 3 = flares), or NONE. */
     public WeaponType getWeapon(int station) {
         switch (station) {
             case 0:
@@ -400,6 +407,8 @@ public final class DroneType {
                 return secondaryWeapon;
             case 2:
                 return tertiaryWeapon;
+            case Loadout.FLARES:
+                return flareCapacity > 0 ? WeaponType.FLARE_POD : WeaponType.NONE;
             default:
                 return WeaponType.NONE;
         }
@@ -414,6 +423,8 @@ public final class DroneType {
                 return secondaryCapacity;
             case 2:
                 return tertiaryCapacity;
+            case Loadout.FLARES:
+                return flareCapacity;
             default:
                 return 0;
         }

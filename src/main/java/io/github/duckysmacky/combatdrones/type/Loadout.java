@@ -5,8 +5,10 @@ package io.github.duckysmacky.combatdrones.type;
  * rocket pod holds (one size at a time). Travels between the unit's item, its ramp and the flying unit.
  */
 public final class Loadout {
-    /** Weapon stations per airframe: the primary weapon and optional secondary and tertiary ones. */
-    public static final int STATIONS = 3;
+    /** Stations per airframe: the primary weapon, optional secondary and tertiary ones, and the flare dispenser. */
+    public static final int STATIONS = 4;
+    /** The countermeasure flare dispenser's station, present on any type with a 'flareCapacity'. */
+    public static final int FLARES = 3;
 
     private final int[] ammo = new int[STATIONS];
     private RocketType rocketKind = RocketType.LIGHT;

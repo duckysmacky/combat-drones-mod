@@ -99,6 +99,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     private static final DataParameter<Integer> AMMO = EntityDataManager.createKey(EntityRampUnit.class, DataSerializers.VARINT);
     private static final DataParameter<Integer> AMMO_SECONDARY = EntityDataManager.createKey(EntityRampUnit.class, DataSerializers.VARINT);
     private static final DataParameter<Integer> AMMO_TERTIARY = EntityDataManager.createKey(EntityRampUnit.class, DataSerializers.VARINT);
+    private static final DataParameter<Integer> AMMO_FLARES = EntityDataManager.createKey(EntityRampUnit.class, DataSerializers.VARINT);
     private static final DataParameter<Integer> ROCKET_KIND = EntityDataManager.createKey(EntityRampUnit.class, DataSerializers.VARINT);
     private static final DataParameter<Integer> BOMB_KIND = EntityDataManager.createKey(EntityRampUnit.class, DataSerializers.VARINT);
     /** Weapon station the gunner (or stick-flown multi-weapon fighter) has selected. */
@@ -280,6 +281,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         dataManager.register(AMMO, 0);
         dataManager.register(AMMO_SECONDARY, 0);
         dataManager.register(AMMO_TERTIARY, 0);
+        dataManager.register(AMMO_FLARES, 0);
         dataManager.register(ROCKET_KIND, 0);
         dataManager.register(BOMB_KIND, 0);
         dataManager.register(STATION, 0);
@@ -344,6 +346,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         loadout.setAmmo(0, dataManager.get(AMMO));
         loadout.setAmmo(1, dataManager.get(AMMO_SECONDARY));
         loadout.setAmmo(2, dataManager.get(AMMO_TERTIARY));
+        loadout.setAmmo(Loadout.FLARES, dataManager.get(AMMO_FLARES));
         loadout.setRocketKind(RocketType.byIndex(dataManager.get(ROCKET_KIND)));
         loadout.setBombKind(AerialBombType.byIndex(dataManager.get(BOMB_KIND)));
         return loadout;
@@ -516,6 +519,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         dataManager.set(AMMO, loadout.getAmmo(0));
         dataManager.set(AMMO_SECONDARY, loadout.getAmmo(1));
         dataManager.set(AMMO_TERTIARY, loadout.getAmmo(2));
+        dataManager.set(AMMO_FLARES, loadout.getAmmo(Loadout.FLARES));
         dataManager.set(ROCKET_KIND, loadout.getRocketKind().ordinal());
         dataManager.set(BOMB_KIND, loadout.getBombKind().ordinal());
     }
@@ -663,7 +667,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         gunnerFire(type);
         if (manualFlare) {
             manualFlare = false;
-            if (RemoteSessions.controllerOf(this) != null) {
+            if (RemoteSessions.sessionPlayerOf(this) != null) {
                 flares.trigger(this, type);
             }
         }
@@ -1007,7 +1011,6 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         boolean bomberSwitching = type.isBomber() && isModeSwitching();
         if ((scheme != DroneType.ControlScheme.STICK && !dualFlight) || bomberSwitching || RemoteSessions.controllerOf(this) == null) {
             sightHolding = false;
-            manualFlare = false;
             clearAirSeeker();
             return null;
         }
@@ -1319,6 +1322,13 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         manualSight = sight;
         manualFlare |= flare;
         manualInputTick = world.getTotalWorldTime();
+    }
+
+    /** Server: a flare press from whoever is in this unit's session, flying it or just watching. */
+    public void requestFlares(EntityPlayerMP sender) {
+        if (RemoteSessions.sessionPlayerOf(this) == sender) {
+            manualFlare = true;
+        }
     }
 
     /**

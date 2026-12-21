@@ -29,8 +29,7 @@
   "secondaryWeapon": "GUN_MOUNT",
   "secondaryCapacity": 400,
   // Countermeasure flare salvos fed by Flare Cartridges (each triggers a continuous multi-burst flare program)
-  "tertiaryWeapon": "FLARE_POD",
-  "tertiaryCapacity": 5,
+  "flareCapacity": 5,
   "afterburner": true,
   "motorSoundRange": 220,
   // Jet turbine loops by distance (fractions of motorSoundRange): close, mid, far

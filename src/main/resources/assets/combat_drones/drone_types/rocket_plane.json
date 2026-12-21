@@ -18,6 +18,8 @@
   "pitchAgility": 1.25,
   "controlScheme": "STICK",
   "weaponType": "ROCKET_POD",
+  // Countermeasure flare salvos fed by Flare Cartridges
+  "flareCapacity": 3,
   "motorSoundRange": 160,
   // Engine loops by distance (fractions of motorSoundRange): close, mid, far
   "sound": {

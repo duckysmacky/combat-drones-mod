@@ -23,6 +23,8 @@
   "agility": 0.5,
   "controlScheme": "STICK",
   "weaponType": "BOMB_BAY",
+  // Countermeasure flare salvos fed by Flare Cartridges
+  "flareCapacity": 8,
   // Quieter than the Gunship: the falling bombs' whistle is the warning
   "motorSoundRange": 160,
   // Engine loops by distance (fractions of motorSoundRange): close, mid, far

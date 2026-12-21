@@ -44,6 +44,7 @@ public class ItemDrone extends Item {
     private static final String TAG_AMMO = "Ammo";
     private static final String TAG_AMMO_SECONDARY = "Ammo2";
     private static final String TAG_AMMO_TERTIARY = "Ammo3";
+    private static final String TAG_FLARES = "Flares";
     private static final String TAG_ROCKET_KIND = "RocketKind";
     private static final String TAG_BOMB_KIND = "BombKind";
     private static final String TAG_HEALTH = "Health";
@@ -100,6 +101,7 @@ public class ItemDrone extends Item {
         loadout.setAmmo(0, tag.getInteger(TAG_AMMO));
         loadout.setAmmo(1, tag.getInteger(TAG_AMMO_SECONDARY));
         loadout.setAmmo(2, tag.getInteger(TAG_AMMO_TERTIARY));
+        loadout.setAmmo(Loadout.FLARES, tag.getInteger(TAG_FLARES));
         // Missing (older saves, from before rocket sizes) reads as 0: light rockets
         loadout.setRocketKind(RocketType.byIndex(tag.getInteger(TAG_ROCKET_KIND)));
         loadout.setBombKind(AerialBombType.byIndex(tag.getInteger(TAG_BOMB_KIND)));
@@ -110,6 +112,7 @@ public class ItemDrone extends Item {
         tag.setInteger(TAG_AMMO, loadout.getAmmo(0));
         tag.setInteger(TAG_AMMO_SECONDARY, loadout.getAmmo(1));
         tag.setInteger(TAG_AMMO_TERTIARY, loadout.getAmmo(2));
+        tag.setInteger(TAG_FLARES, loadout.getAmmo(Loadout.FLARES));
         tag.setInteger(TAG_ROCKET_KIND, loadout.getRocketKind().ordinal());
         tag.setInteger(TAG_BOMB_KIND, loadout.getBombKind().ordinal());
     }

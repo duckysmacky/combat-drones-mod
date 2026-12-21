@@ -16,6 +16,8 @@
   "agility": 1.8,
   "controlScheme": "STICK",
   "weaponType": "GUN_MOUNT",
+  // Countermeasure flare salvos fed by Flare Cartridges
+  "flareCapacity": 3,
   "motorSoundRange": 160,
   // Engine loops by distance (fractions of motorSoundRange): close, mid, far
   "sound": {

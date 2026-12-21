@@ -8,6 +8,7 @@ import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
 import io.github.duckysmacky.combatdrones.entity.Raytrace;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.network.DesignatePacket;
+import io.github.duckysmacky.combatdrones.network.FlarePacket;
 import io.github.duckysmacky.combatdrones.network.GunnerInputPacket;
 import io.github.duckysmacky.combatdrones.network.ModNetwork;
 import io.github.duckysmacky.combatdrones.network.PlaneInputPacket;
@@ -431,6 +432,10 @@ public final class RemoteController {
             // Click-designate flies itself; only boost goes up each tick
             ModNetwork.CHANNEL.sendToServer(new PlaneInputPacket(unitId, 0, 0, 0, false, false, isBoostKeyDown(minecraft), false));
         }
+        // Watching (or click-designate): no input packet above carried the press
+        if (unit != null && !isMissile() && consumeFlareTrigger()) {
+            ModNetwork.CHANNEL.sendToServer(new FlarePacket(unitId));
+        }
         updateSeekerTones(minecraft, unit != null && isStickControl() && !isMissile() ? unit.getSeekerProgress() : 0);
     }
 
@@ -561,7 +566,7 @@ public final class RemoteController {
         ModNetwork.CHANNEL.sendToServer(new GunnerInputPacket(unitId, aim, target, trigger, gunnerStation, consumeFlareTrigger()));
     }
 
-    /** Consumes any pending countermeasure flare press (from C key or RMB), usable by any plane with a FLARE_POD. */
+    /** Consumes any pending countermeasure flare press (from C key or RMB), usable by any plane with flares. */
     private static boolean consumeFlareTrigger() {
         boolean flare = pendingFlare;
         pendingFlare = false;
@@ -754,9 +759,9 @@ public final class RemoteController {
                 Vec3d direction = Vec3d.fromPitchYaw(cameraPitch, cameraYaw);
                 ModNetwork.CHANNEL.sendToServer(new DesignatePacket(unitId, direction));
             }
-            // Any controllable plane with a FLARE_POD: right-click pops countermeasure flares alongside the C key
+            // Any plane with flares, flown or watched: right-click pops them alongside the C key
             DroneType type = unit == null ? null : unit.getDroneType();
-            if (event.getButton() == 1 && event.isButtonstate() && control && !isMissile()
+            if (event.getButton() == 1 && event.isButtonstate() && !isMissile()
                     && type != null && type.stationOf(DroneType.WeaponType.FLARE_POD) >= 0) {
                 pendingFlare = true;
             }

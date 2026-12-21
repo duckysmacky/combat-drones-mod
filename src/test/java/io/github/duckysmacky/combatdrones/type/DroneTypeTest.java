@@ -114,8 +114,8 @@ class DroneTypeTest {
             assertTrue(viper.hasAfterburner());
             assertEquals(DroneType.WeaponType.AIR_MISSILE, viper.getWeapon(0));
             assertEquals(DroneType.WeaponType.GUN_MOUNT, viper.getWeapon(1));
-            assertEquals(DroneType.WeaponType.FLARE_POD, viper.getWeapon(2));
-            assertTrue(viper.getWeapon(2).isCountermeasure());
+            assertEquals(DroneType.WeaponType.FLARE_POD, viper.getWeapon(Loadout.FLARES));
+            assertEquals(5, viper.getStationCapacity(Loadout.FLARES));
             assertFalse(viper.getWeapon(0).isCountermeasure());
             assertEquals(FuelType.JP8, FuelType.forUnit(viper));
         }

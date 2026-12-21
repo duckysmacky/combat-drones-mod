@@ -84,7 +84,7 @@ public final class UnitFeed {
                         healthText, healthColor);
                 break;
             case RECON:
-                recon(unit, centerX, centerY, left, right, top, bottom, heading, altitude, speed, fuelText, fuelColor, healthText, healthColor);
+                recon(unit, type, centerX, centerY, left, right, top, bottom, heading, altitude, speed, fuelText, fuelColor, healthText, healthColor);
                 break;
             case SEEKER:
                 seeker(unit, centerX, centerY, left, right, top, bottom, mode, heading, altitude, speed, fuelText, fuelColor, healthText, healthColor);
@@ -185,7 +185,7 @@ public final class UnitFeed {
         }
     }
 
-    /** Countermeasure flare counter & cooldown bar, shared across any plane feed that carries a FLARE_POD station. */
+    /** Countermeasure flare counter and cooldown bar, for any plane feed whose type carries flares. */
     private static void drawFlares(EntityRampUnit unit, DroneType type, int right, int y, int baseColor) {
         int flareStation = type.stationOf(DroneType.WeaponType.FLARE_POD);
         if (flareStation < 0) {
@@ -493,9 +493,6 @@ public final class UnitFeed {
         Ui.text(I18n.format("hud.combat_drones.zoom", RemoteController.getZoom()), left, top + Ui.LINE, Ui.TEXT);
         Ui.labelled(OsdFont.Icon.ALTITUDE, I18n.format("hud.combat_drones.metres", Widgets.number(altitude)), left, top + Ui.LINE * 2, Ui.DIM);
         Ui.labelled(OsdFont.Icon.SPEED, I18n.format("hud.combat_drones.blocks_per_second", Math.round(speed)), left, top + Ui.LINE * 3, Ui.DIM);
-        if (unit.isDispensingFlares()) {
-            Ui.text(I18n.format("hud.combat_drones.flares_active"), left, top + Ui.LINE * 4, Ui.blink(3) ? Ui.WARN : Ui.alpha(Ui.WARN, 0.55F));
-        }
         Ui.text(I18n.format("hud.combat_drones.heading", Math.round(heading)), left, top + Ui.LINE * 4, Ui.DIM);
         if (unit.isDispensingFlares()) {
             Ui.text(I18n.format("hud.combat_drones.flares_active"), left, top + Ui.LINE * 5, Ui.blink(3) ? Ui.WARN : Ui.alpha(Ui.WARN, 0.55F));
@@ -520,7 +517,7 @@ public final class UnitFeed {
     }
 
     /** Recon UAV: a surveillance picture between two data bars. */
-    private static void recon(EntityRampUnit unit, int centerX, int centerY, int left, int right, int top, int bottom, double heading,
+    private static void recon(EntityRampUnit unit, DroneType type, int centerX, int centerY, int left, int right, int top, int bottom, double heading,
                               double altitude, double speed, String fuelText, int fuelColor, String healthText, int healthColor) {
         int width = Widgets.HALF_WIDTH * 2;
         Ui.panel(left, top - 34, width, 13);
@@ -539,6 +536,10 @@ public final class UnitFeed {
 
         Ui.labelled(OsdFont.Icon.FUEL, fuelText, left, bottom - 4, fuelColor);
         Ui.labelledRight(OsdFont.Icon.HEALTH, healthText, right, bottom - 4, healthColor);
+        drawFlares(unit, type, right, bottom - 4 - Ui.LINE - 6, Ui.TEXT);
+        if (unit.isDispensingFlares()) {
+            Ui.text(I18n.format("hud.combat_drones.flares_active"), left, bottom - 4 - Ui.LINE - 6, Ui.blink(3) ? Ui.WARN : Ui.alpha(Ui.WARN, 0.55F));
+        }
         Widgets.marks(right, top);
         int y = top + Ui.LINE;
         if (unit.getLockMaxCharges() > 0) {
