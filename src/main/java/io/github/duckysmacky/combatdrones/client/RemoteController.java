@@ -11,6 +11,7 @@ import io.github.duckysmacky.combatdrones.network.DesignatePacket;
 import io.github.duckysmacky.combatdrones.network.FlarePacket;
 import io.github.duckysmacky.combatdrones.network.GunnerInputPacket;
 import io.github.duckysmacky.combatdrones.network.ModNetwork;
+import io.github.duckysmacky.combatdrones.network.PlannerRequestPacket;
 import io.github.duckysmacky.combatdrones.network.PlaneInputPacket;
 import io.github.duckysmacky.combatdrones.network.ReconLookPacket;
 import io.github.duckysmacky.combatdrones.network.TogglePilotPacket;
@@ -143,6 +144,10 @@ public final class RemoteController {
 
     public static boolean isActive() {
         return unitId >= 0;
+    }
+
+    static boolean canOpenPlanner() {
+        return isActive() && unit != null && !isMissile();
     }
 
     /** Flying the unit by hand (stick scheme, dual-mode aircraft in Flight mode, or steering a missile's dive): camera fixed to the nose. */
@@ -743,7 +748,8 @@ public final class RemoteController {
     @SubscribeEvent
     public static void onMouse(MouseEvent event) {
         // Releases pass through, or the button stays held after the session
-        if (unitId >= 0 && (event.getButton() != -1 && event.isButtonstate() || event.getDwheel() != 0)) {
+        if (unitId >= 0 && Minecraft.getMinecraft().currentScreen == null
+                && (event.getButton() != -1 && event.isButtonstate() || event.getDwheel() != 0)) {
             event.setCanceled(true);
             // Wheel zooms the look camera (stick flight and mode transitions keep the plain view)
             if (event.getDwheel() != 0 && !isStickControl() && !isDualModeSwitching()) {
@@ -775,6 +781,9 @@ public final class RemoteController {
     @SubscribeEvent
     public static void onKey(InputEvent.KeyInputEvent event) {
         Minecraft minecraft = Minecraft.getMinecraft();
+        if (minecraft.currentScreen == null && canOpenPlanner() && DroneKeys.OPEN_PLANNER.isPressed()) {
+            ModNetwork.CHANNEL.sendToServer(new PlannerRequestPacket(true));
+        }
         if (unitId >= 0 && Keyboard.getEventKey() == Keyboard.KEY_ESCAPE && Keyboard.getEventKeyState()
                 && minecraft.currentScreen instanceof GuiIngameMenu) {
             minecraft.displayGuiScreen(null);

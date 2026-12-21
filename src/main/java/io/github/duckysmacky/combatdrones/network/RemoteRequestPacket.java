@@ -52,6 +52,9 @@ public class RemoteRequestPacket implements IMessage {
         public IMessage onMessage(RemoteRequestPacket message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().player;
             FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> {
+                if (RemoteSessions.plannerUnit(player) != null) {
+                    return;
+                }
                 Entity entity = player.world.getEntityByID(message.unitId);
                 if (message.fallback && !PlannerServer.isFlyable(player, entity)) {
                     entity = PlannerServer.firstFlyable(player);

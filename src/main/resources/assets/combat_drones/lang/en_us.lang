@@ -80,6 +80,7 @@ key.combat_drones.roll_right=Roll Right
 key.combat_drones.switch_weapon=Switch weapon
 key.combat_drones.bomb_sight=Switch camera view
 key.combat_drones.reload=Reload
+key.combat_drones.open_planner=Open Mission Planner during flight
 
 tooltip.combat_drones.hold_shift=Hold SHIFT for details
 tooltip.combat_drones.field=%s: %s

@@ -48,8 +48,10 @@ import org.lwjgl.opengl.GL11;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Mission Planner: an abstract grid map (north up, one grid square per chunk) of the player's units: grounded on
@@ -116,7 +118,9 @@ public class GuiMissionPlanner extends GuiScreen {
      * so a unit remembered on its ramp isn't found again once it has launched (it gets a new entity).
      */
     private static PlannerOpenPacket.UnitView lastSelected;
+    private static final Map<Integer, Route> FLIGHT_DRAFTS = new HashMap<>();
 
+    private final boolean openedInFlight = RemoteController.canOpenPlanner();
     private PlannerOpenPacket view;
     /** Index into view.units of the unit being edited. */
     private int selectedUnit;
@@ -190,6 +194,7 @@ public class GuiMissionPlanner extends GuiScreen {
     @SubscribeEvent
     public static void onDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         lastSelected = null;
+        FLIGHT_DRAFTS.clear();
     }
 
     /** Index of the unit in flight with entity ID {@code id}, or on the ramp with that ID; -1 if none. */
@@ -216,6 +221,7 @@ public class GuiMissionPlanner extends GuiScreen {
         index = Math.max(0, index);
         boolean sameUnit = index == selectedUnit && view.units.size() > index && view.units.get(index).sameUnit(previous);
         if (!sameUnit) {
+            saveFlightDraft(previous);
             selectUnit(index);
         } else if (!dirty) {
             // Periodic refresh of the unit being viewed: keep the map position and selection
@@ -249,11 +255,14 @@ public class GuiMissionPlanner extends GuiScreen {
             selectedWaypoint = -1;
             return;
         }
-        waypoints.addAll(unit.route.getWaypoints());
-        terminal = unit.allowedTerminals.contains(unit.route.getTerminal()) ? unit.route.getTerminal() : firstAllowed(unit);
-        loiterRadius = unit.route.getLoiterRadius();
-        target = unit.route.getTarget();
-        runway = unit.route.getRunway();
+        Route draft = FLIGHT_DRAFTS.get(unitId(unit));
+        Route route = draft == null ? unit.route : draft;
+        dirty = draft != null;
+        waypoints.addAll(route.getWaypoints());
+        terminal = unit.allowedTerminals.contains(route.getTerminal()) ? route.getTerminal() : firstAllowed(unit);
+        loiterRadius = route.getLoiterRadius();
+        target = route.getTarget();
+        runway = route.getRunway();
         if (selectedWaypoint >= waypoints.size()) {
             selectedWaypoint = -1;
         }
@@ -262,6 +271,16 @@ public class GuiMissionPlanner extends GuiScreen {
 
     private PlannerOpenPacket.UnitView currentUnit() {
         return selectedUnit >= 0 && selectedUnit < view.units.size() ? view.units.get(selectedUnit) : null;
+    }
+
+    private static int unitId(PlannerOpenPacket.UnitView unit) {
+        return unit.isGrounded() ? unit.rampId : unit.entityId;
+    }
+
+    private void saveFlightDraft(PlannerOpenPacket.UnitView unit) {
+        if (dirty && unit != null && (openedInFlight || FLIGHT_DRAFTS.containsKey(unitId(unit)))) {
+            FLIGHT_DRAFTS.put(unitId(unit), currentRoute());
+        }
     }
 
     private static Route.TerminalAction firstAllowed(PlannerOpenPacket.UnitView unit) {
@@ -337,14 +356,18 @@ public class GuiMissionPlanner extends GuiScreen {
                 I18n.format("gui.combat_drones.terminal." + terminal.name().toLowerCase(Locale.ROOT)));
         terminalButton.enabled = unit != null && unit.allowedTerminals.size() > 1;
         boolean editable = unit != null;
+        boolean inSession = RemoteController.canOpenPlanner();
         for (GuiButton button : buttonList) {
             if (button.id >= BUTTON_UP && button.id <= BUTTON_DELETE) {
                 button.enabled = editable && selectedWaypoint >= 0;
-            } else if (button.id == BUTTON_SEND || button.id == BUTTON_CLEAR) {
+            } else if (button.id == BUTTON_SEND) {
+                button.enabled = editable && !inSession;
+            } else if (button.id == BUTTON_CLEAR) {
                 button.enabled = editable;
             }
         }
         markButton.visible = unit != null && unit.allowedTerminals.contains(Route.TerminalAction.DESTROY);
+        markButton.enabled = !inSession;
         DroneType type = unit == null ? null : DroneTypes.get(unit.typeId);
         boolean grounded = unit != null && unit.isGrounded();
         modeButton.visible = !grounded && type != null && type.hasDualModes();
@@ -352,7 +375,7 @@ public class GuiMissionPlanner extends GuiScreen {
         modeButton.enabled = modeButton.visible && unit.entityId >= 0 && !unit.modeSwitching;
         viewButton.visible = !grounded;
         controlButton.visible = !grounded;
-        viewButton.enabled = unit != null && unit.entityId >= 0;
+        viewButton.enabled = !inSession && unit != null && unit.entityId >= 0;
         controlButton.enabled = viewButton.enabled && type != null && type.getControlScheme() != null && type.getControlScheme().isFlyable();
         boolean fueled = grounded && unit.fuelFraction >= view.minLaunchFuel;
         launchButton.visible = grounded;
@@ -360,9 +383,10 @@ public class GuiMissionPlanner extends GuiScreen {
         // Hand-flown straight off the ramp/runway: stick planes and dual-mode aircraft (which start in Flight mode)
         launchFlyButton.visible = grounded && type != null
                 && (type.getControlScheme() == DroneType.ControlScheme.STICK || type.hasDualModes());
-        launchFlyButton.enabled = fueled;
+        launchFlyButton.enabled = fueled && !inSession;
         returnButton.visible = !grounded && unit != null && unit.allowedTerminals.contains(Route.TerminalAction.RETURN);
-        returnButton.enabled = returnButton.visible && !unit.recalling && landingRunway(unit) != null;
+        returnButton.enabled = returnButton.visible && !unit.recalling && landingRunway(unit) != null
+                && !(inSession && RemoteController.isControl());
 
         flareButton.visible = !grounded && unit != null && type != null && type.getStationCapacity(Loadout.FLARES) > 0;
         if (flareButton.visible) {
@@ -390,6 +414,7 @@ public class GuiMissionPlanner extends GuiScreen {
 
     @Override
     public void updateScreen() {
+        refreshButtons();
         // Units move (and ramps get loaded or launched): keep positions, fuel and progress fresh while the map is open
         if (++ticks % REFRESH_TICKS == 0) {
             ModNetwork.CHANNEL.sendToServer(new PlannerRequestPacket());
@@ -398,6 +423,7 @@ public class GuiMissionPlanner extends GuiScreen {
 
     @Override
     public void onGuiClosed() {
+        saveFlightDraft(currentUnit());
         super.onGuiClosed();
         if (terrain != null) {
             terrain.delete();
@@ -1252,6 +1278,7 @@ public class GuiMissionPlanner extends GuiScreen {
 
     private void clickUnitList(int row) {
         if (row >= 0 && row < view.units.size() && row != selectedUnit) {
+            saveFlightDraft(currentUnit());
             selectUnit(row);
             refreshButtons();
         }
@@ -1313,6 +1340,9 @@ public class GuiMissionPlanner extends GuiScreen {
 
     @Override
     protected void actionPerformed(GuiButton button) {
+        if (!button.enabled) {
+            return;
+        }
         switch (button.id) {
             case BUTTON_TERMINAL:
                 cycleTerminal();
@@ -1340,6 +1370,8 @@ public class GuiMissionPlanner extends GuiScreen {
                 if (currentUnit() != null) {
                     // The draft goes along, so marking in the world doesn't lose unsent edits
                     ModNetwork.CHANNEL.sendToServer(new PlannerMarkPacket(currentUnit().rampId, currentUnit().entityId, currentRoute()));
+                    FLIGHT_DRAFTS.remove(unitId(currentUnit()));
+                    dirty = false;
                 }
                 mc.displayGuiScreen(null);
                 return;
@@ -1441,6 +1473,7 @@ public class GuiMissionPlanner extends GuiScreen {
         ModNetwork.CHANNEL.sendToServer(unit.isGrounded()
                 ? PlannerSubmitPacket.forRamp(unit.rampId, currentRoute(), launch, fly)
                 : PlannerSubmitPacket.forUnit(unit.entityId, currentRoute()));
+        FLIGHT_DRAFTS.remove(unitId(unit));
         dirty = false;
     }
 }

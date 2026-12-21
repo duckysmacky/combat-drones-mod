@@ -237,6 +237,16 @@ public final class RemoteSessions {
         return session != null && session.drone;
     }
 
+    @Nullable
+    public static EntityRampUnit plannerUnit(EntityPlayerMP player) {
+        Session session = SESSIONS.get(player.getUniqueID());
+        if (session == null || !(session.vehicle instanceof EntityRampUnit) || session.vehicle instanceof EntityCruiseMissile
+                || session.vehicle.isDead || !isHoldingPlanner(player)) {
+            return null;
+        }
+        return (EntityRampUnit) session.vehicle;
+    }
+
     private static void mount(Session session) {
         SESSIONS.put(session.player.getUniqueID(), session);
         EntityPlayerMP player = session.player;

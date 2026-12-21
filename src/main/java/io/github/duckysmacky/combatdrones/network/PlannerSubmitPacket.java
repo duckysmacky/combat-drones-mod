@@ -47,6 +47,10 @@ public class PlannerSubmitPacket implements IMessage {
         return packet;
     }
 
+    boolean allowedDuringSession(boolean manualControl) {
+        return rampId >= 0 ? launch && !fly : recall && !manualControl;
+    }
+
     @Override
     public void toBytes(ByteBuf buf) {
         buf.writeInt(rampId);

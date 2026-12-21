@@ -63,8 +63,22 @@ public final class DroneKeys {
     /** Aircraft with a flare pod: deploy countermeasure flares (also bound to right-click while flying). */
     public static final KeyBinding COUNTERMEASURES = new KeyBinding("key.combat_drones.countermeasures", FLYING_PLANE, Keyboard.KEY_C, CATEGORY);
 
+    private static final IKeyConflictContext REMOTE_PLANNER = new IKeyConflictContext() {
+        @Override
+        public boolean isActive() {
+            return Minecraft.getMinecraft().currentScreen == null && RemoteController.canOpenPlanner();
+        }
+
+        @Override
+        public boolean conflicts(IKeyConflictContext other) {
+            return other == this;
+        }
+    };
+
+    public static final KeyBinding OPEN_PLANNER = new KeyBinding("key.combat_drones.open_planner", REMOTE_PLANNER, Keyboard.KEY_M, CATEGORY);
+
     static final KeyBinding[] ALL = {TOGGLE_FPV, FLIGHT_MODE, MOTORS, PITCH_FORWARD, PITCH_BACK, ROLL_LEFT, ROLL_RIGHT, SWITCH_WEAPON, BOMB_SIGHT,
-            RELOAD, COUNTERMEASURES};
+            RELOAD, COUNTERMEASURES, OPEN_PLANNER};
 
     private DroneKeys() {
     }

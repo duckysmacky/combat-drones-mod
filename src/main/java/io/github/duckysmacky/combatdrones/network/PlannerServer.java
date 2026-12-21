@@ -175,6 +175,10 @@ public final class PlannerServer {
     }
 
     public static void submit(EntityPlayerMP player, PlannerSubmitPacket packet) {
+        EntityRampUnit activeUnit = RemoteSessions.plannerUnit(player);
+        if (activeUnit != null && !packet.allowedDuringSession(RemoteSessions.controllerOf(activeUnit) == player)) {
+            return;
+        }
         if (packet.rampId >= 0) {
             submitToRamp(player, packet);
         } else {
@@ -312,6 +316,9 @@ public final class PlannerServer {
 
     /** "Mark target" pressed: remember what it's for (ownership checked now and again on marking). */
     public static void armMark(EntityPlayerMP player, PlannerMarkPacket packet) {
+        if (RemoteSessions.plannerUnit(player) != null) {
+            return;
+        }
         if (packet.rampId >= 0) {
             Entity entity = player.world.getEntityByID(packet.rampId);
             if (!(entity instanceof EntityLaunchRamp) || !((EntityLaunchRamp) entity).isOwnedBy(player)) {
@@ -334,7 +341,7 @@ public final class PlannerServer {
      */
     public static boolean tryMark(EntityPlayerMP player) {
         PendingMark mark = PENDING_MARKS.get(player.getUniqueID());
-        if (mark == null) {
+        if (mark == null || RemoteSessions.plannerUnit(player) != null) {
             return false;
         }
         if (player.world.getTotalWorldTime() > mark.expiresAt) {
