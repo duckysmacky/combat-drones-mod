@@ -3,6 +3,7 @@ package io.github.duckysmacky.combatdrones.client;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.entity.EntityHandFlownDrone;
+import io.github.duckysmacky.combatdrones.item.ItemDroneRadar;
 import io.github.duckysmacky.combatdrones.network.DetectorPacket;
 import io.github.duckysmacky.combatdrones.network.DroneStatePacket;
 import io.github.duckysmacky.combatdrones.network.EffectPacket;
@@ -15,6 +16,7 @@ import io.github.duckysmacky.combatdrones.network.LockProgressPacket;
 import io.github.duckysmacky.combatdrones.network.LockWarningPacket;
 import io.github.duckysmacky.combatdrones.network.MapTilePacket;
 import io.github.duckysmacky.combatdrones.network.PlannerOpenPacket;
+import io.github.duckysmacky.combatdrones.network.RadarScanPacket;
 import io.github.duckysmacky.combatdrones.network.RemoteSessionPacket;
 import io.github.duckysmacky.combatdrones.network.StingerStatePacket;
 import io.github.duckysmacky.combatdrones.network.TypeSyncPacket;
@@ -56,6 +58,18 @@ public final class ClientPacketHandlers {
             ((GuiMissionPlanner) minecraft.currentScreen).update(packet);
         } else if (!packet.refresh) {
             minecraft.displayGuiScreen(new GuiMissionPlanner(packet));
+        }
+    }
+
+    public static void onRadarScan(RadarScanPacket packet) {
+        Minecraft minecraft = Minecraft.getMinecraft();
+        if (minecraft.player == null || minecraft.player.dimension != packet.dimension || !ItemDroneRadar.isHeldBy(minecraft.player)) {
+            return;
+        }
+        if (minecraft.currentScreen instanceof GuiDroneRadar) {
+            ((GuiDroneRadar) minecraft.currentScreen).update(packet);
+        } else if (packet.open && minecraft.currentScreen == null) {
+            minecraft.displayGuiScreen(new GuiDroneRadar(packet));
         }
     }
 

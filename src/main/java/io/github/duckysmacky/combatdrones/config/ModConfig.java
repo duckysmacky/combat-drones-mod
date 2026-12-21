@@ -36,6 +36,7 @@ import java.util.Map;
  *   <li>{@code [<id>]}: a hand-flown drone type's own table (shrapnel, grenade extras, lock-on), one for each such type
  *       that detonates on impact or carries a sensor (server).</li>
  *   <li>{@code [pilot_detector]}: the Pilot Detector scanner (server).</li>
+ *   <li>{@code [drone_radar]}: handheld radar coverage and scan timing (server).</li>
  *   <li>{@code [stinger]}: the Stinger anti-air launcher and its missile (server).</li>
  *   <li>{@code [artillery]}: the MLRS Launcher and its rockets (server).</li>
  *   <li>{@code [emp_station]}: the EMP Field Station (server).</li>
@@ -147,6 +148,11 @@ public final class ModConfig {
     public static double detectorDotSeconds = 15.0;
     public static boolean detectorDotsForAllies = false;
     public static double detectorPingIntervalSeconds = 0.0;
+
+    // [drone_radar]
+    public static int radarSize = 256;
+    public static double radarScanSeconds = 2.0;
+    public static double radarMinPlaneAltitude = 10.0;
 
     // [emp_station]
     public static double stationHealth = 40.0;
@@ -655,6 +661,13 @@ public final class ModConfig {
             detectorPingIntervalSeconds = defaults.number("pilot_detector.pingIntervalSeconds", detectorPingIntervalSeconds, 0, 60,
                     "How often a scan's dots update, in seconds. Between updates a dot stays where its body was. 0 = live.");
 
+            radarSize = (int) defaults.number("drone_radar.size", radarSize, 16, 1024,
+                    "Width of the square scanned around the holder, in blocks.");
+            radarScanSeconds = defaults.number("drone_radar.scanSeconds", radarScanSeconds, 0.25, 30,
+                    "Seconds between scans while the radar map is open.");
+            radarMinPlaneAltitude = defaults.number("drone_radar.minPlaneAltitude", radarMinPlaneAltitude, 0, 256,
+                    "Planes below this height above terrain stay off the handheld radar.");
+
             stationHealth = defaults.number("emp_station.health", stationHealth, 1, 1000,
                     "EMP Field Station maximum health in HP (half-hearts).");
             stationRadius = defaults.number("emp_station.radius", stationRadius, 1, 32,
@@ -1005,6 +1018,7 @@ public final class ModConfig {
             defaults.comment("uav", "Recon UAV: tracking dots over the enemies it sees, and lock-ons from its camera.");
             defaults.comment("pilot_detector", "Pilot Detector: a hand-held scanner whose pulse marks the stand-in bodies of players "
                     + "flying a drone, unit or missile nearby. Self and teammates are never marked.");
+            defaults.comment("drone_radar", "Handheld Drone Radar: plots nearby aircraft and missiles on a map.");
             defaults.comment("emp_station", "EMP Field Station: a placed block that keeps an EMP field up around itself while switched on.");
             defaults.comment("emp_blast", "EMP Blast Gadget: a hand-held charge that sets off a growing EMP field around its user.");
             defaults.comment("state", "What happens to vehicles that are shot down or hit by an EMP.");

@@ -19,6 +19,7 @@ import io.github.duckysmacky.combatdrones.entity.EntityRocketArtillery;
 import io.github.duckysmacky.combatdrones.item.ItemBattery;
 import io.github.duckysmacky.combatdrones.item.ItemBomb;
 import io.github.duckysmacky.combatdrones.item.ItemDrone;
+import io.github.duckysmacky.combatdrones.item.ItemDroneRadar;
 import io.github.duckysmacky.combatdrones.item.ItemEmpBlast;
 import io.github.duckysmacky.combatdrones.item.ItemEmpGun;
 import io.github.duckysmacky.combatdrones.item.ItemRepairTool;
@@ -120,7 +121,7 @@ public final class ModContent {
                 Arrays.asList(samLauncher),
                 Arrays.asList(rocket, rocketHeavy, rifleRounds, airMissile, flareCartridge, cannonShell, howitzerShell,
                         aerialBombSmall, aerialBombMedium, aerialBombLarge, artilleryRocket, interceptorMissile),
-                Arrays.asList(pilotDetector, empStation, empBlast, stinger, stingerMissile, empGun, empCell, repairTool));
+                Arrays.asList(pilotDetector, empStation, empBlast, stinger, stingerMissile, empGun, empCell, repairTool, droneRadar));
         for (int group = 0; group < groups.size(); group++) {
             int index = groups.get(group).indexOf(item);
             if (index >= 0) {
@@ -167,6 +168,7 @@ public final class ModContent {
     public static Item aerialBombMedium;
     public static Item aerialBombLarge;
     public static Item pilotDetector;
+    public static Item droneRadar;
     public static Item empStation;
     public static Item empBlast;
     public static Item stinger;
@@ -217,6 +219,7 @@ public final class ModContent {
         aerialBombMedium = register(event, simpleItem(AerialBombType.MEDIUM.itemName()).setMaxStackSize(32));
         aerialBombLarge = register(event, simpleItem(AerialBombType.LARGE.itemName()).setMaxStackSize(16));
         pilotDetector = register(event, named(new ItemPilotDetector(), "pilot_detector"));
+        droneRadar = register(event, named(new ItemDroneRadar(), "drone_radar"));
         empStation = register(event, named(new ItemEmpStation(), "emp_station"));
         empBlast = register(event, named(new ItemEmpBlast(), "emp_blast"));
         stinger = register(event, named(new ItemStinger(), "stinger"));
