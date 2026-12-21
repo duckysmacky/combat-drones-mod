@@ -139,8 +139,9 @@ public final class ReconIntel {
         if (!type.isSensor() || owner == null) {
             return;
         }
-        // No dots without a watcher, at once rather than at the next update
-        if (!ModConfig.trackingDotsEnabled || (ModConfig.trackingNeedsPilot && !RemoteSessions.isWatched(unit))) {
+        // No dots without Scan mode or a controlling watcher, at once rather than at the next update
+        if (!ModConfig.trackingDotsEnabled || !unit.isSecondaryMode()
+                || (ModConfig.trackingNeedsPilot && !RemoteSessions.isWatched(unit))) {
             DOTS.remove(unit.getUniqueID());
             return;
         }

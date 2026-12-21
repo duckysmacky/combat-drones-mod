@@ -103,7 +103,7 @@ public final class CameraHandler {
         float partialTicks = (float) event.getRenderPartialTicks();
         RemoteController.updateLook(partialTicks);
         boolean airframeCamera = RemoteController.isStickControl()
-                || (RemoteController.isGunshipSwitching() && !unit.isGunneryMode());
+                || (RemoteController.isDualModeSwitching() && !unit.isSecondaryMode());
         if (airframeCamera) {
             // Through the airframe's orientation, so a missile's near-vertical dive (where yaw is meaningless) is smooth
             double[] euler = HandFlownFlight.toEuler(unit.renderOrientation(partialTicks));

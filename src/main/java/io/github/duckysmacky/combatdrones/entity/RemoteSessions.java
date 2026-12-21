@@ -463,12 +463,15 @@ public final class RemoteSessions {
         }
     }
 
-    /** Server: a viewer's camera report (sensor units only; anything else is ignored). */
+    /** Server: a sensor controller's camera report (UAV in Scan mode under Take control, or hand-flown Recon Drone). */
     public static void onReconLook(EntityPlayerMP player, int unitId, float yaw, float pitch, float halfWidth, float halfHeight, boolean trigger) {
         Session session = SESSIONS.get(player.getUniqueID());
         DroneType type = session == null || !(session.vehicle instanceof LockOnCarrier) ? null : ((LockOnCarrier) session.vehicle).getDroneType();
         if (type == null || !type.isSensor() || session.vehicle.getEntityId() != unitId || !Float.isFinite(yaw) || !Float.isFinite(pitch)
                 || !Float.isFinite(halfWidth) || !Float.isFinite(halfHeight)) {
+            return;
+        }
+        if (session.vehicle instanceof EntityRampUnit && !canScanUnit(session)) {
             return;
         }
         session.looking = true;
@@ -485,16 +488,25 @@ public final class RemoteSessions {
         return session.looking && session.player.world.getTotalWorldTime() - session.lookTick <= LOOK_STALE_TICKS;
     }
 
-    /** Whether someone is watching through {@code unit}'s camera right now. */
-    static boolean isWatched(EntityRampUnit unit) {
-        Session session = sessionOf(unit);
-        return session != null && hasFreshLook(session);
+    /** True when {@code session} is controlling a ramp-unit sensor in Scan mode (not View, Flight, or switching). */
+    private static boolean canScanUnit(Session session) {
+        if (!(session.vehicle instanceof EntityRampUnit)) {
+            return true;
+        }
+        EntityRampUnit unit = (EntityRampUnit) session.vehicle;
+        return session.control && unit.isSecondaryMode() && !unit.isModeSwitching();
     }
 
-    /** Whether {@code target} is on the screen of whoever watches through {@code unit} (seen from {@code eye}). */
+    /** Whether someone is actively scanning through {@code unit}'s camera right now. */
+    static boolean isWatched(EntityRampUnit unit) {
+        Session session = sessionOf(unit);
+        return session != null && canScanUnit(session) && hasFreshLook(session);
+    }
+
+    /** Whether {@code target} is on the screen of whoever scans through {@code unit} (seen from {@code eye}). */
     static boolean isOnScreen(EntityRampUnit unit, Vec3d eye, Entity target) {
         Session session = sessionOf(unit);
-        return session != null && hasFreshLook(session) && CameraView.contains(session.lookYaw, session.lookPitch, target.posX - eye.x,
+        return session != null && canScanUnit(session) && hasFreshLook(session) && CameraView.contains(session.lookYaw, session.lookPitch, target.posX - eye.x,
                 target.posY + target.height / 2 - eye.y, target.posZ - eye.z, session.halfWidth, session.halfHeight);
     }
 
@@ -514,7 +526,7 @@ public final class RemoteSessions {
         if (type == null || !type.isSensor() || owner == null) {
             return;
         }
-        if (carrier.isDisabled()) {
+        if (carrier.isDisabled() || !canScanUnit(session)) {
             abandonLockOn(session);
             return;
         }

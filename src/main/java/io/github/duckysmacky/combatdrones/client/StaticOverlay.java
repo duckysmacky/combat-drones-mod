@@ -71,7 +71,7 @@ public final class StaticOverlay {
         }
         double alpha = linkUp;
         EntityRampUnit unit = RemoteController.getUnit();
-        if (RemoteController.isGunshipSwitching()) {
+        if (RemoteController.isDualModeSwitching()) {
             float progress = unit.getModeSwitchProgress(event.getPartialTicks());
             float duration = unit.getModeSwitchDurationSeconds();
             float holdHalf = duration > 0 ? Math.min(0.2F, 0.5F / duration) : 0.1F;

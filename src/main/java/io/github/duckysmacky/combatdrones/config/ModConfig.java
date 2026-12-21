@@ -133,6 +133,8 @@ public final class ModConfig {
     public static double trackingIntervalSeconds = 3.0;
     public static boolean trackingNeedsPilot = true;
     public static boolean trackingDotsForAllies = true;
+    public static double uavModeSwitchSeconds = 3.0;
+    public static double uavScanSpeed = 0.5;
     public static LockOnSettings uavLockOn = new LockOnSettings(5.0, 60.0);
 
     // [<id>] per hand-flown drone type, by type ID
@@ -620,6 +622,10 @@ public final class ModConfig {
                             + "enemy in the UAV's sight gets a dot, watched or not.");
             trackingDotsForAllies = defaults.get("uav.trackingDotsForAllies", trackingDotsForAllies,
                     "Owner's vanilla scoreboard teammates also see the tracking dots (and the planner map dots). Off: only the owner.");
+            uavModeSwitchSeconds = defaults.number("uav.modeSwitchSeconds", uavModeSwitchSeconds, 0, 30,
+                    "Seconds it takes a Recon UAV to switch between Flight mode and Scan mode.");
+            uavScanSpeed = defaults.number("uav.scanSpeed", uavScanSpeed, 0.2, 2.0,
+                    "Fixed airspeed (blocks/tick) a Recon UAV flies at while in Scan mode.");
             uavLockOn = loadLockOn(defaults, "uav", "UAV", uavLockOn);
 
             Map<String, DroneSettings> tables = new LinkedHashMap<>();

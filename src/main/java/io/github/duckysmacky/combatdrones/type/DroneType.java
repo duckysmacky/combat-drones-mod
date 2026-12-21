@@ -35,9 +35,9 @@ public final class DroneType {
             return this == FPV || this == DJI;
         }
 
-        /** Ramp-launched schemes that allow "Take control" (the recon gimbal is view-only). */
+        /** Ramp-launched schemes that allow "Take control". */
         public boolean isFlyable() {
-            return this == STICK || this == CLICK_DESIGNATE || this == GUNNER;
+            return this == STICK || this == CLICK_DESIGNATE || this == GUNNER || this == GIMBAL_OBSERVE;
         }
     }
 
@@ -354,12 +354,12 @@ public final class DroneType {
 
     /** True if this aircraft supports timed dual-mode switching (primary Flight <-> secondary mission mode). */
     public boolean hasDualModes() {
-        return controlScheme == ControlScheme.GUNNER;
+        return controlScheme == ControlScheme.GUNNER || controlScheme == ControlScheme.GIMBAL_OBSERVE;
     }
 
     /** True if autonomous "Launch" starts in secondary mode while "Launch & Fly" starts in primary Flight mode. */
     public boolean defaultSecondaryOnAutoLaunch() {
-        return controlScheme == ControlScheme.GUNNER;
+        return controlScheme == ControlScheme.GUNNER || controlScheme == ControlScheme.GIMBAL_OBSERVE;
     }
 
     /** Translation suffix for this aircraft's primary mode (e.g. "flight"). */
@@ -367,7 +367,7 @@ public final class DroneType {
         return "flight";
     }
 
-    /** Translation suffix for this aircraft's secondary mission mode (e.g. "gunner", "bombsight", "recon"). */
+    /** Translation suffix for this aircraft's secondary mission mode (e.g. "gunner", "bombsight", "scan"). */
     public String secondaryModeKey() {
         if (controlScheme == ControlScheme.GUNNER) {
             return "gunner";
@@ -375,7 +375,7 @@ public final class DroneType {
         if (stationOf(WeaponType.BOMB_BAY) >= 0) {
             return "bombsight";
         }
-        return "recon";
+        return "scan";
     }
 
     public WeaponType getWeaponType() {

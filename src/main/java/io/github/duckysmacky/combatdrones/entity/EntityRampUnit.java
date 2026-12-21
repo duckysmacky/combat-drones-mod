@@ -419,8 +419,11 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         dataManager.set(MODE_SWITCH_READY_TICK, 0);
     }
 
-    /** Transition duration in ticks for a dual-mode type (single hook for future planes). */
+    /** Transition duration in ticks for a dual-mode type. */
     private static int modeSwitchDurationTicks(DroneType type) {
+        if (type.getControlScheme() == DroneType.ControlScheme.GIMBAL_OBSERVE) {
+            return (int) Math.round(ModConfig.uavModeSwitchSeconds * 20);
+        }
         return (int) Math.round(ModConfig.gunshipModeSwitchSeconds * 20);
     }
 
@@ -477,7 +480,8 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         boolean secondary = modeSwitch.isSecondary();
         dataManager.set(GUNNERY_MODE, secondary);
         if (secondary) {
-            if (type.getControlScheme() == DroneType.ControlScheme.GUNNER) {
+            if (type.getControlScheme() == DroneType.ControlScheme.GUNNER
+                    || type.getControlScheme() == DroneType.ControlScheme.GIMBAL_OBSERVE) {
                 ensureGunneryLoiter(type);
             }
         } else {
@@ -822,8 +826,14 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
 
     /** The route (and its terminal action) on autopilot, or straight back to land when recalled. */
     private RouteAutopilot.Command autopilotCommand(DroneType type, FixedWingFlight.Params params) {
-        boolean gunnerSpeed = type.getControlScheme() == DroneType.ControlScheme.GUNNER && isGunneryMode();
-        double fixedSpeedFraction = gunnerSpeed ? Math.min(1.0, ModConfig.gunshipGunnerSpeed / type.getMaxSpeed()) : 0;
+        double fixedSpeedFraction = 0;
+        if (isSecondaryMode()) {
+            if (type.getControlScheme() == DroneType.ControlScheme.GUNNER) {
+                fixedSpeedFraction = Math.min(1.0, ModConfig.gunshipGunnerSpeed / type.getMaxSpeed());
+            } else if (type.getControlScheme() == DroneType.ControlScheme.GIMBAL_OBSERVE) {
+                fixedSpeedFraction = Math.min(1.0, ModConfig.uavScanSpeed / type.getMaxSpeed());
+            }
+        }
         RouteAutopilot.Situation situation = new RouteAutopilot.Situation(launchY, terrainFloor(), fuel > 0,
                 fuel / type.getBatteryOrFuelCapacity(), ModConfig.lowFuelFraction, type.isArmed() && type.isImpactDetonates(),
                 strikeGroundY(), landingRunway(), runwayFree, fixedSpeedFraction);
@@ -983,12 +993,13 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         hasServerPosition = true;
     }
 
-    /** Stick input while a controller flies it by hand (stick scheme, or Gunship in Flight mode), or null when the autopilot should fly. */
+    /** Stick input while a controller flies it by hand (stick scheme, or dual-mode aircraft in Flight mode), or null when the autopilot should fly. */
     @Nullable
     private FixedWingFlight.Controls manualControls(DroneType type, FixedWingFlight.Params params, boolean boosting) {
         DroneType.ControlScheme scheme = type.getControlScheme();
-        boolean gunshipFlight = scheme == DroneType.ControlScheme.GUNNER && !isGunneryMode() && !isModeSwitching();
-        if ((scheme != DroneType.ControlScheme.STICK && !gunshipFlight) || RemoteSessions.controllerOf(this) == null) {
+        boolean dualFlight = (scheme == DroneType.ControlScheme.GUNNER || scheme == DroneType.ControlScheme.GIMBAL_OBSERVE)
+                && !isSecondaryMode() && !isModeSwitching();
+        if ((scheme != DroneType.ControlScheme.STICK && !dualFlight) || RemoteSessions.controllerOf(this) == null) {
             sightHolding = false;
             manualFlare = false;
             clearAirSeeker();
@@ -1002,7 +1013,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
             manualFlare = false;
         }
         tickAirSeeker(type);
-        if (manualTrigger && !gunshipFlight) {
+        if (manualTrigger && !dualFlight) {
             int station = getSelectedStation();
             if (station < 0 || station >= Loadout.STATIONS || type.getWeapon(station) == DroneType.WeaponType.NONE
                     || type.getWeapon(station).isCountermeasure()) {

@@ -199,7 +199,7 @@ public final class PlannerServer {
             return;
         }
         boolean fly = packet.launch && packet.fly;
-        if (fly && type.getControlScheme() != DroneType.ControlScheme.STICK && type.getControlScheme() != DroneType.ControlScheme.GUNNER) {
+        if (fly && type.getControlScheme() != DroneType.ControlScheme.STICK && !type.hasDualModes()) {
             return; // the GUI never offers it for these
         }
         Route route = prepare(player, type, packet.route);

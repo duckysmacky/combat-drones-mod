@@ -347,9 +347,9 @@ public class GuiMissionPlanner extends GuiScreen {
         boolean fueled = grounded && unit.fuelFraction >= view.minLaunchFuel;
         launchButton.visible = grounded;
         launchButton.enabled = fueled && (!waypoints.isEmpty() || terminal == Route.TerminalAction.RETURN);
-        // Hand-flown straight off the ramp/runway: stick planes and the Gunship (which starts in Flight mode)
+        // Hand-flown straight off the ramp/runway: stick planes and dual-mode aircraft (which start in Flight mode)
         launchFlyButton.visible = grounded && type != null
-                && (type.getControlScheme() == DroneType.ControlScheme.STICK || type.getControlScheme() == DroneType.ControlScheme.GUNNER);
+                && (type.getControlScheme() == DroneType.ControlScheme.STICK || type.hasDualModes());
         launchFlyButton.enabled = fueled;
         returnButton.visible = !grounded && unit != null && unit.allowedTerminals.contains(Route.TerminalAction.RETURN);
         returnButton.enabled = returnButton.visible && !unit.recalling && landingRunway(unit) != null;

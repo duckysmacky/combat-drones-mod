@@ -42,8 +42,8 @@ public final class UnitFeed {
         int top = centerY - Widgets.HALF_HEIGHT;
         int bottom = centerY + Widgets.HALF_HEIGHT;
 
-        if (RemoteController.isGunshipSwitching()) {
-            switching(unit, centerX, centerY, partialTicks);
+        if (RemoteController.isDualModeSwitching()) {
+            switching(unit, type, centerX, centerY, partialTicks);
             return;
         }
 
@@ -102,8 +102,10 @@ public final class UnitFeed {
                 break;
         }
 
-        if (feed == Feed.BOMBER && RemoteController.isBomber()) {
-            Ui.textCentered(I18n.format("hud.combat_drones.bomb.sight_hint", GameSettings.getKeyDisplayString(DroneKeys.BOMB_SIGHT.getKeyCode())),
+        boolean uavFlight = feed == Feed.FLIGHT && type.getControlScheme() == DroneType.ControlScheme.GIMBAL_OBSERVE && RemoteController.isControl();
+        if (uavFlight || (feed == Feed.BOMBER && RemoteController.isBomber())) {
+            String hint = uavFlight ? "hud.combat_drones.uav.scan_hint" : "hud.combat_drones.bomb.sight_hint";
+            Ui.textCentered(I18n.format(hint, GameSettings.getKeyDisplayString(DroneKeys.BOMB_SIGHT.getKeyCode())),
                     centerX, bottom + 16 + Ui.LINE, Ui.alpha(Ui.HUD_GREEN, 0.7F));
         }
         if (feed != Feed.GUNSHIP_FLIGHT) {
@@ -351,16 +353,16 @@ public final class UnitFeed {
         }
     }
 
-    private static void switching(EntityRampUnit unit, int x, int y, float partialTicks) {
+    private static void switching(EntityRampUnit unit, DroneType type, int x, int y, float partialTicks) {
         float progress = unit.getModeSwitchProgress(partialTicks);
         String seconds = String.format(Locale.ROOT, "%.1f", unit.getModeSwitchSecondsLeft(partialTicks));
-        String title = unit.isSwitchingToGunnery() ? "to_gunner" : "to_flight";
+        String target = unit.isSwitchingToSecondary() ? type.secondaryModeKey() : type.primaryModeKey();
         Ui.panel(x - 86, y - 24, 172, 48);
         Ui.brackets(x, y, 88, 26, 8, Ui.SELECT);
-        Ui.textCentered(I18n.format("hud.combat_drones.gunship." + title), x, y - 16, Ui.TEXT);
+        Ui.textCentered(I18n.format("hud.combat_drones.mode_switch.to_" + target), x, y - 16, Ui.TEXT);
         Ui.bar(x - 74, y - 2, 148, 4, progress, Ui.SELECT);
         Ui.text(I18n.format("hud.combat_drones.percent", Ui.percent(progress)), x - 74, y + 8, Ui.SELECT);
-        Ui.textRight(I18n.format("hud.combat_drones.gunship.countdown", seconds), x + 74, y + 8, Ui.TEXT);
+        Ui.textRight(I18n.format("hud.combat_drones.mode_switch.countdown", seconds), x + 74, y + 8, Ui.TEXT);
     }
 
     private static void gunner(EntityRampUnit unit, DroneType type, float partialTicks, int x, int y, int left, int right, int top, int bottom,
@@ -531,10 +533,15 @@ public final class UnitFeed {
         int y = top + Ui.LINE;
         if (unit.getLockMaxCharges() > 0) {
             y = Widgets.lockCharges(unit, right, y);
-            // Its reload also shows under the reticle, like a gunship weapon's
-            Widgets.lockReload(unit, centerX - 14, centerY + 13, 28);
+            if (RemoteController.isUavScan()) {
+                Widgets.lockReload(unit, centerX - 14, centerY + 13, 28);
+            }
         }
         Widgets.lockOns(right, y);
+        if (RemoteController.isUavScan()) {
+            Ui.textCentered(I18n.format("hud.combat_drones.uav.flight_hint", GameSettings.getKeyDisplayString(DroneKeys.BOMB_SIGHT.getKeyCode())),
+                    centerX, bottom - 4, Ui.DIM);
+        }
 
         Ui.hline(centerX - 11, centerX - 3, centerY, Ui.TEXT);
         Ui.hline(centerX + 4, centerX + 12, centerY, Ui.TEXT);

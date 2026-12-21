@@ -135,7 +135,8 @@ public class RenderRampUnit extends Render<EntityRampUnit> {
 
         // Sensor ball: follows the camera for whoever is looking through it, sweeps slowly for everyone else
         boolean gunship = type.getControlScheme() == DroneType.ControlScheme.GUNNER;
-        if (unit == RemoteController.getUnit() && (gunship ? RemoteController.isGunner() : !RemoteController.isStickControl())) {
+        if (unit == RemoteController.getUnit() && (gunship ? RemoteController.isGunner()
+                : !RemoteController.isStickControl() && !RemoteController.isDualModeSwitching())) {
             float yaw = unit.prevRotationYaw + MathHelper.wrapDegrees(unit.rotationYaw - unit.prevRotationYaw) * partialTicks;
             GeoModels.rotate(model, "turret", MathHelper.clamp(RemoteController.getCameraPitch(), -10, 90),
                     -MathHelper.wrapDegrees(RemoteController.getCameraYaw() - yaw), 0);

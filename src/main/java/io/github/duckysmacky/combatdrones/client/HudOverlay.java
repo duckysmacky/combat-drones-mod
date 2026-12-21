@@ -81,7 +81,10 @@ public final class HudOverlay {
                 return Feed.BOMBSIGHT;
             }
             if (type.getControlScheme() == DroneType.ControlScheme.GUNNER) {
-                return unit.isGunneryMode() ? Feed.GUNNER : Feed.GUNSHIP_FLIGHT;
+                return unit.isSecondaryMode() ? Feed.GUNNER : Feed.GUNSHIP_FLIGHT;
+            }
+            if (type.getControlScheme() == DroneType.ControlScheme.GIMBAL_OBSERVE) {
+                return unit.isSecondaryMode() ? Feed.RECON : Feed.FLIGHT;
             }
             return Feed.of(type);
         }
