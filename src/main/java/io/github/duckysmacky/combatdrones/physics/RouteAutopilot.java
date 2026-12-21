@@ -59,9 +59,16 @@ public final class RouteAutopilot {
         final Route.Runway runway;
         /** False while the runway is taken by another plane or gone: Return circles over it. */
         final boolean runwayFree;
+        /** Optional fixed speed fraction (0..1) overriding waypoint speeds when > 0 (Gunship Gunnery mode). */
+        final double fixedSpeedFraction;
 
         public Situation(double originY, double minSafeY, boolean hasFuel, double fuelFraction, double lowFuelFraction, boolean warhead,
                          double strikeGroundY, Route.Runway runway, boolean runwayFree) {
+            this(originY, minSafeY, hasFuel, fuelFraction, lowFuelFraction, warhead, strikeGroundY, runway, runwayFree, 0);
+        }
+
+        public Situation(double originY, double minSafeY, boolean hasFuel, double fuelFraction, double lowFuelFraction, boolean warhead,
+                         double strikeGroundY, Route.Runway runway, boolean runwayFree, double fixedSpeedFraction) {
             this.originY = originY;
             this.minSafeY = minSafeY;
             this.hasFuel = hasFuel;
@@ -71,6 +78,7 @@ public final class RouteAutopilot {
             this.strikeGroundY = strikeGroundY;
             this.runway = runway;
             this.runwayFree = runwayFree;
+            this.fixedSpeedFraction = fixedSpeedFraction;
         }
 
         /** Plenty of fuel, no runway and no known ground: just flying the route. */
@@ -127,7 +135,8 @@ public final class RouteAutopilot {
             Route.Waypoint target = route.get(index);
             double bank = bankToward(state, bearing(state, target.x, target.z));
             double targetY = Math.max(situation.originY + target.altitude, situation.minSafeY);
-            return new Command(controls(state, bank, targetY, target.speed.fraction, params, situation.hasFuel), index, Phase.ROUTE);
+            double speed = situation.fixedSpeedFraction > 0 ? situation.fixedSpeedFraction : target.speed.fraction;
+            return new Command(controls(state, bank, targetY, speed, params, situation.hasFuel), index, Phase.ROUTE);
         }
 
         Route.Waypoint last = route.get(route.size() - 1);
@@ -168,7 +177,25 @@ public final class RouteAutopilot {
         double correction = FixedWingFlight.clamp((distance - radius) / radius * ORBIT_CORRECTION_DEG, 70);
         double bank = bankToward(state, bearing(state, center.x, center.z) - 90 + correction);
         double targetY = Math.max(situation.originY + center.altitude, situation.minSafeY);
-        return controls(state, bank, targetY, center.speed.fraction, params, situation.hasFuel);
+        double speed = situation.fixedSpeedFraction > 0 ? situation.fixedSpeedFraction : center.speed.fraction;
+        return controls(state, bank, targetY, speed, params, situation.hasFuel);
+    }
+
+    /**
+     * Builds a clockwise loiter route tangent to the aircraft's current position, heading, speed and height.
+     * The orbit centre sits to starboard (+90 degrees) so the aircraft enters the orbit smoothly without turning back.
+     */
+    public static Route createLoiterRoute(FixedWingFlight.State state, double originY, double defaultRadius,
+                                          FixedWingFlight.Params params, Route.Runway runway) {
+        double turnRadius = state.speed * state.speed
+                / (FixedWingFlight.TURN_GRAVITY * params.agility * Math.tan(Math.toRadians(FixedWingFlight.MAX_BANK_DEG)));
+        double radius = Math.max(defaultRadius, turnRadius * 1.5);
+        double starboard = Math.toRadians(state.heading + 90.0);
+        double centerX = state.position.x - Math.sin(starboard) * radius;
+        double centerZ = state.position.z + Math.cos(starboard) * radius;
+        double altitude = state.position.y - originY;
+        Route.Waypoint center = new Route.Waypoint(centerX, centerZ, altitude, Route.Speed.MEDIUM);
+        return new Route(java.util.Collections.singletonList(center), Route.TerminalAction.LOITER, radius, null, runway);
     }
 
     /**

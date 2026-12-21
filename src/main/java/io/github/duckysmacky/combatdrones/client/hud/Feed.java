@@ -24,8 +24,10 @@ public enum Feed {
     BOMBER(null),
     /** Stealth Bomber's bombsight: a monochrome look straight down with a drift line and range ladder. */
     BOMBSIGHT("seeker"),
-    /** Gunship: a white-hot gunner sight with a weapon box. */
+    /** Gunship in Gunnery mode: a white-hot turret sight with fire-control symbology. */
     GUNNER("flir"),
+    /** Gunship in Flight mode: a cockpit/optical flight feed with its own grade. */
+    GUNSHIP_FLIGHT("gunship_flight"),
     /** Recon UAV: a surveillance feed with data bars. */
     RECON("recon"),
     /** Cruise missile: the terminal seeker, a cone reticle and the impact countdown. */

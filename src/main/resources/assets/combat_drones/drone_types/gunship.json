@@ -1,11 +1,10 @@
 {
-  // Gunship: big, slow, tough fixed-wing for circling over a fight, ramp-launched and routed like the other planes.
-  // "Take control" doesn't fly it: the autopilot keeps flying the route (or circling the loiter point) and the player
-  // sits in the gunner seat, aiming a free gimbal camera and switching between the cannon, the rocket rack and the howitzer.
-  // A hard crash or being shot down sets off its fuel and ammo (blastPower).
+  // Gunship: big, tough fixed-wing with two manual control modes: Flight (full stick control, faster, no weapons)
+  // and Gunner (orbits a loiter point at fixed loiter speed while the player aims the gimbal and fires the cannon,
+  // rocket rack or howitzer). A hard crash or being shot down sets off its fuel and ammo (blastPower).
   "category": "RAMP_AUTOPILOT",
-  "maxSpeed": 0.7,
-  "acceleration": 0.035,
+  "maxSpeed": 0.95,
+  "acceleration": 0.05,
   "batteryOrFuelCapacity": 7200,
   "drainRatePerTick": 1.0,
   "blastPower": 5.0,
@@ -21,7 +20,7 @@
   // Loiter is never flown lower or tighter than this, whatever the route says
   "minLoiterAltitude": 80,
   "minLoiterRadius": 70,
-  "agility": 0.6,
+  "agility": 0.95,
   "controlScheme": "GUNNER",
   "weaponType": "CANNON",
   // Rocket rack, switched to in flight: bay units (32 Rockets or 12 Heavy Rockets), one size at a time like a rocket pod

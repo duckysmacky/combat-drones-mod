@@ -297,6 +297,10 @@ public final class ModConfig {
     public static double gunRange = 96.0;
     public static double gunHitMargin = 0.5;
 
+    // [gunship]
+    public static double gunshipModeSwitchSeconds = 5.0;
+    public static double gunshipGunnerSpeed = 0.55;
+
     // [missiles]
     public static double missileIgnitionSeconds = 5.0;
     public static double missileLiftoffSeconds = 4.0;
@@ -901,6 +905,11 @@ public final class ModConfig {
             gunHitMargin = defaults.number("weapons.gunHitMargin", gunHitMargin, 0, 2,
                     "Blocks added around targets' hitboxes for gun rounds, so fast passes still connect.");
 
+            gunshipModeSwitchSeconds = defaults.number("gunship.modeSwitchSeconds", gunshipModeSwitchSeconds, 0, 30,
+                    "Seconds it takes a Gunship to switch between Flight mode and Gunner mode.");
+            gunshipGunnerSpeed = defaults.number("gunship.gunnerSpeed", gunshipGunnerSpeed, 0.2, 2.0,
+                    "Fixed airspeed (blocks/tick) a Gunship flies at while in Gunner mode.");
+
             missileIgnitionSeconds = defaults.number("missiles.ignitionSeconds", missileIgnitionSeconds, 0, 60,
                     "Cruise missile launch: seconds the engine burns on the pad before it lifts off.");
             missileLiftoffSeconds = defaults.number("missiles.liftoffSeconds", missileLiftoffSeconds, 0.5, 60,
@@ -1000,6 +1009,7 @@ public final class ModConfig {
             defaults.comment("flares", "Countermeasure Flares: deployed from aircraft with a flare pod to decoy incoming homing missiles "
                     + "(Stinger, SAM Interceptor, Sidewinder) and disrupt active radar/IR locks.");
             defaults.comment("weapons", "Armed plane weapons, fired only under manual control.");
+            defaults.comment("gunship", "Gunship dual-mode settings (Flight mode vs Gunner mode).");
             defaults.comment("missiles", "Cruise Missile launch, standby and strike. Its speed, warhead, health and standby fuel are in "
                     + "[drones.cruise_missile].");
             defaults.comment("client", CLIENT_COMMENT);

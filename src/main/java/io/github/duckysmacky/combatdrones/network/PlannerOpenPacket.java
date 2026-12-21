@@ -44,6 +44,14 @@ public class PlannerOpenPacket implements IMessage {
         public Route.Runway homeRunway;
         /** Flying back to land ("Return to runway"), its route set aside. */
         public boolean recalling;
+        /** Dual-mode aircraft: true in secondary mission mode (e.g. Gunner), false in primary Flight mode. */
+        public boolean secondaryMode;
+        /** Dual-mode aircraft: true while a timed mode switch is running. */
+        public boolean modeSwitching;
+        /** Dual-mode aircraft: target mode of the active switch. */
+        public boolean switchingToSecondary;
+        /** Dual-mode aircraft: seconds remaining in the active switch. */
+        public float modeSwitchSecondsLeft;
 
         void write(ByteBuf buf) {
             buf.writeInt(entityId);
@@ -69,6 +77,10 @@ public class PlannerOpenPacket implements IMessage {
             buf.writeByte(mask);
             RouteCodec.writeRunway(buf, homeRunway);
             buf.writeBoolean(recalling);
+            buf.writeBoolean(secondaryMode);
+            buf.writeBoolean(modeSwitching);
+            buf.writeBoolean(switchingToSecondary);
+            buf.writeFloat(modeSwitchSecondsLeft);
         }
 
         public boolean isGrounded() {
@@ -106,6 +118,10 @@ public class PlannerOpenPacket implements IMessage {
             }
             view.homeRunway = RouteCodec.readRunway(buf);
             view.recalling = buf.readBoolean();
+            view.secondaryMode = buf.readBoolean();
+            view.modeSwitching = buf.readBoolean();
+            view.switchingToSecondary = buf.readBoolean();
+            view.modeSwitchSecondsLeft = buf.readFloat();
             return view;
         }
     }

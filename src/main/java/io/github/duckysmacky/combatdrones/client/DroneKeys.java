@@ -54,7 +54,7 @@ public final class DroneKeys {
     /** Gunship gunner seat: cannon / rocket rack / howitzer. */
     public static final KeyBinding SWITCH_WEAPON = new KeyBinding("key.combat_drones.switch_weapon", Keyboard.KEY_J, CATEGORY);
 
-    /** Stealth Bomber: flight view / bombsight. */
+    /** Stealth Bomber (flight view / bombsight) and Gunship (Flight / Gunnery mode). */
     public static final KeyBinding BOMB_SIGHT = new KeyBinding("key.combat_drones.bomb_sight", Keyboard.KEY_B, CATEGORY);
 
     /** Stinger and EMP Gun: load a round. Read by its key state, so it works even when another mod's binding takes the press. */

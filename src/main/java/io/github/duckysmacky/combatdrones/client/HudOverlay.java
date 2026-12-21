@@ -71,8 +71,19 @@ public final class HudOverlay {
         EntityRampUnit unit = RemoteController.getUnit();
         if (unit != null) {
             DroneType type = unit.getDroneType();
-            return unit instanceof EntityCruiseMissile ? Feed.MISSILE : type == null ? null
-                    : RemoteController.isBombSight() ? Feed.BOMBSIGHT : Feed.of(type);
+            if (unit instanceof EntityCruiseMissile) {
+                return Feed.MISSILE;
+            }
+            if (type == null) {
+                return null;
+            }
+            if (RemoteController.isBombSight()) {
+                return Feed.BOMBSIGHT;
+            }
+            if (type.getControlScheme() == DroneType.ControlScheme.GUNNER) {
+                return unit.isGunneryMode() ? Feed.GUNNER : Feed.GUNSHIP_FLIGHT;
+            }
+            return Feed.of(type);
         }
         EntityHandFlownDrone drone = PilotController.getPilotedDrone();
         return drone == null || drone.getDroneType() == null ? null : Feed.of(drone.getDroneType());

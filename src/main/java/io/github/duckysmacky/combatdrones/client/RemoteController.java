@@ -13,6 +13,7 @@ import io.github.duckysmacky.combatdrones.network.ModNetwork;
 import io.github.duckysmacky.combatdrones.network.PlaneInputPacket;
 import io.github.duckysmacky.combatdrones.network.ReconLookPacket;
 import io.github.duckysmacky.combatdrones.network.TogglePilotPacket;
+import io.github.duckysmacky.combatdrones.network.UnitModePacket;
 import io.github.duckysmacky.combatdrones.physics.BombBallistics;
 import io.github.duckysmacky.combatdrones.type.DroneType;
 import io.github.duckysmacky.combatdrones.type.Loadout;
@@ -114,6 +115,9 @@ public final class RemoteController {
     private static int seekerBeepDelay;
     @Nullable
     private static ISound seekerLockTone;
+    /** Tracks the last synced Gunship mode and switching state so transitions reset camera/throttle and play audio cues. */
+    private static boolean lastGunshipGunnery;
+    private static boolean lastGunshipSwitching;
     /** Bomber: looking down through the bombsight instead of flying from the cockpit. */
     private static boolean bombSight;
     /** Bombsight: where a bomb released this tick would land and how it falls, or null. */
@@ -142,9 +146,9 @@ public final class RemoteController {
         return unitId >= 0;
     }
 
-    /** Flying the unit by hand (stick scheme, or steering a missile's dive): the camera is fixed to the nose. */
+    /** Flying the unit by hand (stick scheme, Gunship in Flight mode, or steering a missile's dive): camera fixed to the nose. */
     public static boolean isStickControl() {
-        return control && ((scheme() == DroneType.ControlScheme.STICK && !bombSight) || isMissile());
+        return control && ((scheme() == DroneType.ControlScheme.STICK && !bombSight) || isGunshipFlight() || isMissile());
     }
 
     /** At the controls of a plane with a bomb bay (in either view). */
@@ -179,9 +183,24 @@ public final class RemoteController {
         return control;
     }
 
-    /** In a gunship's gunner seat: the autopilot flies, the camera aims the weapons. */
-    public static boolean isGunner() {
+    /** At the controls of a Gunship (in either mode or switching between them). */
+    public static boolean isGunship() {
         return control && scheme() == DroneType.ControlScheme.GUNNER;
+    }
+
+    /** Flying a Gunship manually in Flight mode (no weapons). */
+    public static boolean isGunshipFlight() {
+        return isGunship() && unit != null && !unit.isGunneryMode() && !unit.isModeSwitching();
+    }
+
+    /** Switching between Flight mode and Gunnery mode on a Gunship. */
+    public static boolean isGunshipSwitching() {
+        return isGunship() && unit != null && unit.isModeSwitching();
+    }
+
+    /** In a gunship's Gunnery mode: the autopilot orbits, the camera aims the weapons. */
+    public static boolean isGunner() {
+        return isGunship() && unit != null && unit.isGunneryMode() && !unit.isModeSwitching();
     }
 
     public static boolean isFreeMode() {
@@ -322,10 +341,43 @@ public final class RemoteController {
             heldPitch = 0;
             cameraYaw = unit.rotationYaw;
             cameraPitch = isGunner() ? GUNNER_START_PITCH : 10;
+            lastGunshipGunnery = unit.isGunneryMode();
+            lastGunshipSwitching = unit.isModeSwitching();
+            gunnerStation = unit.getSelectedStation();
+            if (isGunshipFlight()) {
+                throttle = throttleForSpeed(unit);
+            }
             if (isMissile()) {
                 player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.remote.missile_started",
                         Tooltips.keyName(DroneKeys.TOGGLE_FPV)), true);
             }
+        }
+        if (unit != null && isGunship()) {
+            boolean gunnery = unit.isGunneryMode();
+            boolean switching = unit.isModeSwitching();
+            if (gunnery != lastGunshipGunnery) {
+                lastGunshipGunnery = gunnery;
+                zoom = 1;
+                stickPitch = 0;
+                stickRoll = 0;
+                pendingMouseX = 0;
+                pendingMouseY = 0;
+                if (gunnery) {
+                    cameraYaw = unit.rotationYaw;
+                    cameraPitch = GUNNER_START_PITCH;
+                } else {
+                    throttle = throttleForSpeed(unit);
+                }
+                // Subtle relay cue at the midpoint swap behind the blackout
+                UiSounds.play(UiSounds.SELECT, gunnery ? 0.75F : 1.15F);
+            }
+            if (lastGunshipSwitching && !switching) {
+                if (!gunnery) {
+                    throttle = throttleForSpeed(unit);
+                }
+                UiSounds.play(UiSounds.CONFIRM, 0.9F);
+            }
+            lastGunshipSwitching = switching;
         }
         if (unit != null && !control && unit.ticksExisted % 2 == 0) {
             DroneType type = unit.getDroneType();
@@ -345,8 +397,14 @@ public final class RemoteController {
             cameraYaw = unit.rotationYaw;
             cameraPitch = LOOK_DOWN_LIMIT;
             UiSounds.play(UiSounds.CLICK, bombSight ? 1.2F : 0.9F);
+        } else if (unit != null && isGunship() && !unit.isDisabled() && !unit.isModeSwitching() && DroneKeys.BOMB_SIGHT.isPressed()) {
+            ModNetwork.CHANNEL.sendToServer(new UnitModePacket(unitId, false));
+            UiSounds.play(UiSounds.CLICK, unit.isGunneryMode() ? 0.85F : 1.15F);
         }
-        if (unit != null && isBombSight()) {
+        if (unit != null && isGunshipSwitching()) {
+            // Mode switch in progress: autopilot flies safely, no stick or weapon input
+            takeMouseMovement();
+        } else if (unit != null && isBombSight()) {
             updateBombImpact();
             // A/D (or the roll keys) steer the held heading; the packet's roll carries that turn
             double steer = axis(DroneKeys.ROLL_RIGHT.isKeyDown() || minecraft.gameSettings.keyBindRight.isKeyDown(),
@@ -434,7 +492,7 @@ public final class RemoteController {
         if (minecraft.gameSettings.keyBindBack.isKeyDown()) {
             throttle = Math.max(0, throttle - THROTTLE_STEP);
         }
-        boolean trigger = isTriggerHeld(minecraft);
+        boolean trigger = !isGunshipFlight() && isTriggerHeld(minecraft);
         ModNetwork.CHANNEL.sendToServer(new PlaneInputPacket(unitId, pitch, roll, throttle, trigger, freeMode, isBoostKeyDown(minecraft), false,
                 stickStation, flare));
     }
@@ -515,6 +573,16 @@ public final class RemoteController {
         return minecraft.currentScreen == null && minecraft.gameSettings.keyBindJump.isKeyDown();
     }
 
+    /** Level-flight throttle matching the unit's current airspeed (quadratic drag: throttle = (speed / maxSpeed)^2). */
+    private static double throttleForSpeed(EntityRampUnit unit) {
+        DroneType type = unit.getDroneType();
+        if (type == null || type.getMaxSpeed() <= 0) {
+            return START_THROTTLE;
+        }
+        double fraction = MathHelper.clamp(unit.getSyncedSpeed() / type.getMaxSpeed(), 0.0, 1.0);
+        return MathHelper.clamp(fraction * fraction, 0.25, 1.0);
+    }
+
     private static double axis(boolean positive, boolean negative) {
         return positive == negative ? 0 : positive ? 1 : -1;
     }
@@ -543,6 +611,9 @@ public final class RemoteController {
         if (isStickControl()) {
             pendingMouseX += mouseX;
             pendingMouseY += mouseY;
+            return;
+        }
+        if (isGunshipSwitching()) {
             return;
         }
         Vec3d eye = new Vec3d(unit.prevPosX + (unit.posX - unit.prevPosX) * partialTicks,
@@ -659,8 +730,8 @@ public final class RemoteController {
         // Releases pass through, or the button stays held after the session
         if (unitId >= 0 && (event.getButton() != -1 && event.isButtonstate() || event.getDwheel() != 0)) {
             event.setCanceled(true);
-            // Wheel zooms the look camera (stick flight keeps the plain forward view)
-            if (event.getDwheel() != 0 && !isStickControl()) {
+            // Wheel zooms the look camera (stick flight and mode transitions keep the plain view)
+            if (event.getDwheel() != 0 && !isStickControl() && !isGunshipSwitching()) {
                 int zoomed = event.getDwheel() > 0 ? Math.min(MAX_ZOOM, zoom * 2) : Math.max(1, zoom / 2);
                 if (zoomed != zoom) {
                     UiSounds.play(UiSounds.CLICK, zoomed > zoom ? 1.2F : 0.9F);

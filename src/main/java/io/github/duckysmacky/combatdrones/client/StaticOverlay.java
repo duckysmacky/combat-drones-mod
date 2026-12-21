@@ -1,7 +1,9 @@
 package io.github.duckysmacky.combatdrones.client;
 
 import io.github.duckysmacky.combatdrones.CombatDrones;
+import io.github.duckysmacky.combatdrones.client.hud.Feed;
 import io.github.duckysmacky.combatdrones.client.hud.FeedShader;
+import io.github.duckysmacky.combatdrones.client.hud.Ui;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.entity.EntityCruiseMissile;
 import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
@@ -61,13 +63,35 @@ public final class StaticOverlay {
         }
         // Any feed comes up through a burst of snow as the link locks on
         long linked = HudOverlay.sessionMillis();
-        double linkUp = HudOverlay.currentFeed() == null || linked >= LINK_UP_MILLIS ? 0
+        Feed feed = HudOverlay.currentFeed();
+        double linkUp = feed == null || linked >= LINK_UP_MILLIS ? 0
                 : LINK_UP_ALPHA * (1 - linked / (double) LINK_UP_MILLIS) * Math.min(1, ModConfig.staticIntensity);
-        if (RemoteController.isGunner()) {
+        if (feed == Feed.GUNNER) {
             drawGunnerCrt(event.getResolution());
         }
         double alpha = linkUp;
         EntityRampUnit unit = RemoteController.getUnit();
+        if (RemoteController.isGunshipSwitching()) {
+            float progress = unit.getModeSwitchProgress(event.getPartialTicks());
+            float duration = unit.getModeSwitchDurationSeconds();
+            float holdHalf = duration > 0 ? Math.min(0.2F, 0.5F / duration) : 0.1F;
+            // Keep the camera and shader swap hidden at the midpoint.
+            float ramp = 0.5F - holdHalf;
+            float t = progress < ramp ? progress / ramp : progress > 0.5F + holdHalf ? (1 - progress) / ramp : 1;
+            float cover = t * t * (3 - 2 * t);
+            int width = event.getResolution().getScaledWidth();
+            int height = event.getResolution().getScaledHeight();
+            int edge = Math.round(height * 0.46F * cover);
+            Ui.rect(0, 0, width, height, Ui.alpha(Ui.SCREEN, cover));
+            int bar = Ui.alpha(Ui.SHADE, cover);
+            Ui.rect(0, 0, width, edge, bar);
+            Ui.rect(0, height - edge, width, height, bar);
+            int sweep = Math.round((height + 16) * progress);
+            Ui.fade(0, sweep - 16, width, sweep, Ui.TEXT, 0, Math.round(60 * cover), true);
+            alpha = Math.max(alpha, 0.12 * cover * Math.min(1, ModConfig.staticIntensity));
+        } else if (feed == Feed.GUNSHIP_FLIGHT) {
+            Ui.fade(0, 0, event.getResolution().getScaledWidth(), event.getResolution().getScaledHeight() / 6, 0x102338, 65, 0, true);
+        }
         if (unit instanceof EntityCruiseMissile && !((EntityCruiseMissile) unit).isDiving()) {
             // The seeker is still finding the ground: snow over the picture until just before the dive, so the
             // pilot doesn't sit watching a missile hang in the air

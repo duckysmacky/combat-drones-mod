@@ -352,6 +352,32 @@ public final class DroneType {
         return controlScheme;
     }
 
+    /** True if this aircraft supports timed dual-mode switching (primary Flight <-> secondary mission mode). */
+    public boolean hasDualModes() {
+        return controlScheme == ControlScheme.GUNNER;
+    }
+
+    /** True if autonomous "Launch" starts in secondary mode while "Launch & Fly" starts in primary Flight mode. */
+    public boolean defaultSecondaryOnAutoLaunch() {
+        return controlScheme == ControlScheme.GUNNER;
+    }
+
+    /** Translation suffix for this aircraft's primary mode (e.g. "flight"). */
+    public String primaryModeKey() {
+        return "flight";
+    }
+
+    /** Translation suffix for this aircraft's secondary mission mode (e.g. "gunner", "bombsight", "recon"). */
+    public String secondaryModeKey() {
+        if (controlScheme == ControlScheme.GUNNER) {
+            return "gunner";
+        }
+        if (stationOf(WeaponType.BOMB_BAY) >= 0) {
+            return "bombsight";
+        }
+        return "recon";
+    }
+
     public WeaponType getWeaponType() {
         return weaponType;
     }

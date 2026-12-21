@@ -102,7 +102,9 @@ public final class CameraHandler {
     private static void remoteCamera(EntityViewRenderEvent.CameraSetup event, EntityRampUnit unit) {
         float partialTicks = (float) event.getRenderPartialTicks();
         RemoteController.updateLook(partialTicks);
-        if (RemoteController.isStickControl()) {
+        boolean airframeCamera = RemoteController.isStickControl()
+                || (RemoteController.isGunshipSwitching() && !unit.isGunneryMode());
+        if (airframeCamera) {
             // Through the airframe's orientation, so a missile's near-vertical dive (where yaw is meaningless) is smooth
             double[] euler = HandFlownFlight.toEuler(unit.renderOrientation(partialTicks));
             aim(event, (float) euler[0], (float) euler[1], (float) euler[2]);

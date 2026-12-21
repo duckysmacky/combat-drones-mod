@@ -19,6 +19,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 
+import javax.vecmath.Quat4d;
 import java.util.Locale;
 
 /**
@@ -40,6 +41,11 @@ public final class UnitFeed {
         int right = centerX + Widgets.HALF_WIDTH;
         int top = centerY - Widgets.HALF_HEIGHT;
         int bottom = centerY + Widgets.HALF_HEIGHT;
+
+        if (RemoteController.isGunshipSwitching()) {
+            switching(unit, centerX, centerY, partialTicks);
+            return;
+        }
 
         double speed = unit.getSyncedSpeed() * 20;
         double altitude = Widgets.altitudeAboveGround(unit);
@@ -66,8 +72,12 @@ public final class UnitFeed {
         int warningY = centerY + 40;
 
         switch (feed) {
+            case GUNSHIP_FLIGHT:
+                gunshipFlight(resolution, centerX, centerY, left, right, top, bottom, heading, altitude, speed, fuelText, fuelColor,
+                        healthText, healthColor, pitch, roll);
+                break;
             case GUNNER:
-                gunner(unit, type, centerX, centerY, left, right, top, bottom, mode, heading, altitude, speed, fuelText, fuelColor, healthText, healthColor);
+                gunner(unit, type, partialTicks, centerX, centerY, left, right, top, bottom, mode, heading, altitude, speed, fuelText, fuelColor, healthText, healthColor);
                 break;
             case BOMBSIGHT:
                 bombsight(resolution, unit, type, centerX, centerY, left, right, top, bottom, heading, altitude, speed, fuelText, fuelColor,
@@ -96,7 +106,9 @@ public final class UnitFeed {
             Ui.textCentered(I18n.format("hud.combat_drones.bomb.sight_hint", GameSettings.getKeyDisplayString(DroneKeys.BOMB_SIGHT.getKeyCode())),
                     centerX, bottom + 16 + Ui.LINE, Ui.alpha(Ui.HUD_GREEN, 0.7F));
         }
-        Widgets.lock(centerX, centerY);
+        if (feed != Feed.GUNSHIP_FLIGHT) {
+            Widgets.lock(centerX, centerY);
+        }
         if (fuel <= 0) {
             Ui.textCentered(I18n.format("hud.combat_drones.warning.fuel_empty"), centerX, warningY, Ui.DANGER);
         } else if (fuel < Widgets.LOW) {
@@ -161,6 +173,11 @@ public final class UnitFeed {
                     loadout.capacity(type, station));
             int y = bottomY - (armed - 1 - line++) * WEAPON_LINE;
             int color = loadout.getAmmo(station) <= 0 ? Ui.DANGER : station == selected ? Ui.WARN : idleColor;
+            if (station == selected && type.getControlScheme() == DroneType.ControlScheme.GUNNER) {
+                int start = right - Ui.width(ammo) - 16;
+                Ui.rect(start, y - 2, right + 3, y + 9, Ui.SHADE);
+                Ui.rect(start, y - 2, start + 2, y + 9, Ui.WARN);
+            }
             Ui.labelledRight(weaponIcon(weapon), ammo, right, y, color);
             Widgets.reload(unit, station, right - Ui.width(ammo), y + 9, Ui.width(ammo));
         }
@@ -203,12 +220,16 @@ public final class UnitFeed {
         Ui.labelled(OsdFont.Icon.HEALTH, healthText, left, bottom + 16 + Ui.LINE, healthColor == Ui.TEXT ? green : healthColor);
 
         Widgets.horizon(resolution, centerX, centerY, pitch, roll, green, true);
+        flightPath(centerX, centerY, green);
+    }
+
+    private static void flightPath(int centerX, int centerY, int color) {
         // Flight path marker: a circle with wings and a fin
         BufferBuilder buffer = Ui.beginLines(2.0F);
-        Ui.circle(buffer, centerX + 0.5, centerY + 0.5, 4, 12, green);
-        Ui.line(buffer, centerX - 11.5, centerY + 0.5, centerX - 3.5, centerY + 0.5, green);
-        Ui.line(buffer, centerX + 4.5, centerY + 0.5, centerX + 12.5, centerY + 0.5, green);
-        Ui.line(buffer, centerX + 0.5, centerY - 3.5, centerX + 0.5, centerY - 8.5, green);
+        Ui.circle(buffer, centerX + 0.5, centerY + 0.5, 4, 12, color);
+        Ui.line(buffer, centerX - 11.5, centerY + 0.5, centerX - 3.5, centerY + 0.5, color);
+        Ui.line(buffer, centerX + 4.5, centerY + 0.5, centerX + 12.5, centerY + 0.5, color);
+        Ui.line(buffer, centerX + 0.5, centerY - 3.5, centerX + 0.5, centerY - 8.5, color);
         Ui.endLines();
     }
 
@@ -237,14 +258,7 @@ public final class UnitFeed {
         Ui.labelled(OsdFont.Icon.HEALTH, healthText, left, bottom + 16 + Ui.LINE, healthColor == Ui.TEXT ? green : healthColor);
 
         Widgets.horizon(resolution, centerX, centerY, pitch, roll, green, true);
-
-        // Flight path marker: a circle with wings and a fin
-        BufferBuilder buffer = Ui.beginLines(2.0F);
-        Ui.circle(buffer, centerX + 0.5, centerY + 0.5, 4, 12, green);
-        Ui.line(buffer, centerX - 11.5, centerY + 0.5, centerX - 3.5, centerY + 0.5, green);
-        Ui.line(buffer, centerX + 4.5, centerY + 0.5, centerX + 12.5, centerY + 0.5, green);
-        Ui.line(buffer, centerX + 0.5, centerY - 3.5, centerX + 0.5, centerY - 8.5, green);
-        Ui.endLines();
+        flightPath(centerX, centerY, green);
 
         // Forward air-to-air / SEAD seeker ring whenever the missile station is active
         if (type.getWeapon(selected) == DroneType.WeaponType.AIR_MISSILE) {
@@ -309,45 +323,134 @@ public final class UnitFeed {
         }
     }
 
-    /** Gunship: a gunner sight. Long reticle, a frame, flight data down the sides and the selected weapon in a box. */
-    private static void gunner(EntityRampUnit unit, DroneType type, int centerX, int centerY, int left, int right, int top, int bottom,
+    private static void gunshipFlight(ScaledResolution resolution, int x, int y, int left, int right, int top, int bottom,
+                                      double heading, double altitude, double speed, String fuelText, int fuelColor,
+                                      String healthText, int healthColor, double pitch, double roll) {
+        int amber = 0xFFFFB957;
+        String mode = !RemoteController.isControl() ? "view" : RemoteController.isFreeMode() ? "flight_free" : "flight_assist";
+        Widgets.tape(x, top - 12, heading, amber);
+        Widgets.speedLadder(left, y, speed, amber);
+        if (altitude >= 0) {
+            Widgets.ladder(right, y, altitude, Widgets.ALTITUDE_PIXELS, Widgets.ALTITUDE_TICK, false, amber);
+        }
+        Widgets.horizon(resolution, x, y, pitch, roll, amber, false);
+        flightPath(x, y, amber);
+
+        Ui.text(I18n.format("hud.combat_drones.mode." + mode), left, top + 8, amber);
+        Ui.textRight(I18n.format("hud.combat_drones.gunship.safe"), right, top + 8, Ui.DIM);
+        Widgets.marks(right, top + 19);
+        Ui.panel(left, bottom - 8, right - left, 16);
+        Ui.labelled(OsdFont.Icon.FUEL, fuelText, left + 6, bottom - 4, fuelColor);
+        Ui.labelledRight(OsdFont.Icon.HEALTH, healthText, right - 6, bottom - 4, healthColor);
+        if (RemoteController.isGunshipFlight()) {
+            double throttle = RemoteController.getThrottle();
+            Ui.labelled(OsdFont.Icon.THROTTLE, I18n.format("hud.combat_drones.percent", Ui.percent(throttle)), x - 44, bottom - 4, amber);
+            Ui.bar(x + 2, bottom - 2, 42, 4, throttle, amber);
+            Ui.textCentered(I18n.format("hud.combat_drones.gunship.gunner_hint",
+                    GameSettings.getKeyDisplayString(DroneKeys.BOMB_SIGHT.getKeyCode())), x, bottom + 14, amber);
+        }
+    }
+
+    private static void switching(EntityRampUnit unit, int x, int y, float partialTicks) {
+        float progress = unit.getModeSwitchProgress(partialTicks);
+        String seconds = String.format(Locale.ROOT, "%.1f", unit.getModeSwitchSecondsLeft(partialTicks));
+        String title = unit.isSwitchingToGunnery() ? "to_gunner" : "to_flight";
+        Ui.panel(x - 86, y - 24, 172, 48);
+        Ui.brackets(x, y, 88, 26, 8, Ui.SELECT);
+        Ui.textCentered(I18n.format("hud.combat_drones.gunship." + title), x, y - 16, Ui.TEXT);
+        Ui.bar(x - 74, y - 2, 148, 4, progress, Ui.SELECT);
+        Ui.text(I18n.format("hud.combat_drones.percent", Ui.percent(progress)), x - 74, y + 8, Ui.SELECT);
+        Ui.textRight(I18n.format("hud.combat_drones.gunship.countdown", seconds), x + 74, y + 8, Ui.TEXT);
+    }
+
+    private static void gunner(EntityRampUnit unit, DroneType type, float partialTicks, int x, int y, int left, int right, int top, int bottom,
                                String mode, double heading, double altitude, double speed, String fuelText, int fuelColor, String healthText,
                                int healthColor) {
-        Widgets.tape(centerX, top - 12, heading, Ui.TEXT);
-        Ui.text(mode, left, top, Ui.TEXT);
-        Ui.text(I18n.format("hud.combat_drones.zoom", RemoteController.getZoom()), left, top + Ui.LINE, Ui.TEXT);
-        Ui.labelled(OsdFont.Icon.ALTITUDE, I18n.format("hud.combat_drones.metres", Widgets.number(altitude)), left, top + Ui.LINE * 2, Ui.DIM);
-        Ui.labelled(OsdFont.Icon.SPEED, I18n.format("hud.combat_drones.blocks_per_second", Math.round(speed)), left, top + Ui.LINE * 3, Ui.DIM);
+        Quat4d relative = unit.renderOrientation(partialTicks);
+        relative.inverse();
+        relative.mul(HandFlownFlight.fromEuler(RemoteController.getCameraYaw(), RemoteController.getCameraPitch(), 0));
+        double[] aim = HandFlownFlight.toEuler(relative);
+        Ui.panel(left, top - 12, right - left, 16);
+        Ui.text(mode, left + 5, top - 8, Ui.TEXT);
+        Ui.textCentered(I18n.format("hud.combat_drones.camera", Math.round(aim[0]), Math.round(-aim[1])), x, top - 8, Ui.TEXT);
+        Ui.textRight(I18n.format("hud.combat_drones.zoom", RemoteController.getZoom()), right - 5, top - 8, Ui.TEXT);
         if (unit.isDispensingFlares()) {
-            Ui.text(I18n.format("hud.combat_drones.flares_active"), left, top + Ui.LINE * 4, Ui.blink(3) ? Ui.WARN : Ui.alpha(Ui.WARN, 0.55F));
+            Ui.text(I18n.format("hud.combat_drones.flares_active"), left, top + 9, Ui.blink(3) ? Ui.WARN : Ui.alpha(Ui.WARN, 0.55F));
         }
-        Ui.labelledRight(OsdFont.Icon.FUEL, fuelText, right, top, fuelColor);
-        Ui.labelledRight(OsdFont.Icon.HEALTH, healthText, right, top + Ui.LINE, healthColor);
-        Widgets.marks(right, top + Ui.LINE * 2);
+        Widgets.marks(right, top + 9);
 
-        // Reticle: four long arms with range ticks, an open middle with a dot
-        Ui.hline(centerX - 46, centerX - 9, centerY, Ui.TEXT);
-        Ui.hline(centerX + 10, centerX + 47, centerY, Ui.TEXT);
-        Ui.vline(centerX, centerY - 36, centerY - 9, Ui.TEXT);
-        Ui.vline(centerX, centerY + 10, centerY + 37, Ui.TEXT);
-        for (int tick = 20; tick <= 44; tick += 12) {
-            Ui.vline(centerX - tick, centerY - 2, centerY + 3, Ui.TEXT);
-            Ui.vline(centerX + tick, centerY - 2, centerY + 3, Ui.TEXT);
-            if (tick <= 32) {
-                Ui.hline(centerX - 2, centerX + 3, centerY - tick, Ui.TEXT);
-                Ui.hline(centerX - 2, centerX + 3, centerY + tick, Ui.TEXT);
+        int station = unit.getSelectedStation();
+        boolean loaded = unit.getLoadout().getAmmo(station) > 0;
+        String status = !loaded ? "empty" : unit.getCooldownLeft(station) > 0 ? "reload" : "ready";
+        Ui.brackets(x, y - 45, 37, 8, 4, Ui.DIM);
+        Ui.textCentered(I18n.format("hud.combat_drones.gunship." + status), x, y - 49, loaded ? Ui.TEXT : Ui.DANGER);
+        gunnerReticle(type.getWeapon(station), x, y);
+        weapons(unit, type, right, bottom, station, Ui.DIM);
+
+        Ui.text(I18n.format("hud.combat_drones.heading", Math.round(heading)), left, bottom - 4 * Ui.LINE, Ui.DIM);
+        Ui.labelled(OsdFont.Icon.ALTITUDE, I18n.format("hud.combat_drones.metres", Widgets.number(altitude)), left, bottom - 3 * Ui.LINE, Ui.TEXT);
+        Ui.labelled(OsdFont.Icon.SPEED, I18n.format("hud.combat_drones.blocks_per_second", Math.round(speed)), left, bottom - 2 * Ui.LINE, Ui.TEXT);
+        Ui.labelled(OsdFont.Icon.FUEL, fuelText, left, bottom - Ui.LINE, fuelColor);
+        Ui.labelled(OsdFont.Icon.HEALTH, healthText, left, bottom, healthColor);
+        if (RemoteController.isGunner()) {
+            Ui.textCentered(I18n.format("hud.combat_drones.gunship.controls", GameSettings.getKeyDisplayString(DroneKeys.SWITCH_WEAPON.getKeyCode()),
+                    GameSettings.getKeyDisplayString(DroneKeys.BOMB_SIGHT.getKeyCode())), x, bottom + 16, Ui.TEXT);
+        }
+    }
+
+    private static void gunnerReticle(DroneType.WeaponType weapon, int x, int y) {
+        switch (weapon) {
+            case ROCKET_POD:
+                Ui.brackets(x, y, 32, 16, 10, Ui.TEXT);
+                Ui.brackets(x, y, 23, 10, 5, Ui.DIM);
+                Ui.block(x, y, x + 1, y + 1, Ui.SELECT);
+                for (int step = 1; step <= 4; step++) {
+                    int drop = y + step * 8;
+                    int span = 4 + step * 2;
+                    Ui.hline(x - span, x - 2, drop, Ui.TEXT);
+                    Ui.hline(x + 3, x + span + 1, drop, Ui.TEXT);
+                }
+                break;
+            case HOWITZER:
+                BufferBuilder buffer = Ui.beginLines(2.0F);
+                Ui.circle(buffer, x + 0.5, y + 0.5, 24, 48, Ui.TEXT);
+                Ui.endLines();
+                for (int side = -1; side <= 1; side += 2) {
+                    int offset = side * 29;
+                    Ui.block(x + offset - 4, y - 1, x + offset + 5, y + 2, Ui.TEXT);
+                    Ui.block(x - 1, y + offset - 4, x + 2, y + offset + 5, Ui.TEXT);
+                    for (int tick = 1; tick <= 3; tick++) {
+                        int elevation = y + side * tick * 6;
+                        int half = tick == 2 ? 6 : 3;
+                        Ui.hline(x - half, x + half + 1, elevation, Ui.TEXT);
+                    }
+                }
+                Ui.hline(x - 10, x + 11, y, Ui.TEXT);
+                Ui.vline(x, y - 4, y + 5, Ui.TEXT);
+                Ui.rect(x, y, x + 1, y + 1, Ui.SELECT);
+                break;
+            case CANNON:
+            default:
+                cannonReticle(x, y);
+                break;
+        }
+    }
+
+    private static void cannonReticle(int x, int y) {
+        Ui.brackets(x, y, 10, 8, 4, Ui.TEXT);
+        Ui.block(x, y, x + 1, y + 1, Ui.SELECT);
+        for (int side = -1; side <= 1; side += 2) {
+            int start = side < 0 ? x - 57 : x + 15;
+            Ui.hline(start, start + 43, y, Ui.TEXT);
+            for (int tick = 1; tick <= 5; tick++) {
+                int half = tick % 2 == 0 ? 4 : 2;
+                Ui.vline(x + side * (14 + tick * 8), y - half, y + half + 1, Ui.TEXT);
             }
         }
-        Ui.rect(centerX, centerY, centerX + 1, centerY + 1, Ui.TEXT);
-        Ui.brackets(centerX, centerY, 84, 56, 9, Ui.DIM);
-
-        // The selected weapon is the highlighted line of the list; its reload also shows under the reticle
-        int station = unit.getSelectedStation();
-        if (RemoteController.isGunner() && type.getWeapon(station) != DroneType.WeaponType.NONE) {
-            Widgets.reload(unit, station, centerX - 14, centerY + 13, 28);
+        for (int step = 0; step < 4; step++) {
+            int half = 9 - step * 2;
+            Ui.hline(x - half, x + half + 1, y + 13 + step * 5, Ui.TEXT);
         }
-        weapons(unit, type, right, bottom - 10, RemoteController.isGunner() ? station : -1, Ui.DIM);
-        drawFlares(unit, type, right, bottom + 16, Ui.TEXT);
     }
 
     /**

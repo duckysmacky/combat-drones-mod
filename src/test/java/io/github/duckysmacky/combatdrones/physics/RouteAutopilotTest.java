@@ -295,4 +295,50 @@ class RouteAutopilotTest {
         assertPursuitHits(0, 8);
         assertPursuitHits(5, 0);
     }
+
+    @Test
+    void createLoiterRoutePlacesTangentOrbitAtCurrentHeight() {
+        FixedWingFlight.Params gunship = new FixedWingFlight.Params(0.95, 0.05, 0.95);
+        FixedWingFlight.State state = launched();
+        state.position.set(100, ORIGIN_Y + 90, 200);
+        state.heading = 0; // +Z, starboard is -X
+        state.speed = 0.85;
+
+        Route generated = RouteAutopilot.createLoiterRoute(state, ORIGIN_Y, 70, gunship, null);
+        assertTrue(generated.endsInOrbit());
+        assertEquals(70, generated.getLoiterRadius(), 1e-6);
+        Waypoint center = generated.get(0);
+        assertEquals(30, center.x, 1e-6);
+        assertEquals(200, center.z, 1e-6);
+        assertEquals(90, center.altitude, 1e-6);
+
+        double fixedFraction = 0.55 / gunship.maxSpeed;
+        RouteAutopilot.Situation sit = new RouteAutopilot.Situation(ORIGIN_Y, 0, true, 1.0, 0.15, false, Double.NaN, null, true, fixedFraction);
+        for (int tick = 0; tick < 600; tick++) {
+            RouteAutopilot.Command command = RouteAutopilot.guide(state, generated, generated.size(), sit, gunship);
+            assertEquals(RouteAutopilot.Phase.LOITER, command.phase);
+            FixedWingFlight.step(state, command.controls, gunship);
+        }
+        double distance = Math.hypot(state.position.x - center.x, state.position.z - center.z);
+        assertTrue(distance > 58 && distance < 82, "orbit should stay near radius 70, was " + distance);
+        assertEquals(ORIGIN_Y + 90, state.position.y, 2.0);
+        assertEquals(0.55, state.speed, 0.04);
+    }
+
+    @Test
+    void fixedSpeedFractionOverridesWaypointSpeedInGunneryMode() {
+        FixedWingFlight.Params gunship = new FixedWingFlight.Params(0.95, 0.05, 0.95);
+        FixedWingFlight.State state = launched();
+        state.position.set(0, ORIGIN_Y + 80, 0);
+        state.speed = 0.95;
+        Route fastRoute = new Route(Collections.singletonList(new Waypoint(0, 3000, 80, Route.Speed.FAST)), TerminalAction.LOITER, 70);
+        double fixedFraction = 0.55 / gunship.maxSpeed;
+        RouteAutopilot.Situation sit = new RouteAutopilot.Situation(ORIGIN_Y, 0, true, 1.0, 0.15, false, Double.NaN, null, true, fixedFraction);
+
+        for (int tick = 0; tick < 400; tick++) {
+            RouteAutopilot.Command command = RouteAutopilot.guide(state, fastRoute, 0, sit, gunship);
+            FixedWingFlight.step(state, command.controls, gunship);
+        }
+        assertEquals(0.55, state.speed, 0.04);
+    }
 }

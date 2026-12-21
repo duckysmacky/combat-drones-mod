@@ -10,7 +10,12 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
 import io.github.duckysmacky.combatdrones.type.DroneType;
+import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import org.lwjgl.opengl.GL11;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.util.ResourceLocation;
@@ -53,8 +58,51 @@ public class RenderRampUnit extends Render<EntityRampUnit> {
         pose(unit, type, model, running, partialTicks);
         float tint = unit.hitFlashTicks > 0 ? 0.35F : 1.0F; // hit flash, like mobs turning red
         GeoModels.render(model, 1.0F, tint, tint);
+        if (type.getControlScheme() == DroneType.ControlScheme.GUNNER && unit.isGunneryMode()) {
+            // Below the turret pivot (0, -8, -30) in model pixels, with GeoModels' Z flip.
+            GlStateManager.translate(0, -11.0 / 16, 30.0 / 16);
+            GlStateManager.rotate((float) -Math.toDegrees(rotation.angle), (float) rotation.x, (float) rotation.y, (float) rotation.z);
+            double distance = Math.sqrt(x * x + y * y + z * z);
+            glint(Math.max(0.35, distance * 0.008) * (1 + 0.12 * Math.sin((unit.ticksExisted + partialTicks) * 0.18)));
+        }
         GlStateManager.popMatrix();
         super.doRender(unit, x, y, z, entityYaw, partialTicks);
+    }
+
+    private void glint(double radius) {
+        boolean custom = CameraHandler.isCustomView();
+        GlStateManager.rotate(-(custom ? CameraHandler.getViewYaw() : renderManager.playerViewY), 0, 1, 0);
+        GlStateManager.rotate(custom ? CameraHandler.getViewPitch() : renderManager.playerViewX, 1, 0, 0);
+        float block = OpenGlHelper.lastBrightnessX;
+        float sky = OpenGlHelper.lastBrightnessY;
+        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
+        GlStateManager.disableLighting();
+        GlStateManager.disableTexture2D();
+        GlStateManager.depthMask(false);
+        GlStateManager.enableBlend();
+        GlStateManager.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
+        GlStateManager.shadeModel(GL11.GL_SMOOTH);
+        flare(radius, radius, 0);
+        flare(radius * 1.6, radius * 0.14, 30);
+        flare(radius * 0.12, radius, 70);
+        GlStateManager.shadeModel(GL11.GL_FLAT);
+        GlStateManager.disableBlend();
+        GlStateManager.depthMask(true);
+        GlStateManager.enableTexture2D();
+        GlStateManager.enableLighting();
+        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, block, sky);
+    }
+
+    private static void flare(double width, double height, int core) {
+        Tessellator tessellator = Tessellator.getInstance();
+        BufferBuilder buffer = tessellator.getBuffer();
+        buffer.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION_COLOR);
+        buffer.pos(0, 0, 0).color(255, core, core, 255).endVertex();
+        for (int i = 0; i <= 16; i++) {
+            double angle = i * Math.PI / 8;
+            buffer.pos(width * Math.cos(angle), height * Math.sin(angle), 0).color(255, 0, 0, 0).endVertex();
+        }
+        tessellator.draw();
     }
 
     /** A weapon on this unit just fired: its barrel bone ({@code recoil_gun}, {@code recoil_cannon}...) kicks back. */
@@ -86,7 +134,8 @@ public class RenderRampUnit extends Render<EntityRampUnit> {
         GeoModels.rotate(model, "elevator", pitch, 0, 0); // pitching up (negative): trailing edge up
 
         // Sensor ball: follows the camera for whoever is looking through it, sweeps slowly for everyone else
-        if (unit == RemoteController.getUnit() && !RemoteController.isStickControl()) {
+        boolean gunship = type.getControlScheme() == DroneType.ControlScheme.GUNNER;
+        if (unit == RemoteController.getUnit() && (gunship ? RemoteController.isGunner() : !RemoteController.isStickControl())) {
             float yaw = unit.prevRotationYaw + MathHelper.wrapDegrees(unit.rotationYaw - unit.prevRotationYaw) * partialTicks;
             GeoModels.rotate(model, "turret", MathHelper.clamp(RemoteController.getCameraPitch(), -10, 90),
                     -MathHelper.wrapDegrees(RemoteController.getCameraYaw() - yaw), 0);

@@ -1,0 +1,27 @@
+{
+    "targets": [
+        "swap"
+    ],
+    "passes": [
+        {
+            "name": "combat_drones:feed",
+            "intarget": "minecraft:main",
+            "outtarget": "swap",
+            "uniforms": [
+                { "name": "Saturation", "values": [ 1.04 ] },
+                { "name": "Contrast", "values": [ 1.06 ] },
+                { "name": "Scanline", "values": [ 0.0 ] },
+                { "name": "Vignette", "values": [ 0.18 ] },
+                { "name": "Barrel", "values": [ 0.0 ] },
+                { "name": "Chroma", "values": [ 0.0 ] },
+                { "name": "Noise", "values": [ 0.0 ] },
+                { "name": "Tint", "values": [ 0.97, 1.0, 1.03 ] }
+            ]
+        },
+        {
+            "name": "blit",
+            "intarget": "swap",
+            "outtarget": "minecraft:main"
+        }
+    ]
+}

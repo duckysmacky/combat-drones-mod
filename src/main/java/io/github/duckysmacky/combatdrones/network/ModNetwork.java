@@ -48,6 +48,7 @@ public final class ModNetwork {
         CHANNEL.registerMessage(TabletActionPacket.Handler.class, TabletActionPacket.class, id++, Side.SERVER);
         CHANNEL.registerMessage(TabletStatusPacket.Handler.class, TabletStatusPacket.class, id++, Side.CLIENT);
         CHANNEL.registerMessage(GunnerInputPacket.Handler.class, GunnerInputPacket.class, id++, Side.SERVER);
+        CHANNEL.registerMessage(UnitModePacket.Handler.class, UnitModePacket.class, id++, Side.SERVER);
         CHANNEL.registerMessage(LockWarningPacket.Handler.class, LockWarningPacket.class, id++, Side.CLIENT);
         CHANNEL.registerMessage(DetectorPacket.Handler.class, DetectorPacket.class, id++, Side.CLIENT);
         CHANNEL.registerMessage(LauncherInputPacket.Handler.class, LauncherInputPacket.class, id++, Side.SERVER);

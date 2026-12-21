@@ -10,12 +10,14 @@ import io.github.duckysmacky.combatdrones.network.GunFirePacket;
 import io.github.duckysmacky.combatdrones.network.EffectPacket;
 import io.github.duckysmacky.combatdrones.network.LockWarningPacket;
 import io.github.duckysmacky.combatdrones.network.ModNetwork;
+import io.github.duckysmacky.combatdrones.network.PlannerServer;
 import io.github.duckysmacky.combatdrones.network.RouteCodec;
 import io.github.duckysmacky.combatdrones.physics.AirSeeker;
 import io.github.duckysmacky.combatdrones.physics.DownedFall;
 import io.github.duckysmacky.combatdrones.physics.DroneSystems;
 import io.github.duckysmacky.combatdrones.physics.FixedWingFlight;
 import io.github.duckysmacky.combatdrones.physics.HandFlownFlight;
+import io.github.duckysmacky.combatdrones.physics.ModeSwitch;
 import io.github.duckysmacky.combatdrones.physics.Route;
 import io.github.duckysmacky.combatdrones.physics.RouteAutopilot;
 import io.github.duckysmacky.combatdrones.physics.RunwayOps;
@@ -106,6 +108,12 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     private static final DataParameter<Float> SEEKER_PROGRESS = EntityDataManager.createKey(EntityRampUnit.class, DataSerializers.FLOAT);
     /** True while a continuous countermeasure flare program is actively firing bursts (for HUD feedback). */
     private static final DataParameter<Boolean> DISPENSING_FLARES = EntityDataManager.createKey(EntityRampUnit.class, DataSerializers.BOOLEAN);
+    /** Gunship dual-mode state: false = Flight mode (default), true = Gunner mode. */
+    private static final DataParameter<Boolean> GUNNERY_MODE = EntityDataManager.createKey(EntityRampUnit.class, DataSerializers.BOOLEAN);
+    /** Gunship mode switch timer: world tick when the transition finishes, total ticks (0 = idle), and target mode. */
+    private static final DataParameter<Integer> MODE_SWITCH_READY_TICK = EntityDataManager.createKey(EntityRampUnit.class, DataSerializers.VARINT);
+    private static final DataParameter<Integer> MODE_SWITCH_LENGTH = EntityDataManager.createKey(EntityRampUnit.class, DataSerializers.VARINT);
+    private static final DataParameter<Boolean> MODE_SWITCH_TARGET = EntityDataManager.createKey(EntityRampUnit.class, DataSerializers.BOOLEAN);
     /**
      * Per weapon station, for the HUD's reload bars: the world tick the station is ready again and how long its last
      * cooldown was. Only changes when a shot is fired, unlike a countdown that would go out every tick.
@@ -173,6 +181,11 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     private Vec3d gunnerTarget;
     private boolean gunnerTrigger;
     private long gunnerInputTick = Long.MIN_VALUE;
+    // Dual-mode aircraft state (primary Flight <-> secondary mission mode), hold attitude during switch, and auto-loiter flag
+    private final ModeSwitch modeSwitch = new ModeSwitch();
+    private double switchHoldHeading;
+    private double switchHoldAltitude;
+    private boolean autoLoiter;
     /** A point picked from the camera (click-designate scheme): overrides the route with a strike. */
     @Nullable
     private Vec3d designatedTarget;
@@ -273,6 +286,10 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         dataManager.register(SEEKER_TARGET, -1);
         dataManager.register(SEEKER_PROGRESS, 0.0F);
         dataManager.register(DISPENSING_FLARES, false);
+        dataManager.register(GUNNERY_MODE, false);
+        dataManager.register(MODE_SWITCH_READY_TICK, 0);
+        dataManager.register(MODE_SWITCH_LENGTH, 0);
+        dataManager.register(MODE_SWITCH_TARGET, false);
         for (int station = 0; station < Loadout.STATIONS; station++) {
             dataManager.register(COOLDOWN_READY_TICK.get(station), 0);
             dataManager.register(COOLDOWN_LENGTH.get(station), 0);
@@ -352,6 +369,144 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         return dataManager.get(DISPENSING_FLARES);
     }
 
+    /** Dual-mode aircraft: true in secondary mission mode (e.g. Gunner), false in primary Flight mode. Synced to all clients. */
+    public boolean isSecondaryMode() {
+        return dataManager.get(GUNNERY_MODE);
+    }
+
+    /** Gunship alias for {@link #isSecondaryMode()}. */
+    public boolean isGunneryMode() {
+        return isSecondaryMode();
+    }
+
+    /** Dual-mode aircraft: true while switching between primary and secondary modes. */
+    public boolean isModeSwitching() {
+        return dataManager.get(MODE_SWITCH_LENGTH) > 0;
+    }
+
+    /** Dual-mode aircraft: true when switching primary -> secondary, false when returning to primary (valid across the full transition). */
+    public boolean isSwitchingToSecondary() {
+        return isModeSwitching() && dataManager.get(MODE_SWITCH_TARGET);
+    }
+
+    /** Gunship alias for {@link #isSwitchingToSecondary()}. */
+    public boolean isSwitchingToGunnery() {
+        return isSwitchingToSecondary();
+    }
+
+    /** Dual-mode aircraft: 0..1 progress of the current mode switch (0 when idle). */
+    public float getModeSwitchProgress(float partialTicks) {
+        return ModeSwitch.progress(dataManager.get(MODE_SWITCH_READY_TICK), dataManager.get(MODE_SWITCH_LENGTH),
+                (int) world.getTotalWorldTime(), partialTicks);
+    }
+
+    /** Dual-mode aircraft: seconds remaining in the current mode switch (0 when idle). */
+    public float getModeSwitchSecondsLeft(float partialTicks) {
+        return ModeSwitch.secondsLeft(dataManager.get(MODE_SWITCH_READY_TICK), dataManager.get(MODE_SWITCH_LENGTH),
+                (int) world.getTotalWorldTime(), partialTicks);
+    }
+
+    /** Dual-mode aircraft: total duration of the active mode switch in seconds (0 when idle). */
+    public float getModeSwitchDurationSeconds() {
+        return dataManager.get(MODE_SWITCH_LENGTH) / 20.0F;
+    }
+
+    /** Server: sets initial mode on launch ("Launch" starts Gunship in Gunner mode, "Launch & Fly" in Flight mode). */
+    public void setInitialMode(boolean secondary) {
+        modeSwitch.setMode(secondary);
+        dataManager.set(GUNNERY_MODE, secondary);
+        dataManager.set(MODE_SWITCH_LENGTH, 0);
+        dataManager.set(MODE_SWITCH_READY_TICK, 0);
+    }
+
+    /** Transition duration in ticks for a dual-mode type (single hook for future planes). */
+    private static int modeSwitchDurationTicks(DroneType type) {
+        return (int) Math.round(ModConfig.gunshipModeSwitchSeconds * 20);
+    }
+
+    /** Server: request toggling a dual-mode aircraft, either from the seat or remotely from the Mission Planner. */
+    public void requestModeToggle(EntityPlayerMP sender, boolean fromPlanner) {
+        DroneType type = getDroneType();
+        boolean allowed = RemoteSessions.controllerOf(this) == sender || (fromPlanner && sender.getUniqueID().equals(owner));
+        if (!allowed || type == null || !type.hasDualModes()
+                || isDisabled() || takingOff || rollingOutOn != null || modeSwitch.isSwitching()) {
+            return;
+        }
+        boolean target = !isSecondaryMode();
+        if (target) {
+            switchHoldHeading = flight.heading;
+            switchHoldAltitude = posY;
+        }
+        int switchTicks = modeSwitchDurationTicks(type);
+        ModeSwitch.Event event = modeSwitch.start(target, switchTicks, flight.speed);
+        if (event == ModeSwitch.Event.INSTANT) {
+            applyModeSwitchMidpoint(type);
+            clearModeSwitchSync();
+        } else if (modeSwitch.isSwitching()) {
+            dataManager.set(MODE_SWITCH_TARGET, target);
+            dataManager.set(MODE_SWITCH_LENGTH, switchTicks);
+            dataManager.set(MODE_SWITCH_READY_TICK, (int) world.getTotalWorldTime() + switchTicks);
+        }
+        if (fromPlanner) {
+            PlannerServer.refresh(sender, getEntityId());
+        }
+    }
+
+    private void tickModeSwitch(DroneType type) {
+        if (!modeSwitch.isSwitching()) {
+            return;
+        }
+        if (isDisabled()) {
+            modeSwitch.cancel();
+            clearModeSwitchSync();
+            return;
+        }
+        ModeSwitch.Event event = modeSwitch.tick();
+        if (event == ModeSwitch.Event.MIDPOINT) {
+            applyModeSwitchMidpoint(type);
+        } else if (event == ModeSwitch.Event.FINISHED) {
+            clearModeSwitchSync();
+        } else if (event == ModeSwitch.Event.INSTANT) {
+            applyModeSwitchMidpoint(type);
+            clearModeSwitchSync();
+        }
+    }
+
+    /** Switches the actual flight/mission state at the halfway point (behind the opaque transition curtain). */
+    private void applyModeSwitchMidpoint(DroneType type) {
+        boolean secondary = modeSwitch.isSecondary();
+        dataManager.set(GUNNERY_MODE, secondary);
+        if (secondary) {
+            if (type.getControlScheme() == DroneType.ControlScheme.GUNNER) {
+                ensureGunneryLoiter(type);
+            }
+        } else {
+            double restored = modeSwitch.restoreSpeed(type.getMaxSpeed());
+            if (restored > 0) {
+                flight.speed = restored;
+            }
+            switchHoldHeading = flight.heading;
+            switchHoldAltitude = posY;
+        }
+    }
+
+    private void clearModeSwitchSync() {
+        dataManager.set(MODE_SWITCH_LENGTH, 0);
+        dataManager.set(MODE_SWITCH_READY_TICK, 0);
+    }
+
+    /** Ensures the Gunship has a loiter orbit when entering Gunnery mode; creates one at current position and height if none is set. */
+    private void ensureGunneryLoiter(DroneType type) {
+        if (!route.endsInOrbit() || autoLoiter) {
+            double defaultRadius = Math.max(ModConfig.minLoiterRadius, Math.max(Route.DEFAULT_LOITER_RADIUS, type.getMinLoiterRadius()));
+            flight.position.set(posX, posY, posZ);
+            route = RouteAutopilot.createLoiterRoute(flight, launchY, defaultRadius, paramsOf(type), route.getRunway());
+            waypointIndex = route.size();
+            autoLoiter = true;
+            recalling = false;
+        }
+    }
+
     void setLoadout(Loadout loadout) {
         dataManager.set(AMMO, loadout.getAmmo(0));
         dataManager.set(AMMO_SECONDARY, loadout.getAmmo(1));
@@ -375,6 +530,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     /** Server: replace the route in flight (Mission Planner "Apply"). The unit heads for the new first waypoint. */
     public void setRoute(Route newRoute) {
         route = newRoute;
+        autoLoiter = false;
         recalling = false;
         waypointIndex = 0;
         bombRun = 0;
@@ -474,6 +630,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
             stopFlareProgram();
             return;
         }
+        tickModeSwitch(type);
         boolean boosting = isBoosting(type);
         dataManager.set(BOOSTING, boosting);
         if (type.isSensor()) {
@@ -523,11 +680,17 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
             }
         }
         if (controls == null) {
-            RouteAutopilot.Command command = autopilotCommand(type, params);
-            controls = command.controls;
-            landingApproach = command.phase == RouteAutopilot.Phase.LAND;
-            if (command.phase == RouteAutopilot.Phase.STRIKE) {
-                strikePoint = routeStrikePoint();
+            if (type.hasDualModes() && isModeSwitching() && !isSecondaryMode()) {
+                double restored = modeSwitch.restoreSpeed(type.getMaxSpeed());
+                double holdSpeed = restored > 0 ? Math.min(1.0, restored / type.getMaxSpeed()) : Route.Speed.FAST.fraction;
+                controls = RouteAutopilot.holdCourse(flight, switchHoldHeading, Math.max(switchHoldAltitude, terrainFloor()), holdSpeed, params, fuel > 0);
+            } else {
+                RouteAutopilot.Command command = autopilotCommand(type, params);
+                controls = command.controls;
+                landingApproach = command.phase == RouteAutopilot.Phase.LAND;
+                if (command.phase == RouteAutopilot.Phase.STRIKE) {
+                    strikePoint = routeStrikePoint();
+                }
             }
         }
         dataManager.set(STRIKE_POINT, strikePoint == null ? Optional.absent() : Optional.of(new BlockPos(strikePoint)));
@@ -659,9 +822,11 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
 
     /** The route (and its terminal action) on autopilot, or straight back to land when recalled. */
     private RouteAutopilot.Command autopilotCommand(DroneType type, FixedWingFlight.Params params) {
+        boolean gunnerSpeed = type.getControlScheme() == DroneType.ControlScheme.GUNNER && isGunneryMode();
+        double fixedSpeedFraction = gunnerSpeed ? Math.min(1.0, ModConfig.gunshipGunnerSpeed / type.getMaxSpeed()) : 0;
         RouteAutopilot.Situation situation = new RouteAutopilot.Situation(launchY, terrainFloor(), fuel > 0,
                 fuel / type.getBatteryOrFuelCapacity(), ModConfig.lowFuelFraction, type.isArmed() && type.isImpactDetonates(),
-                strikeGroundY(), landingRunway(), runwayFree);
+                strikeGroundY(), landingRunway(), runwayFree, fixedSpeedFraction);
         if (recalling) {
             return RouteAutopilot.returnToRunway(flight, situation, params, waypointIndex);
         }
@@ -818,10 +983,12 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         hasServerPosition = true;
     }
 
-    /** Stick input while a controller flies it by hand (stick scheme), or null when the autopilot should fly. */
+    /** Stick input while a controller flies it by hand (stick scheme, or Gunship in Flight mode), or null when the autopilot should fly. */
     @Nullable
     private FixedWingFlight.Controls manualControls(DroneType type, FixedWingFlight.Params params, boolean boosting) {
-        if (type.getControlScheme() != DroneType.ControlScheme.STICK || RemoteSessions.controllerOf(this) == null) {
+        DroneType.ControlScheme scheme = type.getControlScheme();
+        boolean gunshipFlight = scheme == DroneType.ControlScheme.GUNNER && !isGunneryMode() && !isModeSwitching();
+        if ((scheme != DroneType.ControlScheme.STICK && !gunshipFlight) || RemoteSessions.controllerOf(this) == null) {
             sightHolding = false;
             manualFlare = false;
             clearAirSeeker();
@@ -835,7 +1002,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
             manualFlare = false;
         }
         tickAirSeeker(type);
-        if (manualTrigger) {
+        if (manualTrigger && !gunshipFlight) {
             int station = getSelectedStation();
             if (station < 0 || station >= Loadout.STATIONS || type.getWeapon(station) == DroneType.WeaponType.NONE
                     || type.getWeapon(station).isCountermeasure()) {
@@ -865,7 +1032,8 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
      * earlier, so firing along its direction alone would land that far off, toward the direction of flight.
      */
     private void gunnerFire(DroneType type) {
-        if (type.getControlScheme() != DroneType.ControlScheme.GUNNER || !gunnerTrigger || RemoteSessions.controllerOf(this) == null
+        if (type.getControlScheme() != DroneType.ControlScheme.GUNNER || !isGunneryMode() || isModeSwitching()
+                || !gunnerTrigger || RemoteSessions.controllerOf(this) == null
                 || world.getTotalWorldTime() - gunnerInputTick > STALE_INPUT_TICKS) {
             return;
         }
@@ -1144,6 +1312,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         DroneType type = getDroneType();
         double length = aim.length();
         if (RemoteSessions.controllerOf(this) != sender || type == null || type.getControlScheme() != DroneType.ControlScheme.GUNNER
+                || !isGunneryMode() || isModeSwitching()
                 || !(length > 1e-3) || !Double.isFinite(length)) {
             return;
         }
@@ -1533,6 +1702,9 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         compound.setDouble("Pitch", flight.pitch);
         compound.setDouble("Bank", flight.bank);
         compound.setDouble("Speed", flight.speed);
+        compound.setBoolean("GunneryMode", isSecondaryMode());
+        compound.setBoolean("AutoLoiter", autoLoiter);
+        compound.setDouble("SavedFlightSpeed", modeSwitch.getSavedPrimarySpeed());
     }
 
     @Override
@@ -1563,5 +1735,10 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         flight.bank = compound.getDouble("Bank");
         flight.speed = compound.getDouble("Speed");
         flight.position.set(posX, posY, posZ);
+        boolean secondary = compound.getBoolean("GunneryMode");
+        modeSwitch.setMode(secondary);
+        dataManager.set(GUNNERY_MODE, secondary);
+        autoLoiter = compound.getBoolean("AutoLoiter");
+        modeSwitch.setSavedPrimarySpeed(compound.hasKey("SavedFlightSpeed") ? compound.getDouble("SavedFlightSpeed") : -1);
     }
 }

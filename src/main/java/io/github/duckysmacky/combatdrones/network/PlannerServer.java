@@ -73,7 +73,7 @@ public final class PlannerServer {
     }
 
     /** Like {@link #openAll}, but leaves a planner the player has since closed shut. */
-    static void refresh(EntityPlayerMP player, int selectId) {
+    public static void refresh(EntityPlayerMP player, int selectId) {
         send(player, selectId, true);
     }
 
@@ -122,6 +122,10 @@ public final class PlannerServer {
             view.allowedTerminals = allowedTerminals(type);
             view.homeRunway = unit.getHomeRunway();
             view.recalling = unit.isRecalling();
+            view.secondaryMode = unit.isSecondaryMode();
+            view.modeSwitching = unit.isModeSwitching();
+            view.switchingToSecondary = unit.isSwitchingToSecondary();
+            view.modeSwitchSecondsLeft = unit.getModeSwitchSecondsLeft(0);
             packet.units.add(view);
         }
         ModNetwork.CHANNEL.sendTo(packet, player);
@@ -195,7 +199,7 @@ public final class PlannerServer {
             return;
         }
         boolean fly = packet.launch && packet.fly;
-        if (fly && type.getControlScheme() != DroneType.ControlScheme.STICK) {
+        if (fly && type.getControlScheme() != DroneType.ControlScheme.STICK && type.getControlScheme() != DroneType.ControlScheme.GUNNER) {
             return; // the GUI never offers it for these
         }
         Route route = prepare(player, type, packet.route);
@@ -223,6 +227,9 @@ public final class PlannerServer {
             return;
         }
         EntityRampUnit unit = ramp.launch();
+        if (unit != null && type.hasDualModes()) {
+            unit.setInitialMode(!fly && type.defaultSecondaryOnAutoLaunch());
+        }
         String problem = fly && unit != null ? RemoteSessions.start(player, unit, true) : null;
         status(player, problem != null ? problem : "message.combat_drones.planner.launched");
         if (!fly && unit != null) {

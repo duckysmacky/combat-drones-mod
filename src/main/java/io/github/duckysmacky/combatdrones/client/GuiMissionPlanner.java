@@ -16,6 +16,7 @@ import io.github.duckysmacky.combatdrones.network.PlannerOpenPacket;
 import io.github.duckysmacky.combatdrones.network.PlannerRequestPacket;
 import io.github.duckysmacky.combatdrones.network.PlannerSubmitPacket;
 import io.github.duckysmacky.combatdrones.network.RemoteRequestPacket;
+import io.github.duckysmacky.combatdrones.network.UnitModePacket;
 import io.github.duckysmacky.combatdrones.physics.BombBallistics;
 import io.github.duckysmacky.combatdrones.physics.Route;
 import io.github.duckysmacky.combatdrones.physics.RouteAutopilot;
@@ -93,6 +94,7 @@ public class GuiMissionPlanner extends GuiScreen {
     private static final int BUTTON_MARK = 12;
     private static final int BUTTON_LAUNCH_FLY = 13;
     private static final int BUTTON_RETURN = 14;
+    private static final int BUTTON_MODE = 15;
     private static final int RUNWAY_COLOR = 0xC0E8E8E8;
     private static final int RUNWAY_TAKEN = 0x80808890;
     private static final int TARGET_COLOR = Ui.DANGER;
@@ -153,6 +155,7 @@ public class GuiMissionPlanner extends GuiScreen {
     private GuiButton controlButton;
     private GuiButton markButton;
     private GuiButton returnButton;
+    private UiButton modeButton;
 
     public GuiMissionPlanner(PlannerOpenPacket view) {
         this.view = view;
@@ -213,6 +216,7 @@ public class GuiMissionPlanner extends GuiScreen {
             loadRoute();
         }
         lastSelected = currentUnit();
+        refreshButtons();
     }
 
     private void selectUnit(int index) {
@@ -305,6 +309,7 @@ public class GuiMissionPlanner extends GuiScreen {
         addButton(new UiButton(BUTTON_ALT_UP, MARGIN + 74, panelY, 26, 20, "+5"));
         addButton(new UiButton(BUTTON_DELETE, MARGIN + 104, panelY, 36, 20, I18n.format("gui.combat_drones.planner.delete")));
         markButton = addButton(new UiButton(BUTTON_MARK, MARGIN, panelY - 22, PANEL_WIDTH, 20, I18n.format("gui.combat_drones.planner.mark")));
+        modeButton = addButton(new UiButton(BUTTON_MODE, MARGIN, markButton.y, PANEL_WIDTH, 20, ""));
         terminalButton = addButton(new UiButton(BUTTON_TERMINAL, MARGIN, panelY - 44, PANEL_WIDTH, 20, ""));
         refreshButtons();
     }
@@ -332,6 +337,9 @@ public class GuiMissionPlanner extends GuiScreen {
         markButton.visible = unit != null && unit.allowedTerminals.contains(Route.TerminalAction.DESTROY);
         DroneType type = unit == null ? null : DroneTypes.get(unit.typeId);
         boolean grounded = unit != null && unit.isGrounded();
+        modeButton.visible = !grounded && type != null && type.hasDualModes();
+        modeButton.y = markButton.visible ? terminalButton.y - 22 : markButton.y;
+        modeButton.enabled = modeButton.visible && unit.entityId >= 0 && !unit.modeSwitching;
         viewButton.visible = !grounded;
         controlButton.visible = !grounded;
         viewButton.enabled = unit != null && unit.entityId >= 0;
@@ -339,8 +347,9 @@ public class GuiMissionPlanner extends GuiScreen {
         boolean fueled = grounded && unit.fuelFraction >= view.minLaunchFuel;
         launchButton.visible = grounded;
         launchButton.enabled = fueled && (!waypoints.isEmpty() || terminal == Route.TerminalAction.RETURN);
-        // Hand-flown straight off the ramp: only stick types, which need no route (without one they fly straight on)
-        launchFlyButton.visible = grounded && type != null && type.getControlScheme() == DroneType.ControlScheme.STICK;
+        // Hand-flown straight off the ramp/runway: stick planes and the Gunship (which starts in Flight mode)
+        launchFlyButton.visible = grounded && type != null
+                && (type.getControlScheme() == DroneType.ControlScheme.STICK || type.getControlScheme() == DroneType.ControlScheme.GUNNER);
         launchFlyButton.enabled = fueled;
         returnButton.visible = !grounded && unit != null && unit.allowedTerminals.contains(Route.TerminalAction.RETURN);
         returnButton.enabled = returnButton.visible && !unit.recalling && landingRunway(unit) != null;
@@ -378,6 +387,9 @@ public class GuiMissionPlanner extends GuiScreen {
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         drawDefaultBackground();
         followTrackedUnits(partialTicks);
+        if (modeButton.visible) {
+            updateModeLabel(mouseX, mouseY, partialTicks);
+        }
         cursorX = mouseX;
         cursorY = mouseY;
         // Ground-station frame: a title bar, the unit and route panel down the left, the map in its own frame
@@ -398,6 +410,33 @@ public class GuiMissionPlanner extends GuiScreen {
         }
     }
 
+    private void updateModeLabel(int mouseX, int mouseY, float partialTicks) {
+        PlannerOpenPacket.UnitView unit = currentUnit();
+        DroneType type = currentType();
+        boolean hover = modeButton.mousePressed(mc, mouseX, mouseY);
+        boolean secondary = unit.secondaryMode;
+        if (unit.modeSwitching) {
+            secondary = unit.switchingToSecondary;
+        } else if (hover) {
+            secondary = !secondary;
+        }
+        String mode = I18n.format("gui.combat_drones.planner.mode." + (secondary ? type.secondaryModeKey() : type.primaryModeKey()));
+        if (unit.modeSwitching) {
+            float seconds = unit.modeSwitchSecondsLeft;
+            Entity entity = mc.world.getEntityByID(unit.entityId);
+            if (entity instanceof EntityRampUnit && ((EntityRampUnit) entity).isModeSwitching()) {
+                seconds = ((EntityRampUnit) entity).getModeSwitchSecondsLeft(partialTicks);
+            }
+            modeButton.displayString = I18n.format("gui.combat_drones.planner.mode.switching", mode, String.format(Locale.ROOT, "%.1f", seconds));
+        } else {
+            modeButton.displayString = I18n.format(hover ? "gui.combat_drones.planner.mode.switch" : "gui.combat_drones.planner.mode.current", mode);
+        }
+    }
+
+    private int panelListBottom() {
+        return modeButton.visible ? Math.min(modeButton.y, terminalButton.y) : terminalButton.y;
+    }
+
     private String title() {
         return I18n.format("gui.combat_drones.planner.title");
     }
@@ -415,7 +454,11 @@ public class GuiMissionPlanner extends GuiScreen {
             fontRenderer.drawStringWithShadow(I18n.format("gui.combat_drones.planner.no_units"), MARGIN, y, Ui.FAINT);
             y += ROW;
         }
+        int listBottom = panelListBottom();
         for (int index = 0; index < view.units.size(); index++) {
+            if (y + ROW > listBottom) {
+                return;
+            }
             PlannerOpenPacket.UnitView unit = view.units.get(index);
             String tag = unit.isGrounded() ? I18n.format("gui.combat_drones.planner.on_ramp") + " "
                     : unit.recalling ? I18n.format("gui.combat_drones.planner.returning") + " " : "";
@@ -438,6 +481,9 @@ public class GuiMissionPlanner extends GuiScreen {
         PlannerOpenPacket.UnitView selected = currentUnit();
         DroneType selectedType = selected == null || !selected.isGrounded() ? null : DroneTypes.get(selected.typeId);
         for (int station = 0; selectedType != null && station < Loadout.STATIONS; station++) {
+            if (y + ROW > listBottom) {
+                return;
+            }
             if (selectedType.getWeapon(station) != DroneType.WeaponType.NONE) {
                 int ammo = selected.loadout.getAmmo(station);
                 fontRenderer.drawStringWithShadow(I18n.format("hud.combat_drones.ammo." + ItemDrone.ammoKey(selectedType, station, selected.loadout), ammo,
@@ -445,9 +491,12 @@ public class GuiMissionPlanner extends GuiScreen {
                 y += ROW;
             }
         }
+        if (y + ROW > listBottom) {
+            return;
+        }
         fontRenderer.drawStringWithShadow(I18n.format("gui.combat_drones.planner.waypoints", waypoints.size(), view.maxWaypoints), MARGIN, y, Ui.DIM);
         y += ROW;
-        for (int index = 0; index < waypoints.size() && y < height - 84; index++) {
+        for (int index = 0; index < waypoints.size() && y + ROW <= listBottom; index++) {
             Route.Waypoint waypoint = waypoints.get(index);
             String line = String.format(Locale.ROOT, "#%d  %d, %d  ↑%d %s", index + 1, Math.round(waypoint.x), Math.round(waypoint.z),
                     Math.round(waypoint.altitude), waypoint.speed.name().charAt(0))
@@ -953,7 +1002,7 @@ public class GuiMissionPlanner extends GuiScreen {
         super.mouseClicked(mouseX, mouseY, button);
         if (mouseX >= MARGIN && mouseX <= MARGIN + PANEL_WIDTH) {
             int unitRow = (mouseY - mapTop - ROW) / ROW;
-            if (mouseY >= mapTop + ROW && unitRow < view.units.size()) {
+            if (mouseY >= mapTop + ROW && unitRow < view.units.size() && mapTop + (unitRow + 2) * ROW <= panelListBottom()) {
                 UiSounds.play(UiSounds.SELECT);
                 clickUnitList(unitRow);
             } else {
@@ -1181,7 +1230,7 @@ public class GuiMissionPlanner extends GuiScreen {
     private void clickWaypointList(int mouseY) {
         int listTop = mapTop + ROW * (Math.max(1, view.units.size()) + 2) + 4 + ROW * groundedAmmoRows();
         int row = (mouseY - listTop) / ROW;
-        if (mouseY >= listTop && row < waypoints.size()) {
+        if (mouseY >= listTop && row < waypoints.size() && listTop + (row + 1) * ROW <= panelListBottom()) {
             UiSounds.play(UiSounds.SELECT);
             selectedWaypoint = row;
             refreshButtons();
@@ -1251,6 +1300,12 @@ public class GuiMissionPlanner extends GuiScreen {
                 }
                 mc.displayGuiScreen(null);
                 return;
+            case BUTTON_MODE:
+                PlannerOpenPacket.UnitView unit = currentUnit();
+                if (unit != null && modeButton.visible && !unit.modeSwitching) {
+                    ModNetwork.CHANNEL.sendToServer(new UnitModePacket(unit.entityId, true));
+                }
+                break;
             case BUTTON_RETURN:
                 if (currentUnit() != null) {
                     // The route on screen stays as it is: Apply sends it again and the plane takes it back up
