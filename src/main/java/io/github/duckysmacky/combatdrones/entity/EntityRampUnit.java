@@ -424,6 +424,9 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         if (type.getControlScheme() == DroneType.ControlScheme.GIMBAL_OBSERVE) {
             return (int) Math.round(ModConfig.uavModeSwitchSeconds * 20);
         }
+        if (type.isBomber()) {
+            return (int) Math.round(ModConfig.bomberModeSwitchSeconds * 20);
+        }
         return (int) Math.round(ModConfig.gunshipModeSwitchSeconds * 20);
     }
 
@@ -436,10 +439,8 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
             return;
         }
         boolean target = !isSecondaryMode();
-        if (target) {
-            switchHoldHeading = flight.heading;
-            switchHoldAltitude = posY;
-        }
+        switchHoldHeading = flight.heading;
+        switchHoldAltitude = posY;
         int switchTicks = modeSwitchDurationTicks(type);
         ModeSwitch.Event event = modeSwitch.start(target, switchTicks, flight.speed);
         if (event == ModeSwitch.Event.INSTANT) {
@@ -640,7 +641,10 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         if (type.isSensor()) {
             lockCharges.tick(ModConfig.uavLockOn);
         }
-        FixedWingFlight.Params params = boosting ? paramsOf(type).boosted(ModConfig.boostSpeedMultiplier) : paramsOf(type);
+        double boostSpeed = type.isBomber() ? ModConfig.bomberBoostSpeedMultiplier : ModConfig.boostSpeedMultiplier;
+        double boostFuel = type.isBomber() ? ModConfig.bomberBoostFuelMultiplier
+                : type.hasAfterburner() ? ModConfig.afterburnerFuelMultiplier : ModConfig.boostFuelMultiplier;
+        FixedWingFlight.Params params = boosting ? paramsOf(type).boosted(boostSpeed) : paramsOf(type);
         if (designateCooldown > 0) {
             designateCooldown--;
         }
@@ -684,7 +688,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
             }
         }
         if (controls == null) {
-            if (type.hasDualModes() && isModeSwitching() && !isSecondaryMode()) {
+            if (type.hasDualModes() && isModeSwitching() && (!isSecondaryMode() || type.isBomber())) {
                 double restored = modeSwitch.restoreSpeed(type.getMaxSpeed());
                 double holdSpeed = restored > 0 ? Math.min(1.0, restored / type.getMaxSpeed()) : Route.Speed.FAST.fraction;
                 controls = RouteAutopilot.holdCourse(flight, switchHoldHeading, Math.max(switchHoldAltitude, terrainFloor()), holdSpeed, params, fuel > 0);
@@ -700,8 +704,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         dataManager.set(STRIKE_POINT, strikePoint == null ? Optional.absent() : Optional.of(new BlockPos(strikePoint)));
         double thrust = FixedWingFlight.step(flight, controls, params);
         if (controls.engineOn) {
-            double boostMultiplier = type.hasAfterburner() ? ModConfig.afterburnerFuelMultiplier : ModConfig.boostFuelMultiplier;
-            double burn = DroneSystems.drainPerTick(type.getDrainRatePerTick(), thrust) * (boosting ? boostMultiplier : 1);
+            double burn = DroneSystems.drainPerTick(type.getDrainRatePerTick(), thrust) * (boosting ? boostFuel : 1);
             fuel = Math.max(0, fuel - burn);
         }
         // Down onto its runway: on the autopilot's landing approach, or flown in by hand
@@ -912,9 +915,11 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         return new Vec3d(last.x, Double.isNaN(groundY) ? launchY : groundY, last.z);
     }
 
-    /** Boost: a remotely controlled munition or afterburner jet with fuel whose pilot holds the boost key (fresh input only). */
+    /** Boost: a remotely controlled munition, afterburner jet, or Stealth Bomber in Flight mode while Space is held. */
     private boolean isBoosting(DroneType type) {
-        return manualBoost && (type.isImpactDetonates() || type.hasAfterburner()) && fuel > 0 && RemoteSessions.controllerOf(this) != null
+        boolean canBoost = type.isImpactDetonates() || type.hasAfterburner()
+                || (type.isBomber() && !isSecondaryMode() && !isModeSwitching());
+        return manualBoost && canBoost && fuel > 0 && RemoteSessions.controllerOf(this) != null
                 && world.getTotalWorldTime() - manualInputTick <= STALE_INPUT_TICKS;
     }
 
@@ -999,7 +1004,8 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         DroneType.ControlScheme scheme = type.getControlScheme();
         boolean dualFlight = (scheme == DroneType.ControlScheme.GUNNER || scheme == DroneType.ControlScheme.GIMBAL_OBSERVE)
                 && !isSecondaryMode() && !isModeSwitching();
-        if ((scheme != DroneType.ControlScheme.STICK && !dualFlight) || RemoteSessions.controllerOf(this) == null) {
+        boolean bomberSwitching = type.isBomber() && isModeSwitching();
+        if ((scheme != DroneType.ControlScheme.STICK && !dualFlight) || bomberSwitching || RemoteSessions.controllerOf(this) == null) {
             sightHolding = false;
             manualFlare = false;
             clearAirSeeker();
@@ -1013,7 +1019,8 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
             manualFlare = false;
         }
         tickAirSeeker(type);
-        if (manualTrigger && !dualFlight) {
+        boolean inBombSight = type.isBomber() && isSecondaryMode();
+        if (manualTrigger && !dualFlight && (!type.isBomber() || inBombSight)) {
             int station = getSelectedStation();
             if (station < 0 || station >= Loadout.STATIONS || type.getWeapon(station) == DroneType.WeaponType.NONE
                     || type.getWeapon(station).isCountermeasure()) {
@@ -1021,7 +1028,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
             }
             fireWeapon(type, station, Vec3d.fromPitchYaw(rotationPitch, rotationYaw), true);
         }
-        if (manualSight && type.stationOf(DroneType.WeaponType.BOMB_BAY) >= 0) {
+        if (inBombSight) {
             if (!sightHolding) {
                 sightHolding = true;
                 sightHeading = flight.heading;

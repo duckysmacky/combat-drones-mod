@@ -200,13 +200,18 @@ public final class UnitFeed {
         Widgets.reload(unit, flareStation, right - Ui.width(flareText), y + 9, Ui.width(flareText));
     }
 
-    /** Striker and Spitfire: head-up display in green over a clear picture. */
+    private static String flightMode() {
+        String mode = !RemoteController.isControl() ? "view" : RemoteController.isFreeMode() ? "flight_free" : "flight_assist";
+        return I18n.format("hud.combat_drones.mode." + mode);
+    }
+
+    /** Green head-up display over a clear picture. */
     private static void flight(ScaledResolution resolution, EntityRampUnit unit, DroneType type, int centerX, int centerY, int left, int right,
                                int top, int bottom, String mode, double heading, double altitude, double speed, String fuelText, int fuelColor,
                                String healthText, int healthColor, double pitch, double roll) {
         int green = Ui.HUD_GREEN;
         Widgets.tape(centerX, top - 12, heading, green);
-        Ui.text(mode, left, top, green);
+        Ui.text(type.isBomber() ? flightMode() : mode, left, top, green);
         states(unit, left, top + Ui.LINE, green);
         Ui.labelledRight(OsdFont.Icon.FUEL, fuelText, right, top, fuelColor == Ui.TEXT ? green : fuelColor);
         Widgets.marks(right, top + Ui.LINE);
@@ -214,8 +219,12 @@ public final class UnitFeed {
         if (altitude >= 0) {
             Widgets.ladder(right, centerY, altitude, Widgets.ALTITUDE_PIXELS, Widgets.ALTITUDE_TICK, false, green);
         }
-        weapons(unit, type, right, bottom - 10, -1, Ui.WARN);
-        drawFlares(unit, type, right, bottom + 16, Ui.alpha(green, 0.9F));
+        weapons(unit, type, right, bottom - 10, -1, type.isBomber() ? Ui.DIM : Ui.WARN);
+        if (type.isBomber()) {
+            Ui.textRight(I18n.format("hud.combat_drones.weapons_safe"), right, bottom + 16, Ui.DIM);
+        } else {
+            drawFlares(unit, type, right, bottom + 16, Ui.alpha(green, 0.9F));
+        }
         if (RemoteController.isStickControl()) {
             Ui.labelled(OsdFont.Icon.THROTTLE, I18n.format("hud.combat_drones.percent", Ui.percent(RemoteController.getThrottle())), left, bottom + 16, green);
         }
@@ -329,7 +338,6 @@ public final class UnitFeed {
                                       double heading, double altitude, double speed, String fuelText, int fuelColor,
                                       String healthText, int healthColor, double pitch, double roll) {
         int amber = 0xFFFFB957;
-        String mode = !RemoteController.isControl() ? "view" : RemoteController.isFreeMode() ? "flight_free" : "flight_assist";
         Widgets.tape(x, top - 12, heading, amber);
         Widgets.speedLadder(left, y, speed, amber);
         if (altitude >= 0) {
@@ -338,8 +346,8 @@ public final class UnitFeed {
         Widgets.horizon(resolution, x, y, pitch, roll, amber, false);
         flightPath(x, y, amber);
 
-        Ui.text(I18n.format("hud.combat_drones.mode." + mode), left, top + 8, amber);
-        Ui.textRight(I18n.format("hud.combat_drones.gunship.safe"), right, top + 8, Ui.DIM);
+        Ui.text(flightMode(), left, top + 8, amber);
+        Ui.textRight(I18n.format("hud.combat_drones.weapons_safe"), right, top + 8, Ui.DIM);
         Widgets.marks(right, top + 19);
         Ui.panel(left, bottom - 8, right - left, 16);
         Ui.labelled(OsdFont.Icon.FUEL, fuelText, left + 6, bottom - 4, fuelColor);
@@ -505,8 +513,10 @@ public final class UnitFeed {
         Widgets.reload(unit, 0, centerX - 14, centerY + 13, 28);
         weapons(unit, type, right, bottom - 10, 0, Ui.DIM);
         drawFlares(unit, type, right, bottom + 16, Ui.TEXT);
-        Ui.textCentered(I18n.format("hud.combat_drones.bomb.flight_hint", GameSettings.getKeyDisplayString(DroneKeys.BOMB_SIGHT.getKeyCode())),
-                centerX, height - 12, Ui.DIM);
+        if (RemoteController.isBombSight()) {
+            Ui.textCentered(I18n.format("hud.combat_drones.bomb.flight_hint", GameSettings.getKeyDisplayString(DroneKeys.BOMB_SIGHT.getKeyCode())),
+                    centerX, height - 12, Ui.DIM);
+        }
     }
 
     /** Recon UAV: a surveillance picture between two data bars. */

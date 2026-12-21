@@ -352,14 +352,19 @@ public final class DroneType {
         return controlScheme;
     }
 
+    /** True if this airframe carries an aerial bomb bay (Stealth Bomber). */
+    public boolean isBomber() {
+        return stationOf(WeaponType.BOMB_BAY) >= 0;
+    }
+
     /** True if this aircraft supports timed dual-mode switching (primary Flight <-> secondary mission mode). */
     public boolean hasDualModes() {
-        return controlScheme == ControlScheme.GUNNER || controlScheme == ControlScheme.GIMBAL_OBSERVE;
+        return controlScheme == ControlScheme.GUNNER || controlScheme == ControlScheme.GIMBAL_OBSERVE || isBomber();
     }
 
     /** True if autonomous "Launch" starts in secondary mode while "Launch & Fly" starts in primary Flight mode. */
     public boolean defaultSecondaryOnAutoLaunch() {
-        return controlScheme == ControlScheme.GUNNER || controlScheme == ControlScheme.GIMBAL_OBSERVE;
+        return controlScheme == ControlScheme.GUNNER || controlScheme == ControlScheme.GIMBAL_OBSERVE || isBomber();
     }
 
     /** Translation suffix for this aircraft's primary mode (e.g. "flight"). */

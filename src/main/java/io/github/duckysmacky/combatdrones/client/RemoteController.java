@@ -118,8 +118,6 @@ public final class RemoteController {
     /** Tracks the last synced dual-mode state so transitions reset camera/throttle and play audio cues. */
     private static boolean lastSecondaryMode;
     private static boolean lastModeSwitching;
-    /** Bomber: looking down through the bombsight instead of flying from the cockpit. */
-    private static boolean bombSight;
     /** Bombsight: where a bomb released this tick would land and how it falls, or null. */
     @Nullable
     private static Vec3d bombImpact;
@@ -148,18 +146,18 @@ public final class RemoteController {
 
     /** Flying the unit by hand (stick scheme, dual-mode aircraft in Flight mode, or steering a missile's dive): camera fixed to the nose. */
     public static boolean isStickControl() {
-        return control && ((scheme() == DroneType.ControlScheme.STICK && !bombSight) || isDualModeFlight() || isMissile());
+        return control && ((scheme() == DroneType.ControlScheme.STICK && !isBomber()) || isDualModeFlight() || isMissile());
     }
 
-    /** At the controls of a plane with a bomb bay (in either view). */
+    /** At the controls of a plane with a bomb bay (in either mode). */
     public static boolean isBomber() {
         DroneType type = unit == null ? null : unit.getDroneType();
-        return control && type != null && type.stationOf(DroneType.WeaponType.BOMB_BAY) >= 0;
+        return control && type != null && type.isBomber();
     }
 
     /** Looking down through a bomber's bombsight: the plane holds its course, the mouse only moves the camera. */
     public static boolean isBombSight() {
-        return bombSight && isBomber();
+        return isBomber() && unit != null && unit.isSecondaryMode() && !unit.isModeSwitching();
     }
 
     /** Bombsight: where a bomb released now would land, or null outside the sight. */
@@ -286,7 +284,6 @@ public final class RemoteController {
         lastSeekerProgress = 0;
         seekerBeepDelay = 0;
         stopSeekerTone(minecraft);
-        bombSight = false;
         triggerReleased = false;
         stickPitch = 0;
         stickRoll = 0;
@@ -361,7 +358,7 @@ public final class RemoteController {
             heldYaw = player.rotationYaw;
             heldPitch = 0;
             cameraYaw = unit.rotationYaw;
-            cameraPitch = isGunner() ? GUNNER_START_PITCH : 10;
+            cameraPitch = isBombSight() ? LOOK_DOWN_LIMIT : isGunner() ? GUNNER_START_PITCH : 10;
             lastSecondaryMode = unit.isSecondaryMode();
             lastModeSwitching = unit.isModeSwitching();
             gunnerStation = unit.getSelectedStation();
@@ -385,7 +382,7 @@ public final class RemoteController {
                 pendingMouseY = 0;
                 if (secondary) {
                     cameraYaw = unit.rotationYaw;
-                    cameraPitch = scheme() == DroneType.ControlScheme.GUNNER ? GUNNER_START_PITCH : 10;
+                    cameraPitch = isBomber() ? LOOK_DOWN_LIMIT : scheme() == DroneType.ControlScheme.GUNNER ? GUNNER_START_PITCH : 10;
                 } else {
                     throttle = throttleForSpeed(unit);
                 }
@@ -410,15 +407,7 @@ public final class RemoteController {
                         (float) Math.toDegrees(halfHeight), isTriggerHeld(minecraft)));
             }
         }
-        if (unit != null && isBomber() && DroneKeys.BOMB_SIGHT.isPressed()) {
-            bombSight = !bombSight;
-            zoom = 1;
-            stickPitch = 0;
-            stickRoll = 0;
-            cameraYaw = unit.rotationYaw;
-            cameraPitch = LOOK_DOWN_LIMIT;
-            UiSounds.play(UiSounds.CLICK, bombSight ? 1.2F : 0.9F);
-        } else if (unit != null && isDualMode() && !unit.isDisabled() && !unit.isModeSwitching() && DroneKeys.BOMB_SIGHT.isPressed()) {
+        if (unit != null && isDualMode() && !unit.isDisabled() && !unit.isModeSwitching() && DroneKeys.BOMB_SIGHT.isPressed()) {
             ModNetwork.CHANNEL.sendToServer(new UnitModePacket(unitId, false));
             UiSounds.play(UiSounds.CLICK, unit.isSecondaryMode() ? 0.85F : 1.15F);
         }
@@ -643,15 +632,15 @@ public final class RemoteController {
         if (mouseX != 0 || mouseY != 0) {
             // Finer aim when zoomed in
             cameraYaw = MathHelper.wrapDegrees(cameraYaw + mouseX / zoom);
-            cameraPitch = Math.max(bombSight ? SIGHT_UP_LIMIT : LOOK_UP_LIMIT, Math.min(LOOK_DOWN_LIMIT, cameraPitch + mouseY / zoom));
+            cameraPitch = Math.max(isBombSight() ? SIGHT_UP_LIMIT : LOOK_UP_LIMIT, Math.min(LOOK_DOWN_LIMIT, cameraPitch + mouseY / zoom));
             // The gunner's camera holds a direction, not a target: keeping the aim on a point while orbiting is the skill
             // (and so does the bombsight: it looks where it's pointed while the ground slides past)
-            if (!isGunner() && !bombSight) {
+            if (!isGunner() && !isBombSight()) {
                 reanchor(eye);
             }
             return;
         }
-        if (isGunner() || bombSight) {
+        if (isGunner() || isBombSight()) {
             return;
         }
         if (anchorEntity != null && (anchorEntity.isDead || anchorEntity.world != unit.world)) {

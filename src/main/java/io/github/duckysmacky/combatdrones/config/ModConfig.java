@@ -303,6 +303,11 @@ public final class ModConfig {
     public static double gunshipModeSwitchSeconds = 5.0;
     public static double gunshipGunnerSpeed = 0.55;
 
+    // [bomber]
+    public static double bomberModeSwitchSeconds = 3.0;
+    public static double bomberBoostSpeedMultiplier = 1.5;
+    public static double bomberBoostFuelMultiplier = 6.0;
+
     // [missiles]
     public static double missileIgnitionSeconds = 5.0;
     public static double missileLiftoffSeconds = 4.0;
@@ -916,6 +921,13 @@ public final class ModConfig {
             gunshipGunnerSpeed = defaults.number("gunship.gunnerSpeed", gunshipGunnerSpeed, 0.2, 2.0,
                     "Fixed airspeed (blocks/tick) a Gunship flies at while in Gunner mode.");
 
+            bomberModeSwitchSeconds = defaults.number("bomber.modeSwitchSeconds", bomberModeSwitchSeconds, 0, 30,
+                    "Seconds it takes a Stealth Bomber to switch between Flight mode and Bombsight mode.");
+            bomberBoostSpeedMultiplier = defaults.number("bomber.boostSpeedMultiplier", bomberBoostSpeedMultiplier, 1, 4,
+                    "Top speed multiplier while a Stealth Bomber boosts (Space) in Flight mode.");
+            bomberBoostFuelMultiplier = defaults.number("bomber.boostFuelMultiplier", bomberBoostFuelMultiplier, 1, 20,
+                    "Fuel burn multiplier while a Stealth Bomber boosts in Flight mode.");
+
             missileIgnitionSeconds = defaults.number("missiles.ignitionSeconds", missileIgnitionSeconds, 0, 60,
                     "Cruise missile launch: seconds the engine burns on the pad before it lifts off.");
             missileLiftoffSeconds = defaults.number("missiles.liftoffSeconds", missileLiftoffSeconds, 0.5, 60,
@@ -1016,6 +1028,7 @@ public final class ModConfig {
                     + "(Stinger, SAM Interceptor, Sidewinder) and disrupt active radar/IR locks.");
             defaults.comment("weapons", "Armed plane weapons, fired only under manual control.");
             defaults.comment("gunship", "Gunship dual-mode settings (Flight mode vs Gunner mode).");
+            defaults.comment("bomber", "Stealth Bomber dual-mode and thruster boost settings (Flight mode vs Bombsight mode).");
             defaults.comment("missiles", "Cruise Missile launch, standby and strike. Its speed, warhead, health and standby fuel are in "
                     + "[drones.cruise_missile].");
             defaults.comment("client", CLIENT_COMMENT);

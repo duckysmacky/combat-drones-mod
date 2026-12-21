@@ -77,8 +77,8 @@ public final class HudOverlay {
             if (type == null) {
                 return null;
             }
-            if (RemoteController.isBombSight()) {
-                return Feed.BOMBSIGHT;
+            if (type.isBomber()) {
+                return unit.isSecondaryMode() ? Feed.BOMBSIGHT : Feed.BOMBER;
             }
             if (type.getControlScheme() == DroneType.ControlScheme.GUNNER) {
                 return unit.isSecondaryMode() ? Feed.GUNNER : Feed.GUNSHIP_FLIGHT;
