@@ -338,22 +338,20 @@ public class EntitySamLauncher extends Entity implements Repairable {
             return true;
         }
         ItemStack held = player.getHeldItem(hand);
-        if (player.isSneaking()) {
-            ItemHandlerHelper.giveItemToPlayer(player, ItemDrone.withHealth(ItemSamLauncher.withMissiles(new ItemStack(ModContent.samLauncher), getMissiles()), getHealth()));
-            world.playSound(null, posX, posY, posZ, ModSounds.UNIT_REMOVE, SoundCategory.PLAYERS, 1.0F, 1.0F);
-            setDead();
-        } else if (held.getItem() == ModContent.interceptorMissile) {
-            if (getMissiles() >= ModConfig.samCapacity) {
+        if (held.getItem() == ModContent.interceptorMissile) {
+            int room = ModConfig.samCapacity - getMissiles();
+            if (room <= 0) {
                 player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.sam.full"), true);
                 Feedback.deny(player);
             } else {
-                dataManager.set(MISSILES, getMissiles() + 1);
-                if (!player.capabilities.isCreativeMode) {
-                    held.shrink(1);
-                }
+                dataManager.set(MISSILES, getMissiles() + AmmoLoading.load(player, held, room, 1));
                 Feedback.done(this, ModSounds.STINGER_RELOAD, 0.8F);
                 player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.sam.loaded", getMissiles(), ModConfig.samCapacity), true);
             }
+        } else if (player.isSneaking()) {
+            ItemHandlerHelper.giveItemToPlayer(player, ItemDrone.withHealth(ItemSamLauncher.withMissiles(new ItemStack(ModContent.samLauncher), getMissiles()), getHealth()));
+            world.playSound(null, posX, posY, posZ, ModSounds.UNIT_REMOVE, SoundCategory.PLAYERS, 1.0F, 1.0F);
+            setDead();
         } else {
             String radar = isEmpDisabled() ? "jammed" : getState() == IDLE ? "scanning" : "tracking";
             player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.sam.status", getMissiles(), ModConfig.samCapacity,

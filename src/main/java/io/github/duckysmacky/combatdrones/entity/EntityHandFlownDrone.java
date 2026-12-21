@@ -1186,7 +1186,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     }
 
     /**
-     * Loads one grenade or bomb, if this drone's payload slots take that item. A bomb bay holds one bomb size at a
+     * Loads grenades or bombs into matching payload slots. A bomb bay holds one bomb size at a
      * time; how many fit depends on the size (bay units).
      */
     private void attachPayload(EntityPlayer player, ItemStack stack) {
@@ -1213,13 +1213,12 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
             Feedback.deny(player);
             return;
         }
-        setPayload(count + 1, bomb);
+        String itemName = stack.getItem().getTranslationKey() + ".name";
+        int loadedCount = count + AmmoLoading.load(player, stack, capacity - count, 1);
+        setPayload(loadedCount, bomb);
         Feedback.done(this, ModSounds.DRONE_ATTACH, 1.0F);
-        if (!player.capabilities.isCreativeMode) {
-            stack.shrink(1);
-        }
         player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.payload_attached",
-                new TextComponentTranslation(stack.getItem().getTranslationKey() + ".name"), count + 1, capacity), true);
+                new TextComponentTranslation(itemName), loadedCount, capacity), true);
     }
 
     private String getDroneItemTranslationKey() {

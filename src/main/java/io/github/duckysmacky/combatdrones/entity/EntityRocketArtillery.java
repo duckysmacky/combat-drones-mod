@@ -197,11 +197,8 @@ public class EntityRocketArtillery extends Entity implements ChunkAnchor.Holder,
             refuse(player, "message.combat_drones.artillery.full");
             return;
         }
-        int count = player.isSneaking() ? Math.min(room, player.capabilities.isCreativeMode ? room : stack.getCount()) : 1;
+        int count = AmmoLoading.load(player, stack, room, 1);
         dataManager.set(ROCKETS, getRockets() + count);
-        if (!player.capabilities.isCreativeMode) {
-            stack.shrink(count);
-        }
         Feedback.done(this, ModSounds.UNIT_AMMO, 0.8F + 0.2F * getRockets() / ModConfig.artilleryTubes);
         status(player, "message.combat_drones.artillery.loaded", getRockets(), ModConfig.artilleryTubes);
     }

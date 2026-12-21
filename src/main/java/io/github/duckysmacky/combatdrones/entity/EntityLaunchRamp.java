@@ -419,7 +419,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
     }
 
     /**
-     * Loads as much of the held ammo as fits into the station that takes it: rockets into a rocket pod, rifle rounds
+     * Loads one item, or fills the station while sneaking: rockets into a rocket pod, rifle rounds
      * onto a gun mount's belt, shells into a cannon or howitzer, bombs into a bomb bay. A pod or bay holds one size at a
      * time, so loading another size hands back what was already in it.
      */
@@ -453,12 +453,9 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
             refuse(player, "message.combat_drones.ramp.ammo_full");
             return;
         }
-        // Round up so a part-filled belt can still be topped off; the extra rounds are lost
-        int items = Math.min(stack.getCount(), (space + perItem - 1) / perItem);
-        loadout.setAmmo(station, Math.min(capacity, loadout.getAmmo(station) + items * perItem));
-        if (!player.capabilities.isCreativeMode) {
-            stack.shrink(items);
-        }
+        // A part-filled belt can be topped off with one last ammo item; spare rounds are lost
+        int items = AmmoLoading.load(player, stack, space, perItem);
+        loadout.setAmmo(station, loadout.getAmmo(station) + (int) Math.min(space, (long) items * perItem));
         Feedback.done(this, ModSounds.UNIT_AMMO, 1.0F);
         player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.ramp.ammo_loaded", loadout.getAmmo(station), capacity), true);
     }
