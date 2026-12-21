@@ -120,6 +120,7 @@ public final class DroneType {
     private boolean afterburner;
     /** Planes too big for the Light Runway: they take off from and land on a Heavy Runway. */
     private boolean heavyRunway;
+    private boolean radarStealth;
     /** False for the recon UAV: no warhead or weapon, never dives or strikes (a crash can still set off its fuel). */
     private boolean armed = true;
     /**
@@ -450,6 +451,10 @@ public final class DroneType {
 
     public boolean isHeavyRunway() {
         return heavyRunway;
+    }
+
+    public boolean hasRadarStealth() {
+        return radarStealth;
     }
 
     public boolean isSensor() {

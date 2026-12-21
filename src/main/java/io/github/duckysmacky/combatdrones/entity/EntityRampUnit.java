@@ -1084,7 +1084,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         }
         if (weapon == DroneType.WeaponType.AIR_MISSILE) {
             Entity lockedTarget = airSeeker.isLocked() ? world.getEntityByID(airSeeker.getLockedId()) : null;
-            if (lockedTarget != null && !lockedTarget.isEntityAlive()) {
+            if (lockedTarget != null && (!lockedTarget.isEntityAlive() || hasRadarStealth(lockedTarget))) {
                 lockedTarget = null;
             }
             if (lockedTarget == null && !ModConfig.airMissileAllowDumbFire) {
@@ -1230,6 +1230,10 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         boolean currentValid = false;
         if (currentId >= 0) {
             Entity current = world.getEntityByID(currentId);
+            if (hasRadarStealth(current)) {
+                clearAirSeeker();
+                return;
+            }
             currentValid = isSeekerTarget(current) && angleInSeeker(eye, look, current) >= 0;
         }
         int candidateId = -1;
@@ -1288,7 +1292,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
 
     /** Hostile flying aircraft, active SAM Launcher, or active EMP Field Station not screened by nearby flares. */
     private boolean isSeekerTarget(@Nullable Entity entity) {
-        if (entity == null || entity == this || !entity.isEntityAlive() || entity.world != world) {
+        if (entity == null || entity == this || !entity.isEntityAlive() || entity.world != world || hasRadarStealth(entity)) {
             return false;
         }
         boolean aircraft = Emp.isVehicle(entity) && !entity.onGround && !isUnitGoingDown(entity);
@@ -1306,6 +1310,12 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     private static boolean isUnitGoingDown(Entity entity) {
         return entity instanceof EntityRampUnit ? ((EntityRampUnit) entity).isShotDown()
                 : entity instanceof EntityHandFlownDrone && ((EntityHandFlownDrone) entity).isShotDown();
+    }
+
+    static boolean hasRadarStealth(@Nullable Entity entity) {
+        DroneType type = entity instanceof EntityRampUnit ? ((EntityRampUnit) entity).getDroneType()
+                : entity instanceof EntityHandFlownDrone ? ((EntityHandFlownDrone) entity).getDroneType() : null;
+        return type != null && type.hasRadarStealth();
     }
 
     private double angleInSeeker(Vec3d eye, Vec3d look, Entity target) {

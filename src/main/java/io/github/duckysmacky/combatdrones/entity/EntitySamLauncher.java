@@ -210,7 +210,7 @@ public class EntitySamLauncher extends Entity implements Repairable {
     /** A flying vehicle the radar sees and the launcher may engage. */
     private boolean trackable(Entity entity) {
         if (!entity.isEntityAlive() || entity.world != world || !Emp.isVehicle(entity) || entity.onGround || isGoingDown(entity)
-                || Emp.spared(owner, Emp.ownerOf(entity), ModConfig.samSpares)) {
+                || EntityRampUnit.hasRadarStealth(entity) || Emp.spared(owner, Emp.ownerOf(entity), ModConfig.samSpares)) {
             return false;
         }
         double distanceSq = entity.getDistanceSq(posX, posY + RADAR_HEIGHT, posZ);

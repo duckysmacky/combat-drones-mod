@@ -149,9 +149,9 @@ public class EntityRocket extends Entity implements ChunkAnchor.Holder {
 
     /** Makes it a guided missile after {@code target} (null: unguided), burning out after {@code lifetimeTicks}. */
     public EntityRocket home(@Nullable Entity target, double turnDegreesPerTick, int lifetimeTicks) {
-        this.target = target;
+        this.target = EntityRampUnit.hasRadarStealth(target) ? null : target;
         this.turnDegreesPerTick = turnDegreesPerTick;
-        this.guidance = target == null ? null : new MissileGuidance(turnDegreesPerTick);
+        this.guidance = this.target == null ? null : new MissileGuidance(turnDegreesPerTick);
         this.lifetime = Math.max(1, lifetimeTicks);
         return this;
     }
@@ -231,6 +231,10 @@ public class EntityRocket extends Entity implements ChunkAnchor.Holder {
             rotationYaw = (float) attitude.heading;
             rotationPitch = (float) attitude.pitch;
             to = from.add(motionX, motionY, motionZ);
+        }
+        if (EntityRampUnit.hasRadarStealth(target)) {
+            target = null;
+            guidance = null;
         }
         Entity chased = getTarget();
         if (chased != null && !(chased instanceof EntityFlare) && ModConfig.flareDecoyChance > 0 && ModConfig.flareDecoyRadius > 0) {

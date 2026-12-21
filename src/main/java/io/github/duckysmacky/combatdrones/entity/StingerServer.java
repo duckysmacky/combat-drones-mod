@@ -125,7 +125,9 @@ public final class StingerServer {
         }
         if (state.locked >= 0) {
             Entity target = player.world.getEntityByID(state.locked);
-            if (lockable(player, target) && inSeeker(player, target) >= 0) {
+            if (EntityRampUnit.hasRadarStealth(target)) {
+                state.locked = -1;
+            } else if (lockable(player, target) && inSeeker(player, target) >= 0) {
                 state.lostTicks = 0;
             } else if (++state.lostTicks > GRACE_TICKS) {
                 state.locked = -1;
@@ -135,6 +137,10 @@ public final class StingerServer {
         if (state.seeking != null && state.seeking.isRunning()) {
             int id = state.seeking.getTarget();
             Entity target = player.world.getEntityByID(id);
+            if (EntityRampUnit.hasRadarStealth(target)) {
+                state.seeking = null;
+                return;
+            }
             LockOnAttempt.Result result = state.seeking.tick(lockable(player, target) && inSeeker(player, target) >= 0, true);
             if (result == LockOnAttempt.Result.LOCKED) {
                 state.locked = id;
@@ -217,6 +223,9 @@ public final class StingerServer {
 
     private static void fire(EntityPlayerMP player, State state, ItemStack stack) {
         Entity target = state.locked >= 0 ? player.world.getEntityByID(state.locked) : null;
+        if (EntityRampUnit.hasRadarStealth(target)) {
+            target = null;
+        }
         String refused = !ItemStinger.isLoaded(stack) ? "message.combat_drones.stinger.empty"
                 : target == null && !ModConfig.stingerAllowDumbFire ? "message.combat_drones.stinger.no_lock" : null;
         if (refused != null) {
@@ -238,7 +247,7 @@ public final class StingerServer {
 
     /** A flying vehicle this player's launcher will go for (flares nearby break the lock). */
     private static boolean lockable(EntityPlayerMP player, @Nullable Entity entity) {
-        return entity != null && entity.isEntityAlive() && Emp.isVehicle(entity)
+        return entity != null && entity.isEntityAlive() && Emp.isVehicle(entity) && !EntityRampUnit.hasRadarStealth(entity)
                 && !Emp.spared(player.getUniqueID(), Emp.ownerOf(entity), ModConfig.stingerSpares)
                 && !(ModConfig.flareBreakLock && EntityFlare.hasNearbyFlare(player.world, entity, ModConfig.flareDecoyRadius));
     }
