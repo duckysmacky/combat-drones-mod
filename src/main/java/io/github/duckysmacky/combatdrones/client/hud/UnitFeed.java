@@ -103,8 +103,9 @@ public final class UnitFeed {
         }
 
         boolean uavFlight = feed == Feed.FLIGHT && type.getControlScheme() == DroneType.ControlScheme.GIMBAL_OBSERVE && RemoteController.isControl();
-        if (uavFlight || (feed == Feed.BOMBER && RemoteController.isBomber())) {
-            String hint = uavFlight ? "hud.combat_drones.uav.scan_hint" : "hud.combat_drones.bomb.sight_hint";
+        if (uavFlight || (feed == Feed.BOMBER && RemoteController.hasDropBay())) {
+            String hint = uavFlight ? "hud.combat_drones.uav.scan_hint"
+                    : type.getCrateCapacity() > 0 ? "hud.combat_drones.cargo.sight_hint" : "hud.combat_drones.bomb.sight_hint";
             Ui.textCentered(I18n.format(hint, GameSettings.getKeyDisplayString(DroneKeys.BOMB_SIGHT.getKeyCode())),
                     centerX, bottom + 16 + Ui.LINE, Ui.alpha(Ui.HUD_GREEN, 0.7F));
         }
@@ -213,7 +214,7 @@ public final class UnitFeed {
                                String healthText, int healthColor, double pitch, double roll) {
         int green = Ui.HUD_GREEN;
         Widgets.tape(centerX, top - 12, heading, green);
-        Ui.text(type.isBomber() ? flightMode() : mode, left, top, green);
+        Ui.text(type.hasDropBay() ? flightMode() : mode, left, top, green);
         states(unit, left, top + Ui.LINE, green);
         Ui.labelledRight(OsdFont.Icon.FUEL, fuelText, right, top, fuelColor == Ui.TEXT ? green : fuelColor);
         Widgets.marks(right, top + Ui.LINE);
@@ -221,8 +222,8 @@ public final class UnitFeed {
         if (altitude >= 0) {
             Widgets.ladder(right, centerY, altitude, Widgets.ALTITUDE_PIXELS, Widgets.ALTITUDE_TICK, false, green);
         }
-        weapons(unit, type, right, bottom - 10, -1, type.isBomber() ? Ui.DIM : Ui.WARN);
-        if (type.isBomber()) {
+        weapons(unit, type, right, bottom - 10, -1, type.hasDropBay() ? Ui.DIM : Ui.WARN);
+        if (type.hasDropBay()) {
             Ui.textRight(I18n.format("hud.combat_drones.weapons_safe"), right, bottom + 16, Ui.DIM);
         } else {
             drawFlares(unit, type, right, bottom + 16, Ui.alpha(green, 0.9F));
@@ -466,9 +467,9 @@ public final class UnitFeed {
     }
 
     /**
-     * Stealth Bomber's bombsight, looking down: a drift line the whole height of the picture (the ground runs along
-     * it), a range ladder across it, the bay and its reload, and the fall time and forward throw of a bomb let go now.
-     * A yellow diamond on the ground marks where that bomb would land ({@code MarkerRenderer}).
+     * A bomber's bombsight or a freighter's drop sight, looking down: a drift line the whole height of the picture (the ground runs along
+     * it), a range ladder across it, the bay and its reload, and the fall time and forward throw of a drop made now.
+     * A yellow diamond on the ground marks where that would land ({@code MarkerRenderer}).
      */
     private static void bombsight(ScaledResolution resolution, EntityRampUnit unit, DroneType type, int centerX, int centerY, int left, int right,
                                   int top, int bottom, double heading, double altitude, double speed, String fuelText, int fuelColor,
@@ -491,7 +492,7 @@ public final class UnitFeed {
         Ui.vline(centerX + 96, centerY - 30, centerY + 31, Ui.DIM);
         Ui.rect(centerX, centerY, centerX + 1, centerY + 1, Ui.TEXT);
 
-        Ui.text(I18n.format("hud.combat_drones.mode.bombsight"), left, top, Ui.TEXT);
+        Ui.text(I18n.format("hud.combat_drones.mode." + type.secondaryModeKey()), left, top, Ui.TEXT);
         Ui.text(I18n.format("hud.combat_drones.zoom", RemoteController.getZoom()), left, top + Ui.LINE, Ui.TEXT);
         Ui.labelled(OsdFont.Icon.ALTITUDE, I18n.format("hud.combat_drones.metres", Widgets.number(altitude)), left, top + Ui.LINE * 2, Ui.DIM);
         Ui.labelled(OsdFont.Icon.SPEED, I18n.format("hud.combat_drones.blocks_per_second", Math.round(speed)), left, top + Ui.LINE * 3, Ui.DIM);

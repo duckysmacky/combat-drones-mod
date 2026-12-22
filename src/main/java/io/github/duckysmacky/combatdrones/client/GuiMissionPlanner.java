@@ -22,7 +22,6 @@ import io.github.duckysmacky.combatdrones.network.UnitModePacket;
 import io.github.duckysmacky.combatdrones.physics.BombBallistics;
 import io.github.duckysmacky.combatdrones.physics.Route;
 import io.github.duckysmacky.combatdrones.physics.RouteAutopilot;
-import io.github.duckysmacky.combatdrones.type.AerialBombType;
 import io.github.duckysmacky.combatdrones.type.DroneType;
 import io.github.duckysmacky.combatdrones.type.DroneTypes;
 import net.minecraft.client.Minecraft;
@@ -112,6 +111,8 @@ public class GuiMissionPlanner extends GuiScreen {
     private static final double CARPET_STEP = 16;
     /** A carpet's strip on the map is this many blocks wide per point of blast power, each side of the line. */
     private static final double BLAST_REACH = 1.5;
+    /** Half the width of the strip drawn for a run of crates, blocks. */
+    private static final double CRATE_REACH = 2;
 
     /**
      * The unit selected when the planner was last open, picked again on the next open. Matched by entity or ramp ID,
@@ -154,7 +155,7 @@ public class GuiMissionPlanner extends GuiScreen {
     private PlannerTerrainMap terrain;
     /** While true the loiter radius follows the cursor's distance from the last waypoint. */
     private boolean editingRadius;
-    /** Bombs the route on screen drops in all (counted while its drop points are drawn). */
+    /** Bombs or crates the route on screen drops in all (counted while its drop points are drawn). */
     private int bombsNeeded;
 
     private GuiButton terminalButton;
@@ -634,10 +635,11 @@ public class GuiMissionPlanner extends GuiScreen {
             drawMarker(mc.player.posX, mc.player.posZ, Ui.TEXT, 2);
         }
         drawIntel();
-        int bay = unit == null || currentType() == null ? -1 : currentType().stationOf(DroneType.WeaponType.BOMB_BAY);
+        int bay = unit == null || currentType() == null ? -1 : currentType().dropBayStation();
         if (bay >= 0 && bombsNeeded > 0) {
             int loaded = unit.loadout.getAmmo(bay);
-            Ui.text(I18n.format("gui.combat_drones.planner.bombs", bombsNeeded, loaded), mapLeft + 4, mapTop + 4, bombsNeeded > loaded ? WARNING : Ui.TEXT);
+            String label = currentType().getCrateCapacity() > 0 ? "gui.combat_drones.planner.crates" : "gui.combat_drones.planner.bombs";
+            Ui.text(I18n.format(label, bombsNeeded, loaded), mapLeft + 4, mapTop + 4, bombsNeeded > loaded ? WARNING : Ui.TEXT);
         }
         // North mark, the scale bar, and the cursor's coordinates
         int north = (mapLeft + mapRight) / 2;
@@ -727,17 +729,18 @@ public class GuiMissionPlanner extends GuiScreen {
     }
 
     /**
-     * A bomber's drop points: a line from each to a cross where its bomb should land (released as the waypoint is
-     * passed, thrown on by the leg's speed from the waypoint's height over the ground there), and for a carpet run the
+     * A bomber's or freighter's drop points: a line from each to a cross where its bomb or crate should land (released
+     * as the waypoint is passed, thrown on by the leg's speed from the waypoint's height over the ground there), and for a carpet run the
      * strip it covers from that point on, as wide as the blasts reach, with a tick per bomb.
      */
     private void drawDrops(BufferBuilder buffer, PlannerOpenPacket.UnitView unit) {
         bombsNeeded = 0;
         DroneType type = currentType();
-        if (type == null || type.stationOf(DroneType.WeaponType.BOMB_BAY) < 0) {
+        if (type == null || !type.hasDropBay()) {
             return;
         }
-        AerialBombType kind = unit.loadout.getBombKind();
+        boolean crates = type.getCrateCapacity() > 0;
+        double reach = crates ? CRATE_REACH : unit.loadout.getBombKind().getBlastPower() * BLAST_REACH;
         double fromX = unit.x;
         double fromZ = unit.z;
         for (int index = dirty || unit.isGrounded() ? 0 : Math.min(unit.waypointIndex, waypoints.size()); index < waypoints.size(); index++) {
@@ -759,7 +762,7 @@ public class GuiMissionPlanner extends GuiScreen {
             double landZ = releaseZ;
             for (int pass = 0; pass < 2; pass++) {
                 double height = unit.originY + waypoint.altitude - groundAt(landX, landZ, unit.originY - 1);
-                double thrown = BombBallistics.fall(speed, 0, height).forward;
+                double thrown = (crates ? BombBallistics.parachuteFall(speed, 0, height) : BombBallistics.fall(speed, 0, height)).forward;
                 landX = releaseX + alongX * thrown;
                 landZ = releaseZ + alongZ * thrown;
             }
@@ -771,11 +774,11 @@ public class GuiMissionPlanner extends GuiScreen {
                 bombsNeeded++;
                 continue;
             }
-            double spacing = Math.max(0.05, speed * kind.getCarpetIntervalTicks());
+            double spacing = Math.max(0.05, speed * EntityRampUnit.carpetIntervalTicks(type, unit.loadout));
             int bombs = (int) (waypoint.dropLength / spacing) + 1;
             bombsNeeded += bombs;
-            double sideX = -alongZ * kind.getBlastPower() * BLAST_REACH;
-            double sideZ = alongX * kind.getBlastPower() * BLAST_REACH;
+            double sideX = -alongZ * reach;
+            double sideZ = alongX * reach;
             double endX = landX + alongX * waypoint.dropLength;
             double endZ = landZ + alongZ * waypoint.dropLength;
             clippedLine(buffer, landX - sideX, landZ - sideZ, endX - sideX, endZ - sideZ, TARGET_COLOR);
@@ -1130,7 +1133,7 @@ public class GuiMissionPlanner extends GuiScreen {
                 terminal = Route.TerminalAction.LOITER;
             }));
         }
-        if (isBomber()) {
+        if (hasDropBay()) {
             addMenu.row(PlannerContextMenu.Segment.command(() -> I18n.format("gui.combat_drones.planner.menu.add_drop"), () -> {
                 addWaypointAt(worldX, worldZ);
                 setDrop(waypoints.size() - 1, 0);
@@ -1139,9 +1142,9 @@ public class GuiMissionPlanner extends GuiScreen {
         return addMenu.row(PlannerContextMenu.Segment.command(() -> I18n.format("gui.combat_drones.planner.menu.add"), () -> addWaypointAt(worldX, worldZ)));
     }
 
-    private boolean isBomber() {
+    private boolean hasDropBay() {
         DroneType type = currentType();
-        return type != null && type.stationOf(DroneType.WeaponType.BOMB_BAY) >= 0;
+        return type != null && type.hasDropBay();
     }
 
     private double dropOf(int index) {
@@ -1189,7 +1192,7 @@ public class GuiMissionPlanner extends GuiScreen {
                     () -> index < waypoints.size() && waypoints.get(index).speed == speed));
         }
         waypointMenu.row(speedRow.toArray(new PlannerContextMenu.Segment[0]));
-        if (isBomber()) {
+        if (hasDropBay()) {
             waypointMenu.row(
                     PlannerContextMenu.Segment.label(() -> I18n.format("gui.combat_drones.planner.menu.drop")),
                     PlannerContextMenu.Segment.option(() -> I18n.format("gui.combat_drones.planner.drop.off"),

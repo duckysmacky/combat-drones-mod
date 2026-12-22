@@ -44,6 +44,7 @@ public class TypeSyncPacket implements IMessage {
     private double artilleryBlast = ModConfig.artilleryBlastPower;
     private double airMissileLockCone = ModConfig.airMissileLockConeDegrees;
     private double airMissileBlast = ModConfig.airMissileBlastPower;
+    private double crateDropInterval = ModConfig.crateDropIntervalTicks;
     private final Map<String, Double> grenadeBonus = new LinkedHashMap<>();
 
     public TypeSyncPacket() {
@@ -102,6 +103,7 @@ public class TypeSyncPacket implements IMessage {
         ModConfig.artilleryBlastPower = artilleryBlast;
         ModConfig.airMissileLockConeDegrees = airMissileLockCone;
         ModConfig.airMissileBlastPower = airMissileBlast;
+        ModConfig.crateDropIntervalTicks = crateDropInterval;
         grenadeBonus.forEach(ModConfig::applySyncedGrenadeBlastBonus);
     }
 
@@ -173,6 +175,9 @@ public class TypeSyncPacket implements IMessage {
                 airMissileBlast = airBlast;
             }
         }
+        if (buf.readableBytes() >= Double.BYTES) {
+            crateDropInterval = Math.max(1, Math.min(1200, buf.readDouble()));
+        }
     }
 
     @Override
@@ -218,6 +223,7 @@ public class TypeSyncPacket implements IMessage {
         }
         buf.writeDouble(airMissileLockCone);
         buf.writeDouble(airMissileBlast);
+        buf.writeDouble(crateDropInterval);
     }
 
     public static class Handler implements IMessageHandler<TypeSyncPacket, IMessage> {

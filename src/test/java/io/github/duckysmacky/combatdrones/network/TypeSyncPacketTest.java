@@ -18,6 +18,7 @@ class TypeSyncPacketTest {
         double previousArtilleryBlast = ModConfig.artilleryBlastPower;
         double previousAirCone = ModConfig.airMissileLockConeDegrees;
         double previousAirBlast = ModConfig.airMissileBlastPower;
+        double previousDropInterval = ModConfig.crateDropIntervalTicks;
         ByteBuf buffer = Unpooled.buffer();
         try {
             ModConfig.launchRampHealth = 35.5;
@@ -26,6 +27,7 @@ class TypeSyncPacketTest {
             ModConfig.artilleryBlastPower = 7.5;
             ModConfig.airMissileLockConeDegrees = 18.5;
             ModConfig.airMissileBlastPower = 3.25;
+            ModConfig.crateDropIntervalTicks = 35;
             new TypeSyncPacket(Collections.emptyList()).toBytes(buffer);
 
             ModConfig.launchRampHealth = 20;
@@ -34,6 +36,7 @@ class TypeSyncPacketTest {
             ModConfig.artilleryBlastPower = 6;
             ModConfig.airMissileLockConeDegrees = 14;
             ModConfig.airMissileBlastPower = 2.5;
+            ModConfig.crateDropIntervalTicks = 20;
             TypeSyncPacket received = new TypeSyncPacket();
             received.fromBytes(buffer);
             received.applyEquipment();
@@ -44,6 +47,7 @@ class TypeSyncPacketTest {
             assertEquals(7.5, ModConfig.artilleryBlastPower);
             assertEquals(18.5, ModConfig.airMissileLockConeDegrees);
             assertEquals(3.25, ModConfig.airMissileBlastPower);
+            assertEquals(35, ModConfig.crateDropIntervalTicks);
         } finally {
             buffer.release();
             ModConfig.launchRampHealth = previousRamp;
@@ -52,6 +56,7 @@ class TypeSyncPacketTest {
             ModConfig.artilleryBlastPower = previousArtilleryBlast;
             ModConfig.airMissileLockConeDegrees = previousAirCone;
             ModConfig.airMissileBlastPower = previousAirBlast;
+            ModConfig.crateDropIntervalTicks = previousDropInterval;
         }
     }
 }

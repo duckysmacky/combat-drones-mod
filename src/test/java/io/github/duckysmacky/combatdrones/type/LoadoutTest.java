@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.io.StringReader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -136,6 +137,8 @@ class LoadoutTest {
     void cargoBayIsThePrimaryStationWithALimitedSize() {
         assertEquals(8, freighter(8, "").getCrateCapacity());
         assertEquals(0, ROCKET_PLANE.getCrateCapacity());
+        assertTrue(freighter(8, "").hasDropBay() && freighter(8, "").hasDualModes());
+        assertFalse(freighter(8, "").isBomber() || ROCKET_PLANE.hasDropBay());
         assertThrows(IllegalArgumentException.class, () -> freighter(0, ""));
         assertThrows(IllegalArgumentException.class, () -> freighter(DroneType.MAX_CRATES + 1, ""));
         assertThrows(IllegalArgumentException.class, () -> DroneType.parse("gunship",

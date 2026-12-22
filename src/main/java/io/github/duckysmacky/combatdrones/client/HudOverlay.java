@@ -79,7 +79,7 @@ public final class HudOverlay {
             if (type == null) {
                 return null;
             }
-            if (type.isBomber()) {
+            if (type.hasDropBay()) {
                 return unit.isSecondaryMode() ? Feed.BOMBSIGHT : Feed.BOMBER;
             }
             if (type.getControlScheme() == DroneType.ControlScheme.GUNNER) {

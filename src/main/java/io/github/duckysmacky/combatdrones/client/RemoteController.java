@@ -150,18 +150,18 @@ public final class RemoteController {
 
     /** Flying the unit by hand (stick scheme, dual-mode aircraft in Flight mode, or steering a missile's dive): camera fixed to the nose. */
     public static boolean isStickControl() {
-        return control && ((scheme() == DroneType.ControlScheme.STICK && !isBomber()) || isDualModeFlight() || isMissile());
+        return control && ((scheme() == DroneType.ControlScheme.STICK && !hasDropBay()) || isDualModeFlight() || isMissile());
     }
 
-    /** At the controls of a plane with a bomb bay (in either mode). */
-    public static boolean isBomber() {
+    /** At the controls of a plane that drops bombs or crates (in either mode). */
+    public static boolean hasDropBay() {
         DroneType type = unit == null ? null : unit.getDroneType();
-        return control && type != null && type.isBomber();
+        return control && type != null && type.hasDropBay();
     }
 
     /** Looking down through a bomber's bombsight: the plane holds its course, the mouse only moves the camera. */
     public static boolean isBombSight() {
-        return isBomber() && unit != null && unit.isSecondaryMode() && !unit.isModeSwitching();
+        return hasDropBay() && unit != null && unit.isSecondaryMode() && !unit.isModeSwitching();
     }
 
     /** Bombsight: where a bomb released now would land, or null outside the sight. */
@@ -385,7 +385,7 @@ public final class RemoteController {
                 pendingMouseY = 0;
                 if (secondary) {
                     cameraYaw = unit.rotationYaw;
-                    cameraPitch = isBomber() ? LOOK_DOWN_LIMIT : scheme() == DroneType.ControlScheme.GUNNER ? GUNNER_START_PITCH : 10;
+                    cameraPitch = hasDropBay() ? LOOK_DOWN_LIMIT : scheme() == DroneType.ControlScheme.GUNNER ? GUNNER_START_PITCH : 10;
                 } else {
                     throttle = throttleForSpeed(unit);
                 }
@@ -442,19 +442,22 @@ public final class RemoteController {
     }
 
     /**
-     * Bombsight: where a bomb let go this tick would come down, from the plane's speed and its height over the ground
+     * Bombsight: where a bomb or crate let go this tick would come down, from the plane's speed and its height over the ground
      * there (found in two passes: the ground under the plane first, then under where that lands).
      */
     private static void updateBombImpact() {
         Vec3d velocity = Vec3d.fromPitchYaw(unit.rotationPitch, unit.rotationYaw).scale(unit.getSyncedSpeed());
         double across = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
-        double releaseY = unit.posY - 0.6;
+        double releaseY = unit.releaseY();
+        DroneType type = unit.getDroneType();
+        boolean crates = type != null && type.getCrateCapacity() > 0;
         double x = unit.posX;
         double z = unit.posZ;
         double groundY = 0;
         for (int pass = 0; pass < 2; pass++) {
             groundY = unit.world.getHeight(new BlockPos(x, 0, z)).getY();
-            bombFall = BombBallistics.fall(across, velocity.y, releaseY - groundY);
+            bombFall = crates ? BombBallistics.parachuteFall(across, velocity.y, releaseY - groundY)
+                    : BombBallistics.fall(across, velocity.y, releaseY - groundY);
             x = unit.posX + (across > 1e-6 ? velocity.x / across * bombFall.forward : 0);
             z = unit.posZ + (across > 1e-6 ? velocity.z / across * bombFall.forward : 0);
         }

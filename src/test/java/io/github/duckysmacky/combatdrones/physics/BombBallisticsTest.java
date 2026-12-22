@@ -34,6 +34,17 @@ class BombBallisticsTest {
     }
 
     @Test
+    void parachuteSinksSteadilyAndStopsDrifting() {
+        BombBallistics.Fall low = BombBallistics.parachuteFall(0.84, 0, 40);
+        BombBallistics.Fall high = BombBallistics.parachuteFall(0.84, 0, 80);
+        double sinkRate = BombBallistics.GRAVITY / (1 - BombBallistics.CHUTE_DRAG_DOWN);
+        assertEquals(40 / sinkRate, high.ticks - low.ticks, 1);
+        assertEquals(low.forward, high.forward, 0.1, "the forward speed is gone long before it lands");
+        assertTrue(high.forward < 0.84 / (1 - BombBallistics.CHUTE_DRAG_ALONG));
+        assertTrue(BombBallistics.parachuteFall(0.84, 0, 250).ticks > BombBallistics.FUSE_TICKS, "no fuse on a crate");
+    }
+
+    @Test
     void theFuseEndsTheFall() {
         assertEquals(BombBallistics.FUSE_TICKS, BombBallistics.fall(0.5, 0, 10000).ticks);
     }

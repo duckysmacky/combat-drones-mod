@@ -157,6 +157,7 @@ public final class ModConfig {
     // [emp_station]
     public static double stationHealth = 40.0;
     public static double crateHealth = 20.0;
+    public static double crateDropIntervalTicks = 20.0;
     public static double stationRadius = 24.0;
     public static double stationDischargePerSecond = 4.0;
     public static double stationRechargePerSecond = 2.0;
@@ -671,6 +672,8 @@ public final class ModConfig {
 
             crateHealth = defaults.number("cargo.crateHealth", crateHealth, 1, 1000,
                     "Cargo Crate maximum health in HP (half-hearts).");
+            crateDropIntervalTicks = defaults.number("cargo.dropIntervalTicks", crateDropIntervalTicks, 1, 1200,
+                    "Ticks between two crates a Cargo Plane drops, by hand or on a carpet run.");
 
             stationHealth = defaults.number("emp_station.health", stationHealth, 1, 1000,
                     "EMP Field Station maximum health in HP (half-hearts).");
@@ -940,7 +943,7 @@ public final class ModConfig {
                     "Fixed airspeed (blocks/tick) a Gunship flies at while in Gunner mode.");
 
             bomberModeSwitchSeconds = defaults.number("bomber.modeSwitchSeconds", bomberModeSwitchSeconds, 0, 30,
-                    "Seconds it takes a Stealth Bomber to switch between Flight mode and Bombsight mode.");
+                    "Seconds it takes a Stealth Bomber or Cargo Plane to switch between Flight mode and its sight.");
             bomberBoostSpeedMultiplier = defaults.number("bomber.boostSpeedMultiplier", bomberBoostSpeedMultiplier, 1, 4,
                     "Top speed multiplier while a Stealth Bomber boosts (Space) in Flight mode.");
             bomberBoostFuelMultiplier = defaults.number("bomber.boostFuelMultiplier", bomberBoostFuelMultiplier, 1, 20,

@@ -61,7 +61,7 @@ public enum Feed {
             default:
                 return type.isImpactDetonates() ? NOSECAM
                         : type.stationOf(DroneType.WeaponType.AIR_MISSILE) >= 0 ? FIGHTER
-                        : type.stationOf(DroneType.WeaponType.BOMB_BAY) >= 0 ? BOMBER : FLIGHT;
+                        : type.hasDropBay() ? BOMBER : FLIGHT;
         }
     }
 }

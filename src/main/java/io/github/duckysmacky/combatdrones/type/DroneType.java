@@ -43,7 +43,7 @@ public final class DroneType {
 
     /**
      * BOMB_BAY: free-fall bombs released under the plane, by hand or by the autopilot at a route's drop points.
-     * CARGO_BAY: cargo crates, a primary station only; they stay whole, so there's nothing to fire.
+     * CARGO_BAY: cargo crates, a primary station only, dropped by parachute the same way.
      * AIR_MISSILE: aircraft-mounted homing missile (air-to-air and anti-radiation against active SAM/EMP sites).
      * FLARE_POD: countermeasure flares deployed on demand to decoy incoming homing missiles and disrupt locks.
      */
@@ -372,14 +372,24 @@ public final class DroneType {
         return stationOf(WeaponType.BOMB_BAY) >= 0;
     }
 
+    /** The station of the bay it drops from, bombs or crates; -1 without one. */
+    public int dropBayStation() {
+        return Math.max(stationOf(WeaponType.BOMB_BAY), stationOf(WeaponType.CARGO_BAY));
+    }
+
+    /** Flown with a sight for dropping, by hand and at a route's drop points. */
+    public boolean hasDropBay() {
+        return dropBayStation() >= 0;
+    }
+
     /** True if this aircraft supports timed dual-mode switching (primary Flight <-> secondary mission mode). */
     public boolean hasDualModes() {
-        return controlScheme == ControlScheme.GUNNER || controlScheme == ControlScheme.GIMBAL_OBSERVE || isBomber();
+        return controlScheme == ControlScheme.GUNNER || controlScheme == ControlScheme.GIMBAL_OBSERVE || hasDropBay();
     }
 
     /** True if autonomous "Launch" starts in secondary mode while "Launch & Fly" starts in primary Flight mode. */
     public boolean defaultSecondaryOnAutoLaunch() {
-        return controlScheme == ControlScheme.GUNNER || controlScheme == ControlScheme.GIMBAL_OBSERVE || isBomber();
+        return controlScheme == ControlScheme.GUNNER || controlScheme == ControlScheme.GIMBAL_OBSERVE || hasDropBay();
     }
 
     /** Translation suffix for this aircraft's primary mode (e.g. "flight"). */
@@ -387,13 +397,16 @@ public final class DroneType {
         return "flight";
     }
 
-    /** Translation suffix for this aircraft's secondary mission mode (e.g. "gunner", "bombsight", "scan"). */
+    /** Translation suffix for this aircraft's secondary mission mode (e.g. "gunner", "bombsight", "drop_sight", "scan"). */
     public String secondaryModeKey() {
         if (controlScheme == ControlScheme.GUNNER) {
             return "gunner";
         }
         if (stationOf(WeaponType.BOMB_BAY) >= 0) {
             return "bombsight";
+        }
+        if (getCrateCapacity() > 0) {
+            return "drop_sight";
         }
         return "scan";
     }

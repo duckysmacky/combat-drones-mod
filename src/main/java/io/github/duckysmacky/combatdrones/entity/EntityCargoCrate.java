@@ -4,16 +4,22 @@ import io.github.duckysmacky.combatdrones.ModContent;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.inventory.CargoHolder;
 import io.github.duckysmacky.combatdrones.inventory.ContainerCargo;
+import io.github.duckysmacky.combatdrones.physics.BombBallistics;
 import io.github.duckysmacky.combatdrones.type.CargoCrate;
 import net.minecraft.entity.MoverType;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.SoundEvents;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.datasync.DataParameter;
+import net.minecraft.network.datasync.DataSerializers;
+import net.minecraft.network.datasync.EntityDataManager;
 import net.minecraft.util.EnumHand;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
+import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 
@@ -23,16 +29,20 @@ import java.util.List;
 
 /**
  * A cargo crate standing in the world: a chest anyone can open, or pick up with everything in it (sneaking, empty hand).
- * It falls when nothing holds it up. Destroyed, it spills what it held.
+ * It falls when nothing holds it up, on a parachute when a plane dropped it. Destroyed, it spills what it held.
  */
-public class EntityCargoCrate extends EntityDamageablePlaceable implements CargoHolder {
+public class EntityCargoCrate extends EntityDamageablePlaceable implements CargoHolder, ChunkAnchor.Holder {
     public static final float SIZE = 1.5F;
     private static final double GRAVITY = 0.04;
     private static final double DRAG = 0.98;
     /** Client: ticks a position update is spread over. */
     private static final int LERP_STEPS = 3;
+    /** Coming down on its parachute. */
+    private static final DataParameter<Boolean> PARACHUTE = EntityDataManager.createKey(EntityCargoCrate.class, DataSerializers.BOOLEAN);
 
     private List<CargoCrate> crates = Collections.singletonList(new CargoCrate());
+    /** Keeps its chunk loaded on the way down: the plane that dropped it flies on, often with no player near. */
+    private final ChunkAnchor anchor = new ChunkAnchor(this);
 
     private int lerpSteps;
     private double lerpX;
@@ -52,6 +62,24 @@ public class EntityCargoCrate extends EntityDamageablePlaceable implements Cargo
         fill(crate);
     }
 
+    @Override
+    protected void entityInit() {
+        super.entityInit();
+        dataManager.register(PARACHUTE, false);
+    }
+
+    /** Server: just dropped, moving with the plane, parachute open. */
+    void parachute(double velocityX, double velocityY, double velocityZ) {
+        motionX = velocityX;
+        motionY = velocityY;
+        motionZ = velocityZ;
+        dataManager.set(PARACHUTE, true);
+    }
+
+    public boolean isParachuting() {
+        return dataManager.get(PARACHUTE);
+    }
+
     private void fill(CargoCrate crate) {
         ItemStack stack = crate.toStack();
         crates = Collections.singletonList(crate);
@@ -69,8 +97,43 @@ public class EntityCargoCrate extends EntityDamageablePlaceable implements Cargo
             glide();
             return;
         }
+        if (isParachuting()) {
+            driftDown();
+            return;
+        }
         motionY = (motionY - GRAVITY) * DRAG;
         move(MoverType.SELF, 0, motionY, 0);
+    }
+
+    private void driftDown() {
+        motionY -= BombBallistics.GRAVITY;
+        move(MoverType.SELF, motionX, motionY, motionZ);
+        motionX *= BombBallistics.CHUTE_DRAG_ALONG;
+        motionY *= BombBallistics.CHUTE_DRAG_DOWN;
+        motionZ *= BombBallistics.CHUTE_DRAG_ALONG;
+        if (onGround || isInWater()) {
+            motionX = 0;
+            motionY = 0;
+            motionZ = 0;
+            dataManager.set(PARACHUTE, false);
+            anchor.release();
+            Feedback.done(this, SoundEvents.BLOCK_WOOD_PLACE, 0.6F);
+        } else {
+            anchor.hold(posX + motionX * 20, posZ + motionZ * 20);
+        }
+    }
+
+    @Override
+    public void adoptChunkTicket(ForgeChunkManager.Ticket ticket) {
+        anchor.adopt(ticket);
+    }
+
+    @Override
+    public void setDead() {
+        super.setDead();
+        if (!world.isRemote) {
+            anchor.release();
+        }
     }
 
     private void glide() {
@@ -179,6 +242,13 @@ public class EntityCargoCrate extends EntityDamageablePlaceable implements Cargo
         return false;
     }
 
+    /** The canopy too. */
+    @Override
+    @SideOnly(Side.CLIENT)
+    public AxisAlignedBB getRenderBoundingBox() {
+        return isParachuting() ? getEntityBoundingBox().grow(2.5, 0, 2.5).expand(0, 4.5, 0) : getEntityBoundingBox();
+    }
+
     @Override
     @SideOnly(Side.CLIENT)
     public boolean isInRangeToRenderDist(double distanceSq) {
@@ -189,11 +259,13 @@ public class EntityCargoCrate extends EntityDamageablePlaceable implements Cargo
     protected void writeEntityToNBT(NBTTagCompound compound) {
         super.writeEntityToNBT(compound);
         compound.setTag("Crate", crates.get(0).write());
+        compound.setBoolean("Parachute", isParachuting());
     }
 
     @Override
     protected void readEntityFromNBT(NBTTagCompound compound) {
         fill(CargoCrate.read(compound.getCompoundTag("Crate")));
         super.readEntityFromNBT(compound);
+        dataManager.set(PARACHUTE, compound.getBoolean("Parachute"));
     }
 }

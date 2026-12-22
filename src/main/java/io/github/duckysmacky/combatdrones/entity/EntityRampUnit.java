@@ -31,6 +31,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.MoverType;
+import net.minecraft.init.SoundEvents;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.datasync.DataParameter;
 import net.minecraft.network.datasync.DataSerializers;
@@ -434,7 +435,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         if (type.getControlScheme() == DroneType.ControlScheme.GIMBAL_OBSERVE) {
             return (int) Math.round(ModConfig.uavModeSwitchSeconds * 20);
         }
-        if (type.isBomber()) {
+        if (type.hasDropBay()) {
             return (int) Math.round(ModConfig.bomberModeSwitchSeconds * 20);
         }
         return (int) Math.round(ModConfig.gunshipModeSwitchSeconds * 20);
@@ -699,7 +700,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
             }
         }
         if (controls == null) {
-            if (type.hasDualModes() && isModeSwitching() && (!isSecondaryMode() || type.isBomber())) {
+            if (type.hasDualModes() && isModeSwitching() && (!isSecondaryMode() || type.hasDropBay())) {
                 double restored = modeSwitch.restoreSpeed(type.getMaxSpeed());
                 double holdSpeed = restored > 0 ? Math.min(1.0, restored / type.getMaxSpeed()) : Route.Speed.FAST.fraction;
                 controls = RouteAutopilot.holdCourse(flight, switchHoldHeading, Math.max(switchHoldAltitude, terrainFloor()), holdSpeed, params, fuel > 0);
@@ -863,16 +864,16 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     }
 
     /**
-     * The autopilot just passed waypoint {@code index}: a bomber lets one bomb go there, or starts a carpet run along
+     * The autopilot just passed waypoint {@code index}: it lets one bomb or crate go there, or starts a carpet run along
      * the leg it arrived on (its own heading for the first waypoint).
      */
     private void passDropPoint(DroneType type, int index) {
         Route.Waypoint waypoint = route.get(index);
-        if (!waypoint.isDrop() || type.stationOf(DroneType.WeaponType.BOMB_BAY) < 0) {
+        if (!waypoint.isDrop() || !type.hasDropBay()) {
             return;
         }
         if (waypoint.dropLength == 0) {
-            dropBomb(type);
+            dropFromBay(type);
             return;
         }
         bombRun = waypoint.dropLength;
@@ -885,23 +886,37 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         }
     }
 
-    /** One tick of a carpet run: straight on at the drop point's height and speed, a bomb every carpet interval. */
+    /** One tick of a carpet run: straight on at the drop point's height and speed, a bomb or crate every carpet interval. */
     private FixedWingFlight.Controls flyBombRun(DroneType type, FixedWingFlight.Params params) {
         bombRun -= flight.speed;
         if (--bombRunTimer <= 0) {
-            if (!dropBomb(type)) {
+            if (!dropFromBay(type)) {
                 bombRun = 0; // bay empty
             }
-            bombRunTimer += getLoadout().getBombKind().getCarpetIntervalTicks();
+            bombRunTimer += carpetIntervalTicks(type, getLoadout());
         }
         return RouteAutopilot.holdCourse(flight, bombRunHeading, Math.max(launchY + bombRunWaypoint.altitude, terrainFloor()),
                 bombRunWaypoint.speed.fraction, params, fuel > 0);
     }
 
-    /** Releases one bomb from the bay, whatever its hand-drop cooldown says; false when there's no bay or it's empty. */
-    private boolean dropBomb(DroneType type) {
-        int station = type.stationOf(DroneType.WeaponType.BOMB_BAY);
+    /** Ticks between two bombs, or crates, of a carpet run. */
+    public static double carpetIntervalTicks(DroneType type, Loadout loadout) {
+        return type.getCrateCapacity() > 0 ? ModConfig.crateDropIntervalTicks : loadout.getBombKind().getCarpetIntervalTicks();
+    }
+
+    /** Releases one bomb, or the first crate, from the bay, whatever its hand-drop cooldown says; false when there's none. */
+    private boolean dropFromBay(DroneType type) {
+        int station = type.dropBayStation();
         Loadout loadout = getLoadout();
+        if (type.getCrateCapacity() > 0) {
+            if (loadout.getCrates().isEmpty()) {
+                return false;
+            }
+            CargoCrate crate = loadout.takeCrate(0);
+            setLoadout(loadout);
+            releaseCrate(crate);
+            return true;
+        }
         if (station < 0 || loadout.getAmmo(station) <= 0) {
             return false;
         }
@@ -1015,8 +1030,8 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         DroneType.ControlScheme scheme = type.getControlScheme();
         boolean dualFlight = (scheme == DroneType.ControlScheme.GUNNER || scheme == DroneType.ControlScheme.GIMBAL_OBSERVE)
                 && !isSecondaryMode() && !isModeSwitching();
-        boolean bomberSwitching = type.isBomber() && isModeSwitching();
-        if ((scheme != DroneType.ControlScheme.STICK && !dualFlight) || bomberSwitching || RemoteSessions.controllerOf(this) == null) {
+        boolean baySwitching = type.hasDropBay() && isModeSwitching();
+        if ((scheme != DroneType.ControlScheme.STICK && !dualFlight) || baySwitching || RemoteSessions.controllerOf(this) == null) {
             sightHolding = false;
             clearAirSeeker();
             return null;
@@ -1029,8 +1044,8 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
             flareRequester = null;
         }
         tickAirSeeker(type);
-        boolean inBombSight = type.isBomber() && isSecondaryMode();
-        if (manualTrigger && !dualFlight && (!type.isBomber() || inBombSight)) {
+        boolean inBombSight = type.hasDropBay() && isSecondaryMode();
+        if (manualTrigger && !dualFlight && (!type.hasDropBay() || inBombSight)) {
             int station = getSelectedStation();
             if (station < 0 || station >= Loadout.STATIONS || type.getWeapon(station) == DroneType.WeaponType.NONE
                     || type.getWeapon(station).isCountermeasure()) {
@@ -1084,7 +1099,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     private void fireWeapon(DroneType type, int station, Vec3d aim, boolean inheritVelocity) {
         Loadout loadout = getLoadout();
         DroneType.WeaponType weapon = type.getWeapon(station);
-        if (weapon == DroneType.WeaponType.NONE || weapon == DroneType.WeaponType.CARGO_BAY || weapon.isCountermeasure() || weaponCooldown[station] > 0 || loadout.getAmmo(station) <= 0) {
+        if (weapon == DroneType.WeaponType.NONE || weapon.isCountermeasure() || weaponCooldown[station] > 0 || loadout.getAmmo(station) <= 0) {
             return;
         }
         if (weapon == DroneType.WeaponType.AIR_MISSILE) {
@@ -1125,13 +1140,13 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
             clearAirSeeker();
             return;
         }
-        loadout.setAmmo(station, loadout.getAmmo(station) - 1);
-        setLoadout(loadout);
-        if (weapon == DroneType.WeaponType.BOMB_BAY) {
-            startCooldown(station, loadout.getBombKind().getCooldownTicks());
-            releaseBomb(loadout.getBombKind());
+        if (station == type.dropBayStation()) {
+            startCooldown(station, type.getCrateCapacity() > 0 ? ModConfig.crateDropIntervalTicks : loadout.getBombKind().getCooldownTicks());
+            dropFromBay(type);
             return;
         }
+        loadout.setAmmo(station, loadout.getAmmo(station) - 1);
+        setLoadout(loadout);
         Vec3d muzzle = new Vec3d(posX, posY + height / 2, posZ).add(aim.scale(Math.max(1.2, width)));
         Vec3d carried = inheritVelocity ? new Vec3d(flight.velocity.x, flight.velocity.y, flight.velocity.z) : Vec3d.ZERO;
         if (weapon == DroneType.WeaponType.ROCKET_POD) {
@@ -1161,8 +1176,25 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
 
     /** A bomb leaves the bay: out under the belly, falling with the plane's own velocity. */
     private void releaseBomb(AerialBombType kind) {
-        world.spawnEntity(new EntityBomb(world, kind, posX, posY - 0.6, posZ, flight.velocity.x, flight.velocity.y, flight.velocity.z, owner, this));
+        world.spawnEntity(new EntityBomb(world, kind, posX, releaseY(), posZ, flight.velocity.x, flight.velocity.y, flight.velocity.z, owner, this));
         world.playSound(null, posX, posY, posZ, ModSounds.BOMBER_RELEASE, SoundCategory.NEUTRAL, 3.0F, 0.95F + rand.nextFloat() * 0.1F);
+    }
+
+    /** The height a bomb or crate leaves the bay at. */
+    public double releaseY() {
+        DroneType type = getDroneType();
+        return posY - (type != null && type.getCrateCapacity() > 0 ? EntityCargoCrate.SIZE : 0.6);
+    }
+
+    /** A crate slides out under the tail ramp and its parachute opens. */
+    private void releaseCrate(CargoCrate crate) {
+        EntityCargoCrate dropped = new EntityCargoCrate(world, crate, posX, releaseY(), posZ, rotationYaw);
+        if (!world.getCollisionBoxes(dropped, dropped.getEntityBoundingBox()).isEmpty()) {
+            dropped.setPosition(posX, posY, posZ); // skimming the ground: the plane's own box is clear
+        }
+        dropped.parachute(flight.velocity.x, flight.velocity.y, flight.velocity.z);
+        world.spawnEntity(dropped);
+        world.playSound(null, posX, posY, posZ, SoundEvents.BLOCK_PISTON_EXTEND, SoundCategory.NEUTRAL, 3.0F, 0.6F);
     }
 
     private void startCooldown(int station, double ticks) {
