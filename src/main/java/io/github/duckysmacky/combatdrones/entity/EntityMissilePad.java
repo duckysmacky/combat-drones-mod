@@ -29,6 +29,8 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 import net.minecraftforge.items.ItemHandlerHelper;
 
 import javax.annotation.Nullable;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -131,7 +133,7 @@ public class EntityMissilePad extends EntityDamageablePlaceable {
             Feedback.done(this, ModSounds.DRONE_LINK, 0.8F);
             status(player, "message.combat_drones.pad.linked");
         } else if (isLoaded()) {
-            ItemHandlerHelper.giveItemToPlayer(player, takeContents());
+            takeContents().forEach(taken -> ItemHandlerHelper.giveItemToPlayer(player, taken));
             Feedback.done(this, ModSounds.UNIT_REMOVE, 0.7F);
         } else {
             pickUp(player, new ItemStack(ModContent.missilePad), 0.6F);
@@ -185,15 +187,15 @@ public class EntityMissilePad extends EntityDamageablePlaceable {
 
     /** Takes the missile off as its item (fuel kept on the item), emptying the pad. */
     @Override
-    protected ItemStack takeContents() {
+    protected List<ItemStack> takeContents() {
         DroneType type = getMissileType();
         if (type == null) {
-            return ItemStack.EMPTY;
+            return Collections.emptyList();
         }
         Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(CombatDrones.MOD_ID, type.getId()));
         ItemStack stack = item == null ? ItemStack.EMPTY : ItemDrone.withFuel(new ItemStack(item), fuel);
         clearMissile();
-        return stack;
+        return Collections.singletonList(stack);
     }
 
     /** Server: lights the missile up on the deck. The caller has checked owner, fuel, sky and the missile store. */

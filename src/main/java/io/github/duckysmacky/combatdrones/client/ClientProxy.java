@@ -6,6 +6,7 @@ import net.minecraft.world.World;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.CommonProxy;
 import io.github.duckysmacky.combatdrones.entity.EntityBomb;
+import io.github.duckysmacky.combatdrones.entity.EntityCargoCrate;
 import io.github.duckysmacky.combatdrones.entity.EntityCruiseMissile;
 import io.github.duckysmacky.combatdrones.entity.EntityHandFlownDrone;
 import io.github.duckysmacky.combatdrones.entity.EntityLaunchRamp;
@@ -20,15 +21,20 @@ import io.github.duckysmacky.combatdrones.entity.EntityRocket;
 import io.github.duckysmacky.combatdrones.entity.EntityRocketArtillery;
 import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
 import io.github.duckysmacky.combatdrones.entity.EntityRunway;
+import io.github.duckysmacky.combatdrones.inventory.CargoHolder;
+import io.github.duckysmacky.combatdrones.inventory.ContainerCargo;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraftforge.event.entity.EntityEvent;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.client.registry.RenderingRegistry;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.Side;
+
+import javax.annotation.Nullable;
 
 @Mod.EventBusSubscriber(modid = CombatDrones.MOD_ID, value = Side.CLIENT)
 public class ClientProxy extends CommonProxy {
@@ -49,6 +55,7 @@ public class ClientProxy extends CommonProxy {
         RenderingRegistry.registerEntityRenderingHandler(EntityRocket.class, RenderProjectile::rocket);
         RenderingRegistry.registerEntityRenderingHandler(EntityRocketArtillery.class, RenderRocketArtillery::new);
         RenderingRegistry.registerEntityRenderingHandler(EntityFlare.class, RenderFlare::new);
+        RenderingRegistry.registerEntityRenderingHandler(EntityCargoCrate.class, RenderCargoCrate::new);
         GeoModels.init();
     }
 
@@ -75,6 +82,14 @@ public class ClientProxy extends CommonProxy {
         for (KeyBinding key : DroneKeys.ALL) {
             ClientRegistry.registerKeyBinding(key);
         }
+    }
+
+    @Nullable
+    @Override
+    public Object getClientGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+        Entity holder = world.getEntityByID(x);
+        return holder instanceof CargoHolder
+                ? new GuiCargo(new ContainerCargo(player.inventory, CargoHolder.Access.values()[id], y), ((CargoHolder) holder).getCargoTitle()) : null;
     }
 
     /**

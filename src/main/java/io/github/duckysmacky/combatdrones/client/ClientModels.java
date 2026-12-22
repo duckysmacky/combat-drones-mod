@@ -26,7 +26,7 @@ public final class ClientModels {
     public static void registerModels(ModelRegistryEvent event) {
         for (Item item : ModContent.ITEMS) {
             if (item instanceof ItemDrone || item == ModContent.launchRamp || item == ModContent.lightRunway || item == ModContent.heavyRunway || item == ModContent.missilePad
-                    || item == ModContent.rocketArtillery || item == ModContent.samLauncher || item == ModContent.empStation
+                    || item == ModContent.rocketArtillery || item == ModContent.samLauncher || item == ModContent.empStation || item == ModContent.cargoCrate
                     || item instanceof ItemLauncher || item == ModContent.repairTool) {
                 item.setTileEntityItemStackRenderer(GeoModels.ItemRenderer.INSTANCE);
             }

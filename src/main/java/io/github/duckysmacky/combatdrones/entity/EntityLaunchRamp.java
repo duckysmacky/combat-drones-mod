@@ -37,6 +37,8 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 import net.minecraftforge.items.ItemHandlerHelper;
 
 import javax.annotation.Nullable;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -304,7 +306,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
             if (!isOwnedBy(player)) {
                 refuse(player, "message.combat_drones.ramp.not_owner");
             } else if (isLoaded()) {
-                ItemHandlerHelper.giveItemToPlayer(player, takeContents());
+                takeContents().forEach(item -> ItemHandlerHelper.giveItemToPlayer(player, item));
                 Feedback.done(this, ModSounds.UNIT_REMOVE, 1.0F);
             } else {
                 pickUp(player, new ItemStack(ModContent.rampItem(getKind())), 0.75F);
@@ -471,16 +473,16 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
 
     /** Takes the unit off as its item (fuel kept on the item), emptying the ramp. */
     @Override
-    protected ItemStack takeContents() {
+    protected List<ItemStack> takeContents() {
         DroneType type = getUnitType();
         if (type == null) {
-            return ItemStack.EMPTY;
+            return Collections.emptyList();
         }
         Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(CombatDrones.MOD_ID, type.getId()));
         ItemStack stack = item == null ? ItemStack.EMPTY
                 : ItemDrone.withHealth(ItemDrone.withLoadout(ItemDrone.withFuel(new ItemStack(item), fuel), loadout), getUnitHealth());
         clearUnit();
-        return stack;
+        return Collections.singletonList(stack);
     }
 
     public boolean isEmpDisabled() {

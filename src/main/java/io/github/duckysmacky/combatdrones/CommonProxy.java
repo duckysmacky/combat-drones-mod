@@ -1,15 +1,35 @@
 package io.github.duckysmacky.combatdrones;
 
+import io.github.duckysmacky.combatdrones.inventory.CargoHolder;
+import io.github.duckysmacky.combatdrones.inventory.ContainerCargo;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
+import net.minecraftforge.fml.common.network.IGuiHandler;
+
+import javax.annotation.Nullable;
 
 /** Server-safe lifecycle hooks; {@code client.ClientProxy} adds the client-only setup. */
-public class CommonProxy {
+public class CommonProxy implements IGuiHandler {
     public void preInit() {
     }
 
     public void init() {
+    }
+
+    /** The one container screen: a {@link CargoHolder}'s crates. ID = the access, x = the holder's entity ID, y = crates to fit. */
+    @Nullable
+    @Override
+    public Object getServerGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+        Entity holder = world.getEntityByID(x);
+        return holder instanceof CargoHolder ? new ContainerCargo(player.inventory, (CargoHolder) holder, y) : null;
+    }
+
+    @Nullable
+    @Override
+    public Object getClientGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+        return null;
     }
 
     /**

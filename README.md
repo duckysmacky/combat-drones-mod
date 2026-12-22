@@ -38,6 +38,7 @@ This mod was inspired by the [FPV Drones](https://www.curseforge.com/minecraft/m
 - **Counterplay**: the **Pilot Detector**, three EMP devices, the **Stinger** launcher and the **SAM Launcher**, a placed radar site that locks on to enemy aircraft and fires interceptors on its own (fly low behind cover to slip under it). A sharp turn as a missile closes in can make it fly past and lose track of you. A plane shot to 0 HP falls burning with its pilot aboard, an EMPed vehicle glides down out of control, then flies on if the EMP wears off.
 - **Lasting damage**: vehicles keep their damage when picked up or landed. Only the **Repair Tool**, a blowtorch that overheats if held on too long, patches them up.
 - **Reusable loadouts**: picked-up drones keep their battery, remaining charge and payload. Vehicles removed from a ramp or runway keep their fuel and ammo.
+- **Cargo Crates**: chest-sized crates you can fill, pick up with everything inside and set down somewhere else.
 - **Server-friendly**: every stat lives in one config file that reloads in game, and vanilla scoreboard teams drive friendly fire and intel sharing.
 
 ## Vehicles

@@ -15,6 +15,9 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.util.Constants;
 import net.minecraftforge.items.ItemHandlerHelper;
 
+import java.util.Collections;
+import java.util.List;
+
 abstract class EntityDamageablePlaceable extends Entity implements Repairable {
     private static final String HEALTH_TAG = "Health";
     private static final DataParameter<Float> HEALTH = EntityDataManager.createKey(EntityDamageablePlaceable.class, DataSerializers.FLOAT);
@@ -31,8 +34,9 @@ abstract class EntityDamageablePlaceable extends Entity implements Repairable {
         dataManager.register(HEALTH, 1.0F);
     }
 
-    protected ItemStack takeContents() {
-        return ItemStack.EMPTY;
+    /** Empties it: what it held, as items. */
+    protected List<ItemStack> takeContents() {
+        return Collections.emptyList();
     }
 
     protected final float getSyncedHealthFraction() {
@@ -77,10 +81,10 @@ abstract class EntityDamageablePlaceable extends Entity implements Repairable {
         if (health > 0) {
             DamageEffects.hit(this);
         } else {
-            ItemStack contents = takeContents();
+            List<ItemStack> contents = takeContents();
             setDead();
-            if (!contents.isEmpty()) {
-                entityDropItem(contents, 0.5F);
+            for (ItemStack stack : contents) {
+                entityDropItem(stack, 0.5F);
             }
             DamageEffects.wreck(this);
         }

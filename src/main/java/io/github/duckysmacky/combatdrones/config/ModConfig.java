@@ -156,6 +156,7 @@ public final class ModConfig {
 
     // [emp_station]
     public static double stationHealth = 40.0;
+    public static double crateHealth = 20.0;
     public static double stationRadius = 24.0;
     public static double stationDischargePerSecond = 4.0;
     public static double stationRechargePerSecond = 2.0;
@@ -668,6 +669,9 @@ public final class ModConfig {
             radarMinPlaneAltitude = defaults.number("drone_radar.minPlaneAltitude", radarMinPlaneAltitude, 0, 256,
                     "Planes below this height above terrain stay off the handheld radar.");
 
+            crateHealth = defaults.number("cargo.crateHealth", crateHealth, 1, 1000,
+                    "Cargo Crate maximum health in HP (half-hearts).");
+
             stationHealth = defaults.number("emp_station.health", stationHealth, 1, 1000,
                     "EMP Field Station maximum health in HP (half-hearts).");
             stationRadius = defaults.number("emp_station.radius", stationRadius, 1, 32,
@@ -1019,6 +1023,7 @@ public final class ModConfig {
             defaults.comment("pilot_detector", "Pilot Detector: a hand-held scanner whose pulse marks the stand-in bodies of players "
                     + "flying a drone, unit or missile nearby. Self and teammates are never marked.");
             defaults.comment("drone_radar", "Handheld Drone Radar: plots nearby aircraft and missiles on a map.");
+            defaults.comment("cargo", "Cargo Crates: chests that can be picked up, and flown around, with everything in them.");
             defaults.comment("emp_station", "EMP Field Station: a placed block that keeps an EMP field up around itself while switched on.");
             defaults.comment("emp_blast", "EMP Blast Gadget: a hand-held charge that sets off a growing EMP field around its user.");
             defaults.comment("state", "What happens to vehicles that are shot down or hit by an EMP.");

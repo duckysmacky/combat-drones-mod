@@ -2,6 +2,7 @@ package io.github.duckysmacky.combatdrones;
 
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.entity.EntityBomb;
+import io.github.duckysmacky.combatdrones.entity.EntityCargoCrate;
 import io.github.duckysmacky.combatdrones.entity.EntityCruiseMissile;
 import io.github.duckysmacky.combatdrones.entity.EntityEmpBlast;
 import io.github.duckysmacky.combatdrones.entity.EntityEmpOrb;
@@ -18,6 +19,7 @@ import io.github.duckysmacky.combatdrones.entity.EntityRocket;
 import io.github.duckysmacky.combatdrones.entity.EntityRocketArtillery;
 import io.github.duckysmacky.combatdrones.item.ItemBattery;
 import io.github.duckysmacky.combatdrones.item.ItemBomb;
+import io.github.duckysmacky.combatdrones.item.ItemCargoCrate;
 import io.github.duckysmacky.combatdrones.item.ItemDrone;
 import io.github.duckysmacky.combatdrones.item.ItemDroneRadar;
 import io.github.duckysmacky.combatdrones.item.ItemEmpBlast;
@@ -117,7 +119,7 @@ public final class ModContent {
         List<List<Item>> groups = Arrays.asList(
                 Arrays.asList(fpvRemote, fpvGoggles),
                 Arrays.asList(lightBattery, standardBattery, heavyBattery, fragGrenade, bombLight, bomb, bombHeavy),
-                concat(Arrays.asList(launchRamp, lightRunway, heavyRunway, missionPlanner), fuels.values(), Arrays.asList(missilePad, missileTablet, rocketArtillery)),
+                concat(Arrays.asList(launchRamp, lightRunway, heavyRunway, missionPlanner), fuels.values(), Arrays.asList(cargoCrate, missilePad, missileTablet, rocketArtillery)),
                 Arrays.asList(samLauncher),
                 Arrays.asList(rocket, rocketHeavy, rifleRounds, airMissile, flareCartridge, cannonShell, howitzerShell,
                         aerialBombSmall, aerialBombMedium, aerialBombLarge, artilleryRocket, interceptorMissile),
@@ -141,6 +143,7 @@ public final class ModContent {
     public static Item launchRamp;
     public static Item lightRunway;
     public static Item heavyRunway;
+    public static Item cargoCrate;
     public static Item missilePad;
     public static Item missileTablet;
     public static Item rocketArtillery;
@@ -190,6 +193,7 @@ public final class ModContent {
         fpvRemote = register(event, named(new ItemRemote(), "fpv_remote"));
         fpvGoggles = register(event, named(new ItemGoggles(GOGGLES_MATERIAL), "fpv_goggles"));
         missionPlanner = register(event, named(new ItemMissionPlanner(), "mission_planner"));
+        cargoCrate = register(event, named(new ItemCargoCrate(), "cargo_crate"));
         missilePad = register(event, named(new ItemMissilePad(), "missile_pad"));
         missileTablet = register(event, named(new ItemMissileTablet(), "missile_control_tablet"));
         rocketArtillery = register(event, named(new ItemRocketArtillery(), "rocket_artillery"));
@@ -379,6 +383,12 @@ public final class ModContent {
                 .id(new ResourceLocation(CombatDrones.MOD_ID, "flare"), 14)
                 .name(CombatDrones.MOD_ID + ".flare")
                 .tracker(256, 1, true)
+                .build());
+        event.getRegistry().register(EntityEntryBuilder.create()
+                .entity(EntityCargoCrate.class)
+                .id(new ResourceLocation(CombatDrones.MOD_ID, "cargo_crate"), 15)
+                .name(CombatDrones.MOD_ID + ".cargo_crate")
+                .tracker(160, 2, false)
                 .build());
     }
 
