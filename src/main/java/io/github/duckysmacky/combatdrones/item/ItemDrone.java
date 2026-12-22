@@ -173,7 +173,8 @@ public class ItemDrone extends Item {
                     I18n.format("item.combat_drones." + FuelType.forUnit(type).itemName() + ".name"));
             Loadout loadout = getLoadout(stack).clampTo(type);
             for (int station = 0; station < Loadout.STATIONS; station++) {
-                if (type.getWeapon(station) != DroneType.WeaponType.NONE) {
+                DroneType.WeaponType weapon = type.getWeapon(station);
+                if (weapon != DroneType.WeaponType.NONE && weapon != DroneType.WeaponType.CARGO_BAY) { // crates never stay in the item
                     Tooltips.addCount(tooltip, "tooltip.combat_drones.drone.ammo." + ammoKey(type, station, loadout),
                             loadout.getAmmo(station), loadout.capacity(type, station));
                 }
@@ -188,6 +189,9 @@ public class ItemDrone extends Item {
         Tooltips.addStat(tooltip, "tooltip.combat_drones.drone.health", Tooltips.formatNumber(type.getMaxHP()));
         if (type.getBlastPower() > 0) {
             Tooltips.addStat(tooltip, "tooltip.combat_drones.drone.blast", Tooltips.formatNumber(type.getBlastPower()));
+        }
+        if (type.getCrateCapacity() > 0) {
+            Tooltips.addStat(tooltip, "tooltip.combat_drones.drone.cargo_bay", type.getCrateCapacity());
         }
         if (missile) {
             long seconds = Math.round(type.getBatteryOrFuelCapacity() / Math.max(1e-6, type.getDrainRatePerTick()) / 20);

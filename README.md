@@ -26,7 +26,7 @@ This mod was inspired by the [FPV Drones](https://www.curseforge.com/minecraft/m
 
 ## Highlights
 
-- **14 vehicles** in four families: hand-flown FPV and DJI drones, loitering munitions launched from ramps, controllable combat planes (including the Viper strike fighter with lock-on missiles, afterburner and countermeasure flares) and a vertically launched cruise missile.
+- **15 vehicles** in four families: hand-flown FPV and DJI drones, loitering munitions launched from ramps, controllable combat planes (including the Viper strike fighter with lock-on missiles, afterburner and countermeasure flares) and a vertically launched cruise missile.
 - **Rocket artillery**: an MLRS Launcher that lays onto a point picked on a tablet map and ripple-fires a 12-rocket salvo on a high arc.
 - **First-person piloting** through FPV goggles, with an analog-style HUD, signal range and battery drain.
 - **Mission Planner**: plan waypoint routes on a map, launch from your linked ramps and runways anywhere, land planes back on a runway, re-route units in flight, watch through their cameras or take control.
@@ -57,6 +57,7 @@ This mod was inspired by the [FPV Drones](https://www.curseforge.com/minecraft/m
 | Viper | Heavy strike fighter | Twin-engine jet with lock-on air-to-air / SEAD missiles, nose gun, afterburner and countermeasure flares |
 | Gunship | Armed plane | Huge, slow and loud. Circles overhead while you man the cannon, rockets and howitzer |
 | Stealth Bomber | Armed plane | Flying wing that drops bombs through a bombsight, or by itself along a planned bombing run |
+| Cargo Plane | Unarmed plane | Big, tough freighter that hauls Cargo Crates between Heavy Runways |
 | Recon UAV | Unarmed plane | Long-endurance scout that marks enemies on your map |
 | Cruise Missile | Vertical strike | Launched from a pad, waits out of sight, then you steer its dive onto a target |
 | MLRS Launcher | Rocket artillery | Towed 12-tube launcher: pick a point on the tablet map and it saturates it with unguided rockets |

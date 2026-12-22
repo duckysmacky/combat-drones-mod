@@ -148,6 +148,8 @@ public final class UnitFeed {
                 return OsdFont.Icon.BULLET;
             case BOMB_BAY:
                 return OsdFont.Icon.BOMB;
+            case CARGO_BAY:
+                return OsdFont.Icon.CRATE;
             case FLARE_POD:
                 return OsdFont.Icon.WARNING;
             default:
@@ -174,7 +176,7 @@ public final class UnitFeed {
             String ammo = I18n.format("hud.combat_drones.ammo." + ItemDrone.ammoKey(type, station, loadout), loadout.getAmmo(station),
                     loadout.capacity(type, station));
             int y = bottomY - (armed - 1 - line++) * WEAPON_LINE;
-            int color = loadout.getAmmo(station) <= 0 ? Ui.DANGER : station == selected ? Ui.WARN : idleColor;
+            int color = loadout.getAmmo(station) <= 0 && weapon != DroneType.WeaponType.CARGO_BAY ? Ui.DANGER : station == selected ? Ui.WARN : idleColor;
             if (station == selected && type.getControlScheme() == DroneType.ControlScheme.GUNNER) {
                 int start = right - Ui.width(ammo) - 16;
                 Ui.rect(start, y - 2, right + 3, y + 9, Ui.SHADE);

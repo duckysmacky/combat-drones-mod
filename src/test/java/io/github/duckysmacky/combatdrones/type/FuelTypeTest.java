@@ -25,6 +25,7 @@ class FuelTypeTest {
         assertEquals(FuelType.JET_A1, fuelOf("recon_uav"));
         assertEquals(FuelType.JP8, fuelOf("gunship"));
         assertEquals(FuelType.JP8, fuelOf("stealth_bomber"));
+        assertEquals(FuelType.JP8, fuelOf("cargo_plane"));
         assertEquals(FuelType.JP10, fuelOf("cruise_missile"));
     }
 

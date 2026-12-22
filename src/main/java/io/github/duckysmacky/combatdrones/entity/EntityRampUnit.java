@@ -22,6 +22,7 @@ import io.github.duckysmacky.combatdrones.physics.Route;
 import io.github.duckysmacky.combatdrones.physics.RouteAutopilot;
 import io.github.duckysmacky.combatdrones.physics.RunwayOps;
 import io.github.duckysmacky.combatdrones.type.AerialBombType;
+import io.github.duckysmacky.combatdrones.type.CargoCrate;
 import io.github.duckysmacky.combatdrones.type.DroneType;
 import io.github.duckysmacky.combatdrones.type.DroneTypes;
 import io.github.duckysmacky.combatdrones.type.Loadout;
@@ -225,6 +226,8 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     private double bombRunHeading;
     private Route.Waypoint bombRunWaypoint;
     private double bombRunTimer;
+    /** Server: the crates in its cargo bay, carried in and out of {@link #getLoadout}; clients only know the count. */
+    private List<CargoCrate> crates = new ArrayList<>();
     /** Keeps the unit's chunk (and the next one ahead) loaded, so it keeps flying far from any player. */
     protected final ChunkAnchor anchor = new ChunkAnchor(this);
 
@@ -346,6 +349,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     /** Rockets and rounds left (synced for the HUD). A copy: change it through {@link #setLoadout}. */
     public Loadout getLoadout() {
         Loadout loadout = new Loadout();
+        loadout.setCrates(crates);
         loadout.setAmmo(0, dataManager.get(AMMO));
         loadout.setAmmo(1, dataManager.get(AMMO_SECONDARY));
         loadout.setAmmo(2, dataManager.get(AMMO_TERTIARY));
@@ -519,6 +523,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     }
 
     void setLoadout(Loadout loadout) {
+        crates = loadout.getCrates();
         dataManager.set(AMMO, loadout.getAmmo(0));
         dataManager.set(AMMO_SECONDARY, loadout.getAmmo(1));
         dataManager.set(AMMO_TERTIARY, loadout.getAmmo(2));
@@ -1079,7 +1084,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     private void fireWeapon(DroneType type, int station, Vec3d aim, boolean inheritVelocity) {
         Loadout loadout = getLoadout();
         DroneType.WeaponType weapon = type.getWeapon(station);
-        if (weapon == DroneType.WeaponType.NONE || weapon.isCountermeasure() || weaponCooldown[station] > 0 || loadout.getAmmo(station) <= 0) {
+        if (weapon == DroneType.WeaponType.NONE || weapon == DroneType.WeaponType.CARGO_BAY || weapon.isCountermeasure() || weaponCooldown[station] > 0 || loadout.getAmmo(station) <= 0) {
             return;
         }
         if (weapon == DroneType.WeaponType.AIR_MISSILE) {
@@ -1751,6 +1756,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         compound.setFloat("Health", health);
         lockCharges.write(compound);
         ItemDrone.writeLoadout(compound, getLoadout());
+        CargoCrate.writeList(compound, crates);
         if (designatedTarget != null) {
             compound.setDouble("DesignatedX", designatedTarget.x);
             compound.setDouble("DesignatedY", designatedTarget.y);
@@ -1784,7 +1790,9 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         fuel = compound.getDouble("Fuel");
         setHealth(compound.getFloat("Health"));
         lockCharges.read(compound);
-        setLoadout(ItemDrone.readLoadout(compound));
+        Loadout loadout = ItemDrone.readLoadout(compound);
+        CargoCrate.readList(compound).forEach(loadout::addCrate);
+        setLoadout(loadout);
         designatedTarget = compound.hasKey("DesignatedX")
                 ? new Vec3d(compound.getDouble("DesignatedX"), compound.getDouble("DesignatedY"), compound.getDouble("DesignatedZ")) : null;
         dataManager.set(STRIKING, designatedTarget != null);

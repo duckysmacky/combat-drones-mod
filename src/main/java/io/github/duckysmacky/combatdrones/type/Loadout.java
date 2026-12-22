@@ -1,8 +1,13 @@
 package io.github.duckysmacky.combatdrones.type;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 /**
  * What a ramp unit carries into a fight: rounds or rockets left in each weapon station, and which rocket size its
- * rocket pod holds (one size at a time). Travels between the unit's item, its ramp and the flying unit.
+ * rocket pod holds (one size at a time), or the crates in its cargo bay. Travels between the unit's item, its ramp and
+ * the flying unit; crates never go into the item.
  */
 public final class Loadout {
     /** Stations per airframe: the primary weapon, optional secondary and tertiary ones, and the flare dispenser. */
@@ -14,6 +19,8 @@ public final class Loadout {
     private RocketType rocketKind = RocketType.LIGHT;
     /** Which bomb size a bomb bay holds (one size at a time, like a rocket pod). */
     private AerialBombType bombKind = AerialBombType.SMALL;
+    /** Crates in a cargo bay, the first one out first. The primary station's ammo is how many there are. */
+    private List<CargoCrate> crates = new ArrayList<>();
 
     public int getAmmo(int station) {
         return ammo[station];
@@ -37,6 +44,32 @@ public final class Loadout {
 
     public void setBombKind(AerialBombType kind) {
         bombKind = kind;
+    }
+
+    /** The live list. Clients never get it, only the count. */
+    public List<CargoCrate> getCrates() {
+        return crates;
+    }
+
+    /** Carries {@code crates} itself, not a copy. */
+    public void setCrates(List<CargoCrate> crates) {
+        this.crates = crates;
+        ammo[0] = crates.size();
+    }
+
+    public void addCrate(CargoCrate crate) {
+        crates.add(crate);
+        ammo[0] = crates.size();
+    }
+
+    public CargoCrate takeCrate(int index) {
+        CargoCrate crate = crates.remove(index);
+        ammo[0] = crates.size();
+        return crate;
+    }
+
+    public void swapCrates(int first, int second) {
+        Collections.swap(crates, first, second);
     }
 
     public boolean isEmpty() {
@@ -64,10 +97,11 @@ public final class Loadout {
         }
     }
 
-    /** Trims every station to what fits (after a config change or a type switch). */
+    /** Trims every station to what fits (after a config change or a type switch). Crates stay aboard, even past the limit. */
     public Loadout clampTo(DroneType type) {
         for (int station = 0; station < STATIONS; station++) {
-            ammo[station] = Math.min(ammo[station], capacity(type, station));
+            ammo[station] = type.getWeapon(station) == DroneType.WeaponType.CARGO_BAY ? crates.size()
+                    : Math.min(ammo[station], capacity(type, station));
         }
         return this;
     }

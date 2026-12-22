@@ -22,6 +22,7 @@ public final class CargoCrate {
     /** A chest's worth. */
     public static final int SLOTS = 27;
     private static final String TAG_ITEMS = "Items";
+    private static final String TAG_CRATES = "Crates";
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
     /** The rest of the item's tag: health and custom name. */
@@ -64,16 +65,16 @@ public final class CargoCrate {
         return written;
     }
 
-    public static List<CargoCrate> readList(NBTTagCompound compound, String key) {
+    public static List<CargoCrate> readList(NBTTagCompound compound) {
         List<CargoCrate> crates = new ArrayList<>();
-        NBTTagList list = compound.getTagList(key, Constants.NBT.TAG_COMPOUND);
+        NBTTagList list = compound.getTagList(TAG_CRATES, Constants.NBT.TAG_COMPOUND);
         for (int index = 0; index < list.tagCount(); index++) {
             crates.add(read(list.getCompoundTagAt(index)));
         }
         return crates;
     }
 
-    public static void writeList(NBTTagCompound compound, String key, List<CargoCrate> crates) {
+    public static void writeList(NBTTagCompound compound, List<CargoCrate> crates) {
         if (crates.isEmpty()) {
             return;
         }
@@ -81,7 +82,7 @@ public final class CargoCrate {
         for (CargoCrate crate : crates) {
             list.appendTag(crate.write());
         }
-        compound.setTag(key, list);
+        compound.setTag(TAG_CRATES, list);
     }
 
     public NonNullList<ItemStack> getItems() {

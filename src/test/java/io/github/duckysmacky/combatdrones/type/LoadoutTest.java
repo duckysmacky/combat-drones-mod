@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.io.StringReader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -89,5 +90,55 @@ class LoadoutTest {
 
         assertThrows(IllegalArgumentException.class, () -> DroneType.parse("test_bomber",
                 new StringReader(bomber + ", \"secondaryWeapon\": \"FLARE_POD\", \"secondaryCapacity\": 5}")));
+    }
+
+    private static DroneType freighter(int crates, String extra) {
+        return DroneType.parse("cargo_plane", new StringReader("{"
+                + "\"category\": \"RAMP_AUTOPILOT\", \"maxSpeed\": 1, \"acceleration\": 0.04, \"batteryOrFuelCapacity\": 7200,"
+                + "\"drainRatePerTick\": 1, \"maxHP\": 300, \"defaultCruiseAltitude\": 80, \"controlScheme\": \"STICK\","
+                + "\"weaponType\": \"CARGO_BAY\", \"payloadCapacity\": " + crates + extra + "}"));
+    }
+
+    @Test
+    void cargoBayCountsItsCratesInOrder() {
+        CargoCrate first = new CargoCrate();
+        CargoCrate second = new CargoCrate();
+        CargoCrate third = new CargoCrate();
+        Loadout loadout = new Loadout();
+        loadout.addCrate(first);
+        loadout.addCrate(second);
+        loadout.addCrate(third);
+        assertEquals(3, loadout.getAmmo(0));
+
+        loadout.swapCrates(0, 1);
+        assertSame(second, loadout.takeCrate(0));
+        assertEquals(2, loadout.getAmmo(0));
+        assertSame(first, loadout.getCrates().get(0));
+        assertSame(third, loadout.getCrates().get(1));
+    }
+
+    @Test
+    void cratesOverTheLimitStayAboard() {
+        Loadout loadout = new Loadout();
+        for (int crate = 0; crate < 3; crate++) {
+            loadout.addCrate(new CargoCrate());
+        }
+        loadout.clampTo(freighter(1, ""));
+        assertEquals(3, loadout.getAmmo(0));
+        assertEquals(3, loadout.getCrates().size());
+
+        Loadout phantom = new Loadout();
+        phantom.setAmmo(0, 5);
+        assertEquals(0, phantom.clampTo(freighter(8, "")).getAmmo(0), "a count without crates");
+    }
+
+    @Test
+    void cargoBayIsThePrimaryStationWithALimitedSize() {
+        assertEquals(8, freighter(8, "").getCrateCapacity());
+        assertEquals(0, ROCKET_PLANE.getCrateCapacity());
+        assertThrows(IllegalArgumentException.class, () -> freighter(0, ""));
+        assertThrows(IllegalArgumentException.class, () -> freighter(DroneType.MAX_CRATES + 1, ""));
+        assertThrows(IllegalArgumentException.class, () -> DroneType.parse("gunship",
+                new StringReader(gunship(", \"secondaryWeapon\": \"CARGO_BAY\", \"secondaryCapacity\": 8"))));
     }
 }

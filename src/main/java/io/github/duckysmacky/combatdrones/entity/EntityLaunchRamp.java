@@ -5,12 +5,15 @@ import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.ModContent;
 import io.github.duckysmacky.combatdrones.ModSounds;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
+import io.github.duckysmacky.combatdrones.inventory.CargoHolder;
+import io.github.duckysmacky.combatdrones.inventory.ContainerCargo;
 import io.github.duckysmacky.combatdrones.item.ItemDrone;
 import io.github.duckysmacky.combatdrones.item.ItemFuel;
 import io.github.duckysmacky.combatdrones.network.EffectPacket;
 import io.github.duckysmacky.combatdrones.network.PlannerServer;
 import io.github.duckysmacky.combatdrones.network.RouteCodec;
 import io.github.duckysmacky.combatdrones.physics.Route;
+import io.github.duckysmacky.combatdrones.type.CargoCrate;
 import io.github.duckysmacky.combatdrones.type.DroneType;
 import io.github.duckysmacky.combatdrones.type.FuelType;
 import io.github.duckysmacky.combatdrones.type.DroneTypes;
@@ -28,6 +31,7 @@ import net.minecraft.util.EnumHand;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.SoundCategory;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
 import net.minecraftforge.common.ForgeChunkManager;
@@ -37,6 +41,7 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 import net.minecraftforge.items.ItemHandlerHelper;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -49,7 +54,7 @@ import java.util.UUID;
  * Once its owner links it with a Mission Planner, the unit shows in their planner from anywhere and the ramp keeps
  * its own chunk loaded until the unit leaves, so it can be launched remotely.
  */
-public class EntityLaunchRamp extends EntityDamageablePlaceable implements ChunkAnchor.Holder {
+public class EntityLaunchRamp extends EntityDamageablePlaceable implements ChunkAnchor.Holder, CargoHolder {
     /** Which ramp it is. The rail geometry scales with the length (the 4-block original is scale 1). */
     public enum Kind {
         // Ramps placed before the split default to MUNITION (ordinal 0); ordinal 1 was the retired Plane Ramp
@@ -286,8 +291,9 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
             return false;
         }
         ItemStack stack = player.getHeldItem(hand);
+        boolean opensCargo = hand == EnumHand.MAIN_HAND && getCrateCapacity() > 0 && stack.getItem() != ModContent.repairTool;
         if (world.isRemote) {
-            boolean handled = stack.getItem() instanceof ItemDrone || stack.getItem() instanceof ItemFuel || ammoWeapon(stack) != null
+            boolean handled = opensCargo || stack.getItem() instanceof ItemDrone || stack.getItem() instanceof ItemFuel || ammoWeapon(stack) != null
                     || stack.getItem() == ModContent.missionPlanner || (stack.isEmpty() && player.isSneaking());
             if (handled) {
                 player.swingArm(hand);
@@ -311,6 +317,9 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
             } else {
                 pickUp(player, new ItemStack(ModContent.rampItem(getKind())), 0.75F);
             }
+        } else if (opensCargo) {
+            Feedback.done(this, SoundEvents.BLOCK_CHEST_OPEN, 0.9F);
+            ContainerCargo.open(player, this);
         } else {
             return false;
         }
@@ -397,6 +406,9 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
         if (stack.getItem() == ModContent.flareCartridge) {
             return DroneType.WeaponType.FLARE_POD;
         }
+        if (stack.getItem() == ModContent.cargoCrate) {
+            return DroneType.WeaponType.CARGO_BAY;
+        }
         return stack.getItem() == ModContent.rifleRounds ? DroneType.WeaponType.GUN_MOUNT : null;
     }
 
@@ -422,8 +434,8 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
 
     /**
      * Loads one item, or fills the station while sneaking: rockets into a rocket pod, rifle rounds
-     * onto a gun mount's belt, shells into a cannon or howitzer, bombs into a bomb bay. A pod or bay holds one size at a
-     * time, so loading another size hands back what was already in it.
+     * onto a gun mount's belt, shells into a cannon or howitzer, bombs into a bomb bay, crates into a cargo bay. A pod or
+     * bomb bay holds one size at a time, so loading another size hands back what was already in it.
      */
     private void loadAmmo(EntityPlayer player, ItemStack stack) {
         DroneType type = getUnitType();
@@ -451,15 +463,24 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
         int perItem = stack.getItem() == ModContent.rifleRounds ? ModConfig.roundsPerRifleItem : 1;
         int capacity = loadout.capacity(type, station);
         int space = capacity - loadout.getAmmo(station);
+        boolean crates = stack.getItem() == ModContent.cargoCrate;
         if (space <= 0) {
-            refuse(player, "message.combat_drones.ramp.ammo_full");
+            refuse(player, crates ? "message.combat_drones.ramp.crates_full" : "message.combat_drones.ramp.ammo_full");
             return;
         }
         // A part-filled belt can be topped off with one last ammo item; spare rounds are lost
+        ItemStack loaded = stack.copy();
         int items = AmmoLoading.load(player, stack, space, perItem);
-        loadout.setAmmo(station, loadout.getAmmo(station) + (int) Math.min(space, (long) items * perItem));
+        if (crates) {
+            for (int crate = 0; crate < items; crate++) {
+                loadout.addCrate(CargoCrate.fromStack(loaded));
+            }
+        } else {
+            loadout.setAmmo(station, loadout.getAmmo(station) + (int) Math.min(space, (long) items * perItem));
+        }
         Feedback.done(this, ModSounds.UNIT_AMMO, 1.0F);
-        player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.ramp.ammo_loaded", loadout.getAmmo(station), capacity), true);
+        player.sendStatusMessage(new TextComponentTranslation(crates ? "message.combat_drones.ramp.crates_loaded"
+                : "message.combat_drones.ramp.ammo_loaded", loadout.getAmmo(station), capacity), true);
     }
 
     /** Gives back rockets or bombs unloaded to make room for another size, in whole stacks. */
@@ -471,7 +492,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
         }
     }
 
-    /** Takes the unit off as its item (fuel kept on the item), emptying the ramp. */
+    /** Takes the unit off as its item (fuel kept on the item) and each crate it carried as its own, emptying the ramp. */
     @Override
     protected List<ItemStack> takeContents() {
         DroneType type = getUnitType();
@@ -479,10 +500,49 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
             return Collections.emptyList();
         }
         Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(CombatDrones.MOD_ID, type.getId()));
-        ItemStack stack = item == null ? ItemStack.EMPTY
-                : ItemDrone.withHealth(ItemDrone.withLoadout(ItemDrone.withFuel(new ItemStack(item), fuel), loadout), getUnitHealth());
+        List<CargoCrate> crates = loadout.getCrates();
+        if (!crates.isEmpty()) {
+            loadout.setCrates(new ArrayList<>());
+        }
+        List<ItemStack> contents = new ArrayList<>();
+        contents.add(item == null ? ItemStack.EMPTY
+                : ItemDrone.withHealth(ItemDrone.withLoadout(ItemDrone.withFuel(new ItemStack(item), fuel), loadout), getUnitHealth()));
+        crates.forEach(crate -> contents.add(crate.toStack()));
         clearUnit();
-        return Collections.singletonList(stack);
+        return contents;
+    }
+
+    @Override
+    public List<CargoCrate> getCrates() {
+        return isDead ? Collections.emptyList() : loadout.getCrates();
+    }
+
+    /** 0 with nothing loaded, or a unit that carries no crates. */
+    @Override
+    public int getCrateCapacity() {
+        DroneType type = getUnitType();
+        return type == null ? 0 : type.getCrateCapacity();
+    }
+
+    @Override
+    public Access getCargoAccess() {
+        return Access.MANAGE;
+    }
+
+    @Override
+    public CargoCrate takeCrate(int index) {
+        return loadout.takeCrate(index);
+    }
+
+    @Override
+    public void swapCrates(int first, int second) {
+        loadout.swapCrates(first, second);
+    }
+
+    @Override
+    public ITextComponent getCargoTitle() {
+        DroneType type = getUnitType();
+        return type == null ? getDisplayName() : new TextComponentTranslation("item." + CombatDrones.MOD_ID + "." + type.getId() + ".name");
     }
 
     public boolean isEmpDisabled() {
@@ -620,6 +680,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
         compound.setDouble("Fuel", fuel);
         compound.setFloat("UnitHealth", getUnitHealth());
         ItemDrone.writeLoadout(compound, loadout);
+        CargoCrate.writeList(compound, loadout.getCrates());
         compound.setTag("Route", RouteCodec.toNbt(route));
         compound.setBoolean("Linked", linked);
         compound.setInteger("EmpTicks", empTicks);
@@ -634,6 +695,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
         setFuel(compound.getDouble("Fuel"));
         setUnitHealth(compound.hasKey("UnitHealth") ? compound.getFloat("UnitHealth") : 1);
         loadout = ItemDrone.readLoadout(compound);
+        CargoCrate.readList(compound).forEach(loadout::addCrate);
         route = RouteCodec.fromNbt(compound.getCompoundTag("Route"), Route.TerminalAction.LOITER);
         linked = compound.getBoolean("Linked");
         empTicks = compound.getInteger("EmpTicks");

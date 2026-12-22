@@ -92,7 +92,7 @@ public final class ModContent {
 
     /** Hand-flown, then ramp-launched drones in this order; types not listed go last in their group. */
     private static final List<String> DRONE_TAB_ORDER = Arrays.asList("racer_drone", "standard_drone", "recon_drone", "fiber_drone", "dji_drone",
-            "loitering_light", "loitering_heavy", "rocket_plane", "bullet_plane", "fighter_jet", "gunship", "stealth_bomber", "recon_uav", "cruise_missile");
+            "loitering_light", "loitering_heavy", "rocket_plane", "bullet_plane", "fighter_jet", "gunship", "stealth_bomber", "cargo_plane", "recon_uav", "cruise_missile");
 
     /**
      * Creative tab position: FPV gear (0+), hand-flown drones (100+), batteries and payloads (200+), ramp gear (400+),

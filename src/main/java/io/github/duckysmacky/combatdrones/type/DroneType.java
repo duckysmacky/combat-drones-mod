@@ -43,11 +43,12 @@ public final class DroneType {
 
     /**
      * BOMB_BAY: free-fall bombs released under the plane, by hand or by the autopilot at a route's drop points.
+     * CARGO_BAY: cargo crates, a primary station only; they stay whole, so there's nothing to fire.
      * AIR_MISSILE: aircraft-mounted homing missile (air-to-air and anti-radiation against active SAM/EMP sites).
      * FLARE_POD: countermeasure flares deployed on demand to decoy incoming homing missiles and disrupt locks.
      */
     public enum WeaponType {
-        NONE, ROCKET_POD, GUN_MOUNT, CANNON, HOWITZER, BOMB_BAY, AIR_MISSILE, FLARE_POD;
+        NONE, ROCKET_POD, GUN_MOUNT, CANNON, HOWITZER, BOMB_BAY, CARGO_BAY, AIR_MISSILE, FLARE_POD;
 
         /** Countermeasure stations fire on their own key rather than entering the offensive weapon cycle. */
         public boolean isCountermeasure() {
@@ -57,6 +58,9 @@ public final class DroneType {
 
     /** What a hand-flown drone's payload slots hold: grenades boost a racer's impact blast, bombs are dropped. */
     public enum PayloadKind { GRENADE, BOMB }
+
+    /** Most crates a cargo bay can be set to hold: its screen addresses their buttons with one byte. */
+    public static final int MAX_CRATES = 32;
 
     private static final Gson GSON = new Gson();
 
@@ -205,6 +209,9 @@ public final class DroneType {
                 "a 'tertiaryWeapon' needs 'tertiaryCapacity' > 0, a secondary weapon, and must differ from both");
         require(weaponType != WeaponType.FLARE_POD && secondaryWeapon != WeaponType.FLARE_POD && tertiaryWeapon != WeaponType.FLARE_POD,
                 "flares go in 'flareCapacity', not a weapon station");
+        require(secondaryWeapon != WeaponType.CARGO_BAY && tertiaryWeapon != WeaponType.CARGO_BAY, "a cargo bay is always the primary 'weaponType'");
+        require(weaponType != WeaponType.CARGO_BAY || (payloadCapacity >= 1 && payloadCapacity <= MAX_CRATES),
+                "a cargo bay's 'payloadCapacity' must be in 1.." + MAX_CRATES);
         require(flareCapacity >= 0, "'flareCapacity' must be >= 0");
         require(flareCapacity == 0 || category == Category.RAMP_AUTOPILOT, "only ramp-launched types can carry flares");
         require(maxSpeed > 0, "'maxSpeed' must be > 0");
@@ -429,6 +436,11 @@ public final class DroneType {
             default:
                 return 0;
         }
+    }
+
+    /** Cargo crates its bay holds; 0 without one. */
+    public int getCrateCapacity() {
+        return weaponType == WeaponType.CARGO_BAY ? payloadCapacity : 0;
     }
 
     /** The station with {@code weapon}, or -1 if the airframe doesn't carry it. */

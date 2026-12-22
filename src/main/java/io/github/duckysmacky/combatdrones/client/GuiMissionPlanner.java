@@ -545,10 +545,11 @@ public class GuiMissionPlanner extends GuiScreen {
             if (y + ROW > listBottom) {
                 return;
             }
-            if (selectedType.getWeapon(station) != DroneType.WeaponType.NONE) {
+            DroneType.WeaponType weapon = selectedType.getWeapon(station);
+            if (weapon != DroneType.WeaponType.NONE) {
                 int ammo = selected.loadout.getAmmo(station);
                 fontRenderer.drawStringWithShadow(I18n.format("hud.combat_drones.ammo." + ItemDrone.ammoKey(selectedType, station, selected.loadout), ammo,
-                        selected.loadout.capacity(selectedType, station)), MARGIN, y, ammo == 0 ? WARNING : Ui.TEXT);
+                        selected.loadout.capacity(selectedType, station)), MARGIN, y, ammo == 0 && weapon != DroneType.WeaponType.CARGO_BAY ? WARNING : Ui.TEXT);
                 y += ROW;
             }
         }

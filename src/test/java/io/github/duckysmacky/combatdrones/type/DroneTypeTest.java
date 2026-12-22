@@ -75,7 +75,7 @@ class DroneTypeTest {
     void bundledTypesHaveTheirKind() throws IOException {
         Path types = Paths.get("src/main/resources/assets/combat_drones/drone_types");
         String[][] expected = {{"rocket_plane", "PLANE"}, {"bullet_plane", "PLANE"}, {"fighter_jet", "PLANE"}, {"gunship", "PLANE"},
-                {"stealth_bomber", "PLANE"}, {"recon_uav", "PLANE"}, {"loitering_light", "MUNITION"}, {"loitering_heavy", "MUNITION"},
+                {"stealth_bomber", "PLANE"}, {"cargo_plane", "PLANE"}, {"recon_uav", "PLANE"}, {"loitering_light", "MUNITION"}, {"loitering_heavy", "MUNITION"},
                 {"racer_drone", "DRONE"}, {"dji_drone", "DRONE"}, {"cruise_missile", "MISSILE"}};
         for (String[] entry : expected) {
             try (Reader reader = Files.newBufferedReader(types.resolve(entry[0] + ".json"))) {
@@ -99,9 +99,9 @@ class DroneTypeTest {
     /** The big planes need the Heavy Runway; everything else that lands fits the Light one. */
     @Test
     void bundledHeavyRunwayTypes() throws IOException {
-        for (String id : new String[]{"gunship", "stealth_bomber", "rocket_plane", "bullet_plane", "fighter_jet", "recon_uav"}) {
+        for (String id : new String[]{"gunship", "stealth_bomber", "cargo_plane", "rocket_plane", "bullet_plane", "fighter_jet", "recon_uav"}) {
             try (Reader reader = Files.newBufferedReader(Paths.get("src/main/resources/assets/combat_drones/drone_types/" + id + ".json"))) {
-                assertEquals(id.equals("gunship") || id.equals("stealth_bomber") || id.equals("fighter_jet"),
+                assertEquals(id.equals("gunship") || id.equals("stealth_bomber") || id.equals("cargo_plane") || id.equals("fighter_jet"),
                         DroneType.parse(id, reader).isHeavyRunway(), id);
             }
         }

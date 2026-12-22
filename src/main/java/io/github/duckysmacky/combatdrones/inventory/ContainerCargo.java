@@ -2,6 +2,7 @@ package io.github.duckysmacky.combatdrones.inventory;
 
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.type.CargoCrate;
+import io.github.duckysmacky.combatdrones.type.DroneType;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
@@ -28,8 +29,6 @@ public class ContainerCargo extends Container {
     public static final int MOVE_DOWN = 1;
     public static final int OFFLOAD = 2;
     public static final int ACTIONS = 3;
-    /** Most crates a hold can be set to: every button has to fit the byte. */
-    public static final int MAX_CRATES = 32;
     private static final int PROPERTY_CRATES = 0;
 
     /** A crate slot, placed by the screen as it scrolls. */
@@ -94,7 +93,7 @@ public class ContainerCargo extends Container {
 
     /** Server: opens {@code holder}'s crates for {@code player}. */
     public static <T extends Entity & CargoHolder> void open(EntityPlayer player, T holder) {
-        int capacity = Math.min(MAX_CRATES, Math.max(holder.getCrateCapacity(), holder.getCrates().size()));
+        int capacity = Math.min(DroneType.MAX_CRATES, Math.max(holder.getCrateCapacity(), holder.getCrates().size()));
         player.openGui(CombatDrones.instance, holder.getCargoAccess().ordinal(), holder.world, holder.getEntityId(), capacity, 0);
     }
 

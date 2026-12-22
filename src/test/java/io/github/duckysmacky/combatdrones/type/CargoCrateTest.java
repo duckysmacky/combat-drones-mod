@@ -69,13 +69,13 @@ class CargoCrateTest {
         CargoCrate first = new CargoCrate();
         first.getItems().set(5, new ItemStack(Items.DIAMOND));
         NBTTagCompound compound = new NBTTagCompound();
-        CargoCrate.writeList(compound, "Crates", Arrays.asList(new CargoCrate(), first));
+        CargoCrate.writeList(compound, Arrays.asList(new CargoCrate(), first));
 
-        List<CargoCrate> read = CargoCrate.readList(compound, "Crates");
+        List<CargoCrate> read = CargoCrate.readList(compound);
         assertEquals(2, read.size());
         assertEquals(0, read.get(0).getUsedSlots());
         assertEquals(Items.DIAMOND, read.get(1).getItems().get(5).getItem());
-        assertTrue(CargoCrate.readList(new NBTTagCompound(), "Crates").isEmpty());
+        assertTrue(CargoCrate.readList(new NBTTagCompound()).isEmpty());
     }
 
     @Test
