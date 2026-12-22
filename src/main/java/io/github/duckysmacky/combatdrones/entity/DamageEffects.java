@@ -59,6 +59,20 @@ final class DamageEffects {
         }
     }
 
+    /** Client, every tick: a burnt-out wreck: a column of black smoke over a few small flames. */
+    static void smoulder(Entity wreck) {
+        if (wreck.world.rand.nextInt(3) != 0) {
+            return;
+        }
+        double x = wreck.posX + (wreck.world.rand.nextDouble() - 0.5) * wreck.width * 0.7;
+        double y = wreck.posY + wreck.height * 0.7;
+        double z = wreck.posZ + (wreck.world.rand.nextDouble() - 0.5) * wreck.width * 0.7;
+        CombatDrones.proxy.fx(wreck.world, Fx.DARK_SMOKE, x, y, z, 0, 0.08, 0, 1.2F);
+        if (wreck.world.rand.nextInt(4) == 0) {
+            CombatDrones.proxy.fx(wreck.world, Fx.FIRE, x, y, z, 0, 0.02, 0, 0.5F);
+        }
+    }
+
     /** Client: smoke trail once badly damaged, so everyone can see the drone has been hit. */
     static void damageSmoke(Entity drone, float healthFraction) {
         if (healthFraction >= 0.5F || drone.world.rand.nextFloat() > (healthFraction < 0.25F ? 0.8F : 0.35F)) {

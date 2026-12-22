@@ -1526,11 +1526,23 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     }
 
     private void detonate(DroneType type) {
+        explode(type);
+        leaveWreck(type);
+    }
+
+    private void explode(DroneType type) {
         setDead();
         if (type.getBlastPower() > 0) {
             DroneExplosion.detonate((WorldServer) world, this, getBlameTarget(), posX, posY + height / 2, posZ, type.getBlastPower());
         } else {
             DamageEffects.wreck(this);
+        }
+    }
+
+    /** A freighter leaves its airframe behind, with the crates in it. Other types leave nothing. */
+    private void leaveWreck(@Nullable DroneType type) {
+        if (type != null && type.getCrateCapacity() > 0) {
+            world.spawnEntity(new EntityPlaneWreck(world, type, getLoadout().getCrates(), posX, posY, posZ, rotationYaw));
         }
     }
 
@@ -1568,8 +1580,10 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
 
     /** Server: an EMP knocks it out for good: only a small blast, no warhead or fuel going off. */
     void empDestroy(float fizzlePower) {
+        DroneType type = getDroneType();
         setDead();
         Emp.fizzle(this, getBlameTarget(), fizzlePower);
+        leaveWreck(type);
     }
 
     /**
@@ -1662,7 +1676,8 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
     /**
      * Server: knocked out of the sky. Where {@code [state.shot_down]} allows it for its kind, it first goes down
      * burning (also from an EMP's fall); otherwise, or shot again on the way down, it goes off in the air with its
-     * blastPower (only the EMP blast if an EMP has killed it), or wrecks without one.
+     * blastPower (only the EMP blast if an EMP has killed it), or wrecks without one. A freighter shot again on the way
+     * down leaves no wreck, only its crates as items.
      */
     void shotDown() {
         DroneType type = getDroneType();
@@ -1674,11 +1689,14 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
             empDestroy((float) ModConfig.empedCrashBlastPower);
             return;
         }
-        if (type != null && type.getBlastPower() > 0) {
-            detonate(type);
-        } else {
+        if (type == null) {
             setDead();
             DamageEffects.wreck(this);
+        } else if (isShotDown()) {
+            explode(type);
+            getLoadout().getCrates().forEach(crate -> entityDropItem(crate.toStack(), 0));
+        } else {
+            detonate(type);
         }
     }
 

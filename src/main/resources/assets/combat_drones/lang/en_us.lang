@@ -593,6 +593,7 @@ subtitles.combat_drones.radar.sweep=Radar sweeps
 subtitles.combat_drones.radar.contact=Radar detects aircraft
 item.combat_drones.cargo_crate.name=Cargo Crate
 entity.combat_drones.cargo_crate.name=Cargo Crate
+entity.combat_drones.plane_wreck.name=Plane Wreck
 item.combat_drones.cargo_crate.tooltip=Portable storage that keeps its contents
 item.combat_drones.cargo_crate.details.1=Place it and right-click to open. Sneak and right-click with an empty hand to pick it up.
 tooltip.combat_drones.cargo_crate.slots=Slots used
@@ -602,6 +603,7 @@ gui.combat_drones.cargo.empty=No crates aboard
 gui.combat_drones.cargo.up=Move up
 gui.combat_drones.cargo.down=Move down
 gui.combat_drones.cargo.offload=Offload
+gui.combat_drones.cargo.wreck=%s Wreck
 
 item.combat_drones.emp_station.name=EMP Field Station
 entity.combat_drones.emp_station.name=EMP Field Station

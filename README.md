@@ -57,7 +57,7 @@ This mod was inspired by the [FPV Drones](https://www.curseforge.com/minecraft/m
 | Viper | Heavy strike fighter | Twin-engine jet with lock-on air-to-air / SEAD missiles, nose gun, afterburner and countermeasure flares |
 | Gunship | Armed plane | Huge, slow and loud. Circles overhead while you man the cannon, rockets and howitzer |
 | Stealth Bomber | Armed plane | Flying wing that drops bombs through a bombsight, or by itself along a planned bombing run |
-| Cargo Plane | Unarmed plane | Big, tough freighter that hauls Cargo Crates between Heavy Runways, or drops them by parachute by hand or along its route |
+| Cargo Plane | Unarmed plane | Big, tough freighter that hauls Cargo Crates between Heavy Runways, or drops them by parachute by hand or along its route. Shot down, it leaves a wreck anyone can loot |
 | Recon UAV | Unarmed plane | Long-endurance scout that marks enemies on your map |
 | Cruise Missile | Vertical strike | Launched from a pad, waits out of sight, then you steer its dive onto a target |
 | MLRS Launcher | Rocket artillery | Towed 12-tube launcher: pick a point on the tablet map and it saturates it with unguided rockets |

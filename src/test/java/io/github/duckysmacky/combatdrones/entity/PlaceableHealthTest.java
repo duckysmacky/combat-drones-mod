@@ -14,6 +14,7 @@ class PlaceableHealthTest {
         assertEquals(20, ModConfig.missilePadHealth);
         assertEquals(40, ModConfig.stationHealth);
         assertEquals(20, ModConfig.crateHealth);
+        assertEquals(100, ModConfig.wreckHealth);
     }
 
     @Test

@@ -13,6 +13,7 @@ import io.github.duckysmacky.combatdrones.entity.EntityHandFlownDrone;
 import io.github.duckysmacky.combatdrones.entity.EntityLaunchRamp;
 import io.github.duckysmacky.combatdrones.entity.EntityMissilePad;
 import io.github.duckysmacky.combatdrones.entity.EntityPilotBody;
+import io.github.duckysmacky.combatdrones.entity.EntityPlaneWreck;
 import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
 import io.github.duckysmacky.combatdrones.entity.EntityRunway;
 import io.github.duckysmacky.combatdrones.entity.EntityRocket;
@@ -389,6 +390,12 @@ public final class ModContent {
                 .id(new ResourceLocation(CombatDrones.MOD_ID, "cargo_crate"), 15)
                 .name(CombatDrones.MOD_ID + ".cargo_crate")
                 .tracker(160, 2, false)
+                .build());
+        event.getRegistry().register(EntityEntryBuilder.create()
+                .entity(EntityPlaneWreck.class)
+                .id(new ResourceLocation(CombatDrones.MOD_ID, "plane_wreck"), 16)
+                .name(CombatDrones.MOD_ID + ".plane_wreck")
+                .tracker(256, 10, false)
                 .build());
     }
 

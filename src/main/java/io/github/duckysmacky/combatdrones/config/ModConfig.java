@@ -158,6 +158,8 @@ public final class ModConfig {
     public static double stationHealth = 40.0;
     public static double crateHealth = 20.0;
     public static double crateDropIntervalTicks = 20.0;
+    public static double wreckHealth = 100.0;
+    public static double wreckDespawnMinutes = 5.0;
     public static double stationRadius = 24.0;
     public static double stationDischargePerSecond = 4.0;
     public static double stationRechargePerSecond = 2.0;
@@ -674,6 +676,10 @@ public final class ModConfig {
                     "Cargo Crate maximum health in HP (half-hearts).");
             crateDropIntervalTicks = defaults.number("cargo.dropIntervalTicks", crateDropIntervalTicks, 1, 1200,
                     "Ticks between two crates a Cargo Plane drops, by hand or on a carpet run.");
+            wreckHealth = defaults.number("cargo.wreckHealth", wreckHealth, 1, 10000,
+                    "Health in HP of a downed Cargo Plane's wreck. Destroying it drops the crates still inside as items.");
+            wreckDespawnMinutes = defaults.number("cargo.wreckDespawnMinutes", wreckDespawnMinutes, 0, 1440,
+                    "Minutes a downed Cargo Plane's wreck stays once its last crate has been taken out. It never goes with crates inside.");
 
             stationHealth = defaults.number("emp_station.health", stationHealth, 1, 1000,
                     "EMP Field Station maximum health in HP (half-hearts).");
@@ -1026,7 +1032,7 @@ public final class ModConfig {
             defaults.comment("pilot_detector", "Pilot Detector: a hand-held scanner whose pulse marks the stand-in bodies of players "
                     + "flying a drone, unit or missile nearby. Self and teammates are never marked.");
             defaults.comment("drone_radar", "Handheld Drone Radar: plots nearby aircraft and missiles on a map.");
-            defaults.comment("cargo", "Cargo Crates: chests that can be picked up, and flown around, with everything in them.");
+            defaults.comment("cargo", "Cargo Crates, chests that can be picked up and flown around with everything in them, and the Cargo Plane's wreck.");
             defaults.comment("emp_station", "EMP Field Station: a placed block that keeps an EMP field up around itself while switched on.");
             defaults.comment("emp_blast", "EMP Blast Gadget: a hand-held charge that sets off a growing EMP field around its user.");
             defaults.comment("state", "What happens to vehicles that are shot down or hit by an EMP.");

@@ -19,6 +19,7 @@ import io.github.duckysmacky.combatdrones.entity.EntityMissilePad;
 import io.github.duckysmacky.combatdrones.entity.EntityPilotBody;
 import io.github.duckysmacky.combatdrones.entity.EntityRocket;
 import io.github.duckysmacky.combatdrones.entity.EntityRocketArtillery;
+import io.github.duckysmacky.combatdrones.entity.EntityPlaneWreck;
 import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
 import io.github.duckysmacky.combatdrones.entity.EntityRunway;
 import io.github.duckysmacky.combatdrones.inventory.CargoHolder;
@@ -56,6 +57,7 @@ public class ClientProxy extends CommonProxy {
         RenderingRegistry.registerEntityRenderingHandler(EntityRocketArtillery.class, RenderRocketArtillery::new);
         RenderingRegistry.registerEntityRenderingHandler(EntityFlare.class, RenderFlare::new);
         RenderingRegistry.registerEntityRenderingHandler(EntityCargoCrate.class, RenderCargoCrate::new);
+        RenderingRegistry.registerEntityRenderingHandler(EntityPlaneWreck.class, RenderPlaneWreck::new);
         GeoModels.init();
     }
 
