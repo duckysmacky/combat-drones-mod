@@ -1,7 +1,7 @@
 package io.github.duckysmacky.combatdrones.client.fx;
 
 import io.github.duckysmacky.combatdrones.CombatDrones;
-import io.github.duckysmacky.combatdrones.client.hud.Ui;
+import io.github.duckysmacky.combatdrones.client.gui.hud.Ui;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;

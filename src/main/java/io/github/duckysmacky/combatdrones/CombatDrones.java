@@ -1,10 +1,12 @@
 package io.github.duckysmacky.combatdrones;
 
-import io.github.duckysmacky.combatdrones.command.CommandCombatDrones;
-import io.github.duckysmacky.combatdrones.config.ModConfig;
-import io.github.duckysmacky.combatdrones.entity.ChunkAnchor;
-import io.github.duckysmacky.combatdrones.network.ModNetwork;
-import io.github.duckysmacky.combatdrones.type.VehicleTypes;
+
+import io.github.duckysmacky.combatdrones.common.CommonProxy;
+import io.github.duckysmacky.combatdrones.server.command.CommandCombatDrones;
+import io.github.duckysmacky.combatdrones.common.config.ModConfig;
+import io.github.duckysmacky.combatdrones.common.world.ChunkAnchor;
+import io.github.duckysmacky.combatdrones.common.network.ModNetwork;
+import io.github.duckysmacky.combatdrones.common.data.VehicleTypes;
 import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.fml.common.Mod;
@@ -26,7 +28,7 @@ public class CombatDrones {
     @Mod.Instance
     public static CombatDrones instance;
 
-    @SidedProxy(clientSide = "io.github.duckysmacky.combatdrones.client.ClientProxy", serverSide = "io.github.duckysmacky.combatdrones.CommonProxy")
+    @SidedProxy(clientSide = "io.github.duckysmacky.combatdrones.client.ClientProxy", serverSide = "io.github.duckysmacky.combatdrones.common.CommonProxy")
     public static CommonProxy proxy;
 
     public CombatDrones() {

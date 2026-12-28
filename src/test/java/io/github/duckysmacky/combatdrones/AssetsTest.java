@@ -3,8 +3,8 @@ package io.github.duckysmacky.combatdrones;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import io.github.duckysmacky.combatdrones.client.hud.Feed;
-import io.github.duckysmacky.combatdrones.type.VehicleType;
+import io.github.duckysmacky.combatdrones.client.gui.hud.Feed;
+import io.github.duckysmacky.combatdrones.common.data.VehicleType;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
