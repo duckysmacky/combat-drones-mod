@@ -1,7 +1,7 @@
 package io.github.duckysmacky.combatdrones.common.entity.station;
 
 
-import io.github.duckysmacky.combatdrones.common.entity.base.EntityDamageablePlaceable;
+import io.github.duckysmacky.combatdrones.common.entity.base.StationEntity;
 import io.github.duckysmacky.combatdrones.common.util.DamageEffects;
 import io.github.duckysmacky.combatdrones.common.util.Feedback;
 import io.github.duckysmacky.combatdrones.server.system.Emp;
@@ -35,7 +35,7 @@ import java.util.UUID;
  * on (switching itself off when empty), refilling while off. Anyone can switch it; its owner can pick it up with
  * sneak + right-click, keeping its charge.
  */
-public class EntityEmpStation extends EntityDamageablePlaceable {
+public class EntityEmpStation extends StationEntity {
     public static final float MAX_CHARGE = 100;
     /** Least charge it can be switched on with, so an empty station doesn't flicker on and off. */
     private static final float MIN_START_CHARGE = 5;
@@ -43,11 +43,6 @@ public class EntityEmpStation extends EntityDamageablePlaceable {
     private static final DataParameter<Boolean> ACTIVE = EntityDataManager.createKey(EntityEmpStation.class, DataSerializers.BOOLEAN);
     private static final DataParameter<Float> CHARGE = EntityDataManager.createKey(EntityEmpStation.class, DataSerializers.FLOAT);
     private static final DataParameter<Float> RADIUS = EntityDataManager.createKey(EntityEmpStation.class, DataSerializers.FLOAT);
-
-    @Nullable
-    private UUID owner;
-    /** Client: {@code ticksExisted} when it was last switched, for the settle animation. */
-    public int handledAt = -100;
 
     public EntityEmpStation(World world) {
         super(world);
@@ -67,11 +62,6 @@ public class EntityEmpStation extends EntityDamageablePlaceable {
         dataManager.register(ACTIVE, false);
         dataManager.register(CHARGE, MAX_CHARGE);
         dataManager.register(RADIUS, (float) ModConfig.stationRadius);
-    }
-
-    @Nullable
-    public UUID getOwner() {
-        return owner;
     }
 
     public boolean isActive() {
@@ -95,7 +85,6 @@ public class EntityEmpStation extends EntityDamageablePlaceable {
     public void onUpdate() {
         super.onUpdate();
         if (world.isRemote) {
-            DamageEffects.damageSmoke(this, getSyncedHealthFraction());
             if (isActive()) {
                 CombatDrones.proxy.empHum(this);
                 crackle();
@@ -170,16 +159,6 @@ public class EntityEmpStation extends EntityDamageablePlaceable {
     }
 
     @Override
-    public void handleStatusUpdate(byte id) {
-        if (id == Feedback.HANDLED_STATUS) {
-            handledAt = ticksExisted;
-            Feedback.handled(this);
-        } else {
-            super.handleStatusUpdate(id);
-        }
-    }
-
-    @Override
     public boolean attackEntityFrom(DamageSource source, float amount) {
         return !source.isExplosion() && super.attackEntityFrom(source, amount);
     }
@@ -187,16 +166,6 @@ public class EntityEmpStation extends EntityDamageablePlaceable {
     @Override
     public double maxHealth() {
         return ModConfig.stationHealth;
-    }
-
-    @Override
-    public boolean canBeCollidedWith() {
-        return !isDead;
-    }
-
-    @Override
-    public boolean canBePushed() {
-        return false;
     }
 
     /** The field is drawn with the station, so it mustn't be culled while the coil itself is off screen. */
@@ -217,9 +186,6 @@ public class EntityEmpStation extends EntityDamageablePlaceable {
         super.writeEntityToNBT(compound);
         compound.setBoolean("Active", isActive());
         compound.setFloat("Charge", getCharge());
-        if (owner != null) {
-            compound.setUniqueId("Owner", owner);
-        }
     }
 
     @Override
@@ -227,6 +193,5 @@ public class EntityEmpStation extends EntityDamageablePlaceable {
         super.readEntityFromNBT(compound);
         dataManager.set(ACTIVE, compound.getBoolean("Active"));
         dataManager.set(CHARGE, compound.getFloat("Charge"));
-        owner = compound.hasUniqueId("Owner") ? compound.getUniqueId("Owner") : null;
     }
 }

@@ -1,7 +1,7 @@
 package io.github.duckysmacky.combatdrones.common.entity.station;
 
 
-import io.github.duckysmacky.combatdrones.common.entity.base.EntityDamageablePlaceable;
+import io.github.duckysmacky.combatdrones.common.entity.base.LaunchStationEntity;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityCruiseMissile;
 import io.github.duckysmacky.combatdrones.common.util.Feedback;
 import net.minecraft.init.SoundEvents;
@@ -43,16 +43,9 @@ import java.util.UUID;
  * {@link EntityCruiseMissile} when the tablet launches it. Its entity UUID is what tablets link to and what the
  * {@link MissileStore} keys the missile in the air by. Destroying the pad drops only the missile it holds.
  */
-public class EntityMissilePad extends EntityDamageablePlaceable {
+public class EntityMissilePad extends LaunchStationEntity {
     /** Height of the pad's deck, where the missile stands (blocks above the entity origin). */
     public static final double DECK_HEIGHT = 0.375;
-
-    private static final DataParameter<String> MISSILE_TYPE = EntityDataManager.createKey(EntityMissilePad.class, DataSerializers.STRING);
-    private static final DataParameter<Float> FUEL_FRACTION = EntityDataManager.createKey(EntityMissilePad.class, DataSerializers.FLOAT);
-
-    @Nullable
-    private UUID owner;
-    private double fuel;
 
     public EntityMissilePad(World world) {
         super(world);
@@ -65,49 +58,14 @@ public class EntityMissilePad extends EntityDamageablePlaceable {
         this.owner = owner;
     }
 
-    @Override
-    protected void entityInit() {
-        super.entityInit();
-        dataManager.register(MISSILE_TYPE, "");
-        dataManager.register(FUEL_FRACTION, 0.0F);
-    }
-
     @Nullable
     public VehicleType getMissileType() {
-        String id = dataManager.get(MISSILE_TYPE);
-        return id.isEmpty() ? null : VehicleTypes.get(id);
-    }
-
-    public boolean isLoaded() {
-        return getMissileType() != null;
-    }
-
-    public boolean isOwnedBy(EntityPlayer player) {
-        return player.getUniqueID().equals(owner);
-    }
-
-    @Nullable
-    public UUID getOwner() {
-        return owner;
-    }
-
-    public double getFuel() {
-        return fuel;
-    }
-
-    public float getFuelFraction() {
-        return dataManager.get(FUEL_FRACTION);
+        return getHeldType();
     }
 
     /** Nothing solid above the deck, all the way up: the missile needs a clear column to climb. */
     public boolean hasOpenSky() {
         return world.canSeeSky(new BlockPos(posX, posY + DECK_HEIGHT, posZ).up());
-    }
-
-    private void setFuel(double value) {
-        fuel = value;
-        VehicleType type = getMissileType();
-        dataManager.set(FUEL_FRACTION, type == null ? 0 : (float) Math.min(1, value / type.getBatteryOrFuelCapacity()));
     }
 
     @Override
@@ -155,7 +113,7 @@ public class EntityMissilePad extends EntityDamageablePlaceable {
             refuse(player, "message.combat_drones.pad.occupied");
             return;
         }
-        dataManager.set(MISSILE_TYPE, type.getId());
+        setHeldTypeId(type.getId());
         setFuel(Math.min(ItemVehicle.getFuel(stack), type.getBatteryOrFuelCapacity()));
         if (!player.capabilities.isCreativeMode) {
             stack.shrink(1);
@@ -212,21 +170,7 @@ public class EntityMissilePad extends EntityDamageablePlaceable {
     }
 
     private void clearMissile() {
-        dataManager.set(MISSILE_TYPE, "");
-        setFuel(0);
-    }
-
-    /** Client: {@code ticksExisted} when it was last handled (missile, fuel, tablet), for the settle animation. */
-    public int handledAt = -100;
-
-    @Override
-    public void handleStatusUpdate(byte id) {
-        if (id == Feedback.HANDLED_STATUS) {
-            handledAt = ticksExisted;
-            Feedback.handled(this);
-        } else {
-            super.handleStatusUpdate(id);
-        }
+        clearHeldUnit();
     }
 
     @Override
@@ -234,46 +178,17 @@ public class EntityMissilePad extends EntityDamageablePlaceable {
         return ModConfig.missilePadHealth;
     }
 
-    /** A refusal: the message, and a tick only the player who tried hears. */
-    private static void refuse(EntityPlayer player, String key, Object... args) {
-        status(player, key, args);
-        Feedback.deny(player);
-    }
-
-    private static void status(EntityPlayer player, String key, Object... args) {
-        player.sendStatusMessage(new TextComponentTranslation(key, args), true);
-    }
-
-    @Override
-    public boolean canBeCollidedWith() {
-        return !isDead;
-    }
-
-    @Override
-    public boolean canBePushed() {
-        return false;
-    }
-
-    @Override
-    @SideOnly(Side.CLIENT)
-    public boolean isInRangeToRenderDist(double distanceSq) {
-        return distanceSq < 160 * 160;
-    }
-
     @Override
     protected void writeEntityToNBT(NBTTagCompound compound) {
         super.writeEntityToNBT(compound);
-        compound.setString("Missile", dataManager.get(MISSILE_TYPE));
-        if (owner != null) {
-            compound.setUniqueId("Owner", owner);
-        }
+        compound.setString("Missile", getHeldTypeId());
         compound.setDouble("Fuel", fuel);
     }
 
     @Override
     protected void readEntityFromNBT(NBTTagCompound compound) {
         super.readEntityFromNBT(compound);
-        dataManager.set(MISSILE_TYPE, compound.getString("Missile"));
+        setHeldTypeId(compound.getString("Missile"));
         owner = compound.hasUniqueId("Owner") ? compound.getUniqueId("Owner") : null;
         setFuel(compound.getDouble("Fuel"));
     }

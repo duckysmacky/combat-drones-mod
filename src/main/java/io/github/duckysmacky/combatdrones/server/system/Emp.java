@@ -1,12 +1,10 @@
 package io.github.duckysmacky.combatdrones.server.system;
 
 
+import io.github.duckysmacky.combatdrones.common.entity.base.EmpTarget;
+import io.github.duckysmacky.combatdrones.common.entity.base.OwnedEntity;
+import io.github.duckysmacky.combatdrones.common.entity.base.VehicleEntity;
 import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityProjectile;
-import io.github.duckysmacky.combatdrones.common.entity.station.EntityEmpStation;
-import io.github.duckysmacky.combatdrones.common.entity.station.EntityLaunchRamp;
-import io.github.duckysmacky.combatdrones.common.entity.station.EntitySamLauncher;
-import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
-import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityHandFlownDrone;
 import io.github.duckysmacky.combatdrones.common.util.DamageEffects;
 import io.github.duckysmacky.combatdrones.common.util.Teams;
 import io.github.duckysmacky.combatdrones.common.util.VehicleExplosion;
@@ -75,8 +73,7 @@ public final class Emp {
         AxisAlignedBB reach = new AxisAlignedBB(centre.x, centre.y, centre.z, centre.x, centre.y, centre.z).grow(radius + 4);
         List<UUID> shooters = new ArrayList<>();
         for (Entity entity : world.getEntitiesWithinAABB(Entity.class, reach, entity -> entity != null && !entity.isDead
-                && (isVehicle(entity) || entity instanceof EntityLaunchRamp || entity instanceof EntitySamLauncher || isAntiAirMissile(entity)
-                || entity instanceof EntityPlayer))) {
+                && ((entity instanceof EmpTarget && ((EmpTarget) entity).canBeEmped()) || entity instanceof EntityPlayer))) {
             AxisAlignedBB box = entity.getEntityBoundingBox();
             if (!FieldContact.touches(centre.x, centre.y, centre.z, radius, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)
                     || spared(fieldOwner, ownerOf(entity), rules.spares)) {
@@ -86,49 +83,30 @@ public final class Emp {
                 shooters.add(entity.getUniqueID());
                 continue;
             }
-            if (entity instanceof EntityProjectile) {
-                zapMissile((EntityProjectile) entity, rules);
-                continue;
-            }
-            if (entity instanceof EntitySamLauncher) {
-                EntitySamLauncher sam = (EntitySamLauncher) entity;
-                if (!sam.isEmpDisabled()) {
-                    EffectPacket.empZap(world, new Vec3d(entity.posX, entity.posY + entity.height / 2, entity.posZ), entity.height);
+            EmpTarget target = (EmpTarget) entity;
+            if (!target.isEmpVehicle()) {
+                if (entity instanceof EntityProjectile) {
+                    zapMissile((EntityProjectile) entity, rules);
+                } else {
+                    if (!target.isEmpDisabled()) {
+                        float size = (float) Math.max(box.maxX - box.minX, Math.max(box.maxZ - box.minZ, entity.height));
+                        EffectPacket.empZap(world, new Vec3d(entity.posX, entity.posY + entity.height / 2, entity.posZ), size);
+                    }
+                    target.empDisable(rules.disableTicks);
                 }
-                sam.empDisable(rules.disableTicks);
                 continue;
             }
-            if (entity instanceof EntityLaunchRamp) {
-                EntityLaunchRamp launcher = (EntityLaunchRamp) entity;
-                if (!launcher.isEmpDisabled()) {
-                    // Sized to the hitbox, not the width: a runway is far longer than it is wide
-                    EffectPacket.empZap(world, new Vec3d(entity.posX, entity.posY + entity.height / 2, entity.posZ),
-                            (float) Math.max(box.maxX - box.minX, Math.max(box.maxZ - box.minZ, entity.height)));
-                }
-                launcher.empDisable(rules.disableTicks);
-                continue;
-            }
-            boolean ramp = entity instanceof EntityAircraft;
-            boolean fresh = !(ramp ? ((EntityAircraft) entity).isEmpDisabled() : ((EntityHandFlownDrone) entity).isEmpDisabled());
-            VehicleType type = ramp ? ((EntityAircraft) entity).getVehicleType() : ((EntityHandFlownDrone) entity).getVehicleType();
+            VehicleEntity vehicle = (VehicleEntity) entity;
+            boolean fresh = !vehicle.isEmpDisabled();
+            VehicleType type = vehicle.getVehicleType();
             boolean disable = rules.disable && type != null && ModConfig.isEmpedEnabled(type.getCategory());
             if (!disable || fresh) {
                 EffectPacket.empZap(world, new Vec3d(entity.posX, entity.posY + entity.height / 2, entity.posZ), Math.max(entity.width, entity.height));
             }
-            if (entity instanceof EntityAircraft) {
-                EntityAircraft unit = (EntityAircraft) entity;
-                if (disable) {
-                    unit.empDisable(rules.disableTicks);
-                } else {
-                    unit.empDestroy(rules.destroyBlastPower);
-                }
+            if (disable) {
+                vehicle.empDisable(rules.disableTicks);
             } else {
-                EntityHandFlownDrone drone = (EntityHandFlownDrone) entity;
-                if (disable) {
-                    drone.empDisable(rules.disableTicks);
-                } else {
-                    drone.empDestroy(rules.destroyBlastPower);
-                }
+                vehicle.empDestroy(rules.destroyBlastPower);
             }
         }
         // A shooter in the field: their Stinger missiles in flight go with them, wherever they are
@@ -152,10 +130,6 @@ public final class Emp {
         }
     }
 
-    private static boolean isAntiAirMissile(@Nullable Entity entity) {
-        return entity instanceof EntityProjectile && ((EntityProjectile) entity).getKind().isEmpVulnerable();
-    }
-
     /** Server: a vehicle gone to an EMP, already removed: a small blast, or with none, a wreck. */
     public static void fizzle(Entity vehicle, @Nullable EntityLivingBase blame, float power) {
         if (power > 0) {
@@ -176,29 +150,23 @@ public final class Emp {
                 0, 0, 0, 0.3F + (float) Math.min(Math.max(vehicle.width, vehicle.height), 4) * 0.2F);
     }
 
-    /** Something flying: a ramp unit or missile, or a hand-flown drone off the ground. */
+    /** Something flying: an aircraft, missile, or hand-flown drone off the ground. */
     public static boolean isVehicle(Entity entity) {
-        return entity instanceof EntityAircraft || (entity instanceof EntityHandFlownDrone && !entity.onGround);
+        return entity instanceof EmpTarget && ((EmpTarget) entity).isEmpVehicle() && ((EmpTarget) entity).canBeEmped();
     }
 
     @Nullable
     public static UUID ownerOf(Entity entity) {
-        if (entity instanceof EntityLaunchRamp) {
-            return ((EntityLaunchRamp) entity).getOwner();
+        if (entity instanceof OwnedEntity) {
+            return ((OwnedEntity) entity).getOwner();
         }
-        if (entity instanceof EntityProjectile) {
-            return ((EntityProjectile) entity).getOwner();
-        }
-        if (entity instanceof EntitySamLauncher) {
-            return ((EntitySamLauncher) entity).getOwner();
-        }
-        if (entity instanceof EntityEmpStation) {
-            return ((EntityEmpStation) entity).getOwner();
+        if (entity instanceof EmpTarget) {
+            return ((EmpTarget) entity).getOwner();
         }
         if (entity instanceof EntityPlayer) {
             return entity.getUniqueID();
         }
-        return entity instanceof EntityAircraft ? ((EntityAircraft) entity).getOwner() : ((EntityHandFlownDrone) entity).getOwner();
+        return null;
     }
 
     public static boolean spared(@Nullable UUID fieldOwner, @Nullable UUID vehicleOwner, String spares) {

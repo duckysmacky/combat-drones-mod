@@ -35,6 +35,20 @@ class EmpRulesTest {
     }
 
     @Test
+    void empTargetInterfaceIsStrictlyOptIn() {
+        Class<?> empTarget = io.github.duckysmacky.combatdrones.common.entity.base.EmpTarget.class;
+        assertTrue(empTarget.isAssignableFrom(io.github.duckysmacky.combatdrones.common.entity.station.EntityLaunchRamp.class));
+        assertTrue(empTarget.isAssignableFrom(io.github.duckysmacky.combatdrones.common.entity.station.EntityRunway.class));
+        assertTrue(empTarget.isAssignableFrom(io.github.duckysmacky.combatdrones.common.entity.station.EntitySamLauncher.class));
+        assertTrue(empTarget.isAssignableFrom(io.github.duckysmacky.combatdrones.common.entity.base.VehicleEntity.class));
+        assertTrue(empTarget.isAssignableFrom(io.github.duckysmacky.combatdrones.common.entity.projectile.EntityProjectile.class));
+
+        assertFalse(empTarget.isAssignableFrom(io.github.duckysmacky.combatdrones.common.entity.station.EntityMissilePad.class));
+        assertFalse(empTarget.isAssignableFrom(io.github.duckysmacky.combatdrones.common.entity.station.EntityRocketArtillery.class));
+        assertFalse(empTarget.isAssignableFrom(io.github.duckysmacky.combatdrones.common.entity.station.EntityEmpStation.class));
+    }
+
+    @Test
     void shotDownAndEmpSwitchesByCategory() {
         assertTrue(ModConfig.isShotDownEnabled(VehicleType.Category.PLANE));
         assertFalse(ModConfig.isShotDownEnabled(VehicleType.Category.DRONE));

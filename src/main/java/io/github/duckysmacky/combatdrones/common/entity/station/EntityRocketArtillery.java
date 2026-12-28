@@ -1,7 +1,7 @@
 package io.github.duckysmacky.combatdrones.common.entity.station;
 
 
-import io.github.duckysmacky.combatdrones.common.entity.base.Repairable;
+import io.github.duckysmacky.combatdrones.common.entity.base.StationEntity;
 import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityProjectile;
 import io.github.duckysmacky.combatdrones.common.util.AmmoLoading;
 import io.github.duckysmacky.combatdrones.common.util.DamageEffects;
@@ -49,7 +49,7 @@ import java.util.UUID;
  * at 0 it's wrecked, setting off the rockets still in it. Its owner picks it up (rockets and damage kept in the item) by
  * sneaking; only the Repair Tool mends it.
  */
-public class EntityRocketArtillery extends Entity implements ChunkAnchor.Holder, Repairable {
+public class EntityRocketArtillery extends StationEntity implements ChunkAnchor.Holder {
     /** The pod's trunnion: height above the ground and distance behind the launcher's centre (model: [0, 22, 8] px). */
     public static final double PIVOT_HEIGHT = 22 / 16.0;
     public static final double PIVOT_BACK = 8 / 16.0;
@@ -68,11 +68,7 @@ public class EntityRocketArtillery extends Entity implements ChunkAnchor.Holder,
     /** Where the tubes point: world yaw (vanilla convention) and elevation above the horizon, degrees. */
     private static final DataParameter<Float> AIM_YAW = EntityDataManager.createKey(EntityRocketArtillery.class, DataSerializers.FLOAT);
     private static final DataParameter<Float> AIM_PITCH = EntityDataManager.createKey(EntityRocketArtillery.class, DataSerializers.FLOAT);
-    /** Share of max HP left, synced for repair feedback and damage particles. */
-    private static final DataParameter<Float> HEALTH = EntityDataManager.createKey(EntityRocketArtillery.class, DataSerializers.FLOAT);
 
-    @Nullable
-    private UUID owner;
     private int phaseTicks;
     private double targetX;
     private double targetY;
@@ -80,9 +76,6 @@ public class EntityRocketArtillery extends Entity implements ChunkAnchor.Holder,
     /** World tick the last rocket fired should come down, for the tablet countdown. */
     private long splashTick;
     private final ChunkAnchor anchor = new ChunkAnchor(this);
-
-    /** Client: {@code ticksExisted} when it was last handled, for the settle animation. */
-    public int handledAt = -100;
 
     public EntityRocketArtillery(World world) {
         super(world);
@@ -100,11 +93,11 @@ public class EntityRocketArtillery extends Entity implements ChunkAnchor.Holder,
 
     @Override
     protected void entityInit() {
+        super.entityInit();
         dataManager.register(ROCKETS, 0);
         dataManager.register(PHASE, Phase.IDLE.ordinal());
         dataManager.register(AIM_YAW, 0.0F);
         dataManager.register(AIM_PITCH, 0.0F);
-        dataManager.register(HEALTH, 1.0F);
     }
 
     public int getRockets() {
@@ -124,26 +117,9 @@ public class EntityRocketArtillery extends Entity implements ChunkAnchor.Holder,
         return dataManager.get(AIM_PITCH);
     }
 
-    public float getHealthFraction() {
-        return dataManager.get(HEALTH);
-    }
-
-    private void setHealthFraction(float fraction) {
-        dataManager.set(HEALTH, Math.max(0, Math.min(1, fraction)));
-    }
-
     @Override
-    public float repairableHealth() {
-        return isDead ? -1 : getHealthFraction();
-    }
-
-    @Override
-    public void repair(float fraction) {
-        setHealthFraction(getHealthFraction() + fraction);
-    }
-
-    public boolean isOwnedBy(EntityPlayer player) {
-        return player.getUniqueID().equals(owner);
+    public double maxHealth() {
+        return ModConfig.artilleryHealth;
     }
 
     private void setPhase(Phase phase, int ticks) {
@@ -357,35 +333,13 @@ public class EntityRocketArtillery extends Entity implements ChunkAnchor.Holder,
 
     // ---- damage -------------------------------------------------------------------------------------------------
 
-    @Override
-    public void handleStatusUpdate(byte id) {
-        if (id == Feedback.HANDLED_STATUS) {
-            handledAt = ticksExisted;
-            Feedback.handled(this);
-        } else {
-            super.handleStatusUpdate(id);
-        }
-    }
-
     /** Anything hurts it; at 0 HP it's wrecked and the rockets still loaded cook off with it. */
     @Override
-    public boolean attackEntityFrom(DamageSource source, float amount) {
-        if (isEntityInvulnerable(source) || isDead) {
-            return false;
-        }
-        if (world.isRemote) {
-            return true;
-        }
-        setHealthFraction(getHealthFraction() - (float) (amount / ModConfig.artilleryHealth));
-        if (getHealthFraction() > 0) {
-            DamageEffects.hit(this);
-            return true;
-        }
+    protected void onDestroyed(DamageSource source) {
         setDead();
         EntityLivingBase blame = source.getTrueSource() instanceof EntityLivingBase ? (EntityLivingBase) source.getTrueSource() : null;
         float power = (float) Math.min(8, 2 + getRockets() * ModConfig.artilleryBlastPower * 0.25);
         VehicleExplosion.detonate((WorldServer) world, this, blame, posX, posY + 1, posZ, power);
-        return true;
     }
 
     @Override
@@ -401,37 +355,9 @@ public class EntityRocketArtillery extends Entity implements ChunkAnchor.Holder,
         anchor.adopt(ticket);
     }
 
-    private static void refuse(EntityPlayer player, String key, Object... args) {
-        status(player, key, args);
-        Feedback.deny(player);
-    }
-
-    private static void status(EntityPlayer player, String key, Object... args) {
-        player.sendStatusMessage(new TextComponentTranslation(key, args), true);
-    }
-
-    @Override
-    public boolean canBeCollidedWith() {
-        return !isDead;
-    }
-
-    @Override
-    public boolean canBePushed() {
-        return false;
-    }
-
-    @Override
-    @SideOnly(Side.CLIENT)
-    public boolean isInRangeToRenderDist(double distanceSq) {
-        return distanceSq < 160 * 160;
-    }
-
     @Override
     protected void writeEntityToNBT(NBTTagCompound compound) {
-        if (owner != null) {
-            compound.setUniqueId("Owner", owner);
-        }
-        compound.setFloat("HealthFraction", getHealthFraction());
+        super.writeEntityToNBT(compound);
         compound.setInteger("Rockets", getRockets());
         compound.setInteger("Phase", getPhase().ordinal());
         compound.setInteger("PhaseTicks", phaseTicks);
@@ -444,8 +370,7 @@ public class EntityRocketArtillery extends Entity implements ChunkAnchor.Holder,
 
     @Override
     protected void readEntityFromNBT(NBTTagCompound compound) {
-        owner = compound.hasUniqueId("Owner") ? compound.getUniqueId("Owner") : null;
-        setHealthFraction(compound.hasKey("HealthFraction") ? compound.getFloat("HealthFraction") : 1);
+        super.readEntityFromNBT(compound);
         dataManager.set(ROCKETS, compound.getInteger("Rockets"));
         dataManager.set(PHASE, compound.getInteger("Phase"));
         phaseTicks = compound.getInteger("PhaseTicks");

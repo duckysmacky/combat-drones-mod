@@ -1,7 +1,7 @@
 package io.github.duckysmacky.combatdrones.common.entity.projectile;
 
 
-import io.github.duckysmacky.combatdrones.common.entity.base.EntityDamageablePlaceable;
+import io.github.duckysmacky.combatdrones.common.entity.base.StationEntity;
 import io.github.duckysmacky.combatdrones.common.util.DamageEffects;
 import io.github.duckysmacky.combatdrones.common.util.Feedback;
 import io.github.duckysmacky.combatdrones.common.world.ChunkAnchor;
@@ -36,7 +36,7 @@ import java.util.List;
  * A cargo crate standing in the world: a chest anyone can open, or pick up with everything in it (sneaking, empty hand).
  * It falls when nothing holds it up, on a parachute when a plane dropped it. Destroyed, it spills what it held.
  */
-public class EntityCargoCrate extends EntityDamageablePlaceable implements CargoHolder, ChunkAnchor.Holder {
+public class EntityCargoCrate extends StationEntity implements CargoHolder, ChunkAnchor.Holder {
     public static final float SIZE = 1.5F;
     private static final double GRAVITY = 0.04;
     private static final double DRAG = 0.98;
@@ -53,8 +53,6 @@ public class EntityCargoCrate extends EntityDamageablePlaceable implements Cargo
     private double lerpX;
     private double lerpY;
     private double lerpZ;
-    /** Client: {@code ticksExisted} when it was last handled, for the settle animation. */
-    public int handledAt = -100;
 
     public EntityCargoCrate(World world) {
         super(world);
@@ -98,7 +96,6 @@ public class EntityCargoCrate extends EntityDamageablePlaceable implements Cargo
     public void onUpdate() {
         super.onUpdate();
         if (world.isRemote) {
-            DamageEffects.damageSmoke(this, getSyncedHealthFraction());
             glide();
             return;
         }
@@ -213,28 +210,8 @@ public class EntityCargoCrate extends EntityDamageablePlaceable implements Cargo
     }
 
     @Override
-    public void handleStatusUpdate(byte id) {
-        if (id == Feedback.HANDLED_STATUS) {
-            handledAt = ticksExisted;
-            Feedback.handled(this);
-        } else {
-            super.handleStatusUpdate(id);
-        }
-    }
-
-    @Override
     public double maxHealth() {
         return ModConfig.crateHealth;
-    }
-
-    @Override
-    public boolean canBeCollidedWith() {
-        return !isDead;
-    }
-
-    @Override
-    public boolean canBePushed() {
-        return false;
     }
 
     @Override

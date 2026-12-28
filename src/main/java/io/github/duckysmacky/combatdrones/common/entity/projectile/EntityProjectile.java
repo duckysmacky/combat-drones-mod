@@ -1,7 +1,7 @@
 package io.github.duckysmacky.combatdrones.common.entity.projectile;
 
 
-import io.github.duckysmacky.combatdrones.common.entity.station.EntityEmpStation;
+import io.github.duckysmacky.combatdrones.common.entity.base.EmpTarget;
 import io.github.duckysmacky.combatdrones.common.entity.station.EntitySamLauncher;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
 import io.github.duckysmacky.combatdrones.common.util.Exhaust;
@@ -50,7 +50,7 @@ import java.util.UUID;
  * <p>An artillery rocket ({@link Kind#ARTILLERY}) falls under gravity on both sides ({@link ArtilleryBallistics}) and keeps
  * its own chunk loaded, since it comes down far from its launcher and anyone watching.
  */
-public class EntityProjectile extends Entity implements ChunkAnchor.Holder {
+public class EntityProjectile extends Entity implements ChunkAnchor.Holder, EmpTarget {
     private static final int LIFETIME_TICKS = 100;
     /** How close a guided missile has to pass its target to go off, in blocks round the hitbox. */
     private static final double PROXIMITY = 0.75;
@@ -104,7 +104,8 @@ public class EntityProjectile extends Entity implements ChunkAnchor.Holder {
                 return true;
             }
             if (this == AIR_MISSILE) {
-                return Emp.isVehicle(entity) || entity instanceof EntitySamLauncher || entity instanceof EntityEmpStation;
+                return Emp.isVehicle(entity) || entity instanceof EntitySamLauncher
+                        || entity instanceof io.github.duckysmacky.combatdrones.common.entity.station.EntityEmpStation;
             }
             return Emp.isVehicle(entity);
         }
@@ -340,6 +341,21 @@ public class EntityProjectile extends Entity implements ChunkAnchor.Holder {
         if (getKind().isBallistic() && !isEmpDisabled()) {
             motionY -= ArtilleryBallistics.GRAVITY;
         }
+    }
+
+    @Override
+    public boolean canBeEmped() {
+        return getKind().isEmpVulnerable();
+    }
+
+    @Override
+    public void empDisable(int disableTicks) {
+        empDisable();
+    }
+
+    @Override
+    public void empDestroy(float destroyBlastPower) {
+        empDestroy();
     }
 
     @Override

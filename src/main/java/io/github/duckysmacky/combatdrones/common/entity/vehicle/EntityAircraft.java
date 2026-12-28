@@ -4,7 +4,7 @@ package io.github.duckysmacky.combatdrones.common.entity.vehicle;
 import io.github.duckysmacky.combatdrones.common.component.FlareDispenser;
 import io.github.duckysmacky.combatdrones.common.component.SyncedLockCharges;
 import io.github.duckysmacky.combatdrones.common.entity.base.LockOnCarrier;
-import io.github.duckysmacky.combatdrones.common.entity.base.Repairable;
+import io.github.duckysmacky.combatdrones.common.entity.base.VehicleEntity;
 import io.github.duckysmacky.combatdrones.common.entity.base.VehicleState;
 import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityBomb;
 import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityCargoCrate;
@@ -86,7 +86,7 @@ import java.util.UUID;
  * {@link VehicleType}. Flies its {@link Route} on autopilot until fuel runs out; before launch the unit lives inside
  * the Launch Ramp's tile entity instead.
  */
-public class EntityAircraft extends Entity implements ChunkAnchor.Holder, LockOnCarrier, Repairable {
+public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     /** Blocks the autopilot keeps above the terrain it's about to fly over. */
     private static final double TERRAIN_CLEARANCE = 6;
     /** How far ahead (in ticks of flight) the terrain floor looks. */
@@ -107,7 +107,6 @@ public class EntityAircraft extends Entity implements ChunkAnchor.Holder, LockOn
     private static final double POSITION_CORRECTION = 0.3;
     private static final double SNAP_DISTANCE = 8.0;
 
-    private static final DataParameter<String> TYPE_ID = EntityDataManager.createKey(EntityAircraft.class, DataSerializers.STRING);
     private static final DataParameter<Float> BANK = EntityDataManager.createKey(EntityAircraft.class, DataSerializers.FLOAT);
     private static final DataParameter<Float> FUEL_FRACTION = EntityDataManager.createKey(EntityAircraft.class, DataSerializers.FLOAT);
     // Exact flight state for clients: vanilla sends rotations as bytes (1.4° steps), which made the camera judder
@@ -117,8 +116,6 @@ public class EntityAircraft extends Entity implements ChunkAnchor.Holder, LockOn
     /** Where it's diving (designated point or the autopilot's strike point), for the pilot's marker. */
     private static final DataParameter<Optional<BlockPos>> STRIKE_POINT = EntityDataManager.createKey(EntityAircraft.class, DataSerializers.OPTIONAL_BLOCK_POS);
     private static final DataParameter<Boolean> BOOSTING = EntityDataManager.createKey(EntityAircraft.class, DataSerializers.BOOLEAN);
-    /** {@link VehicleState}: flying, knocked out by an EMP, or shot down; the last two fall with nobody in control. */
-    private static final DataParameter<Byte> STATE = EntityDataManager.createKey(EntityAircraft.class, DataSerializers.BYTE);
     private static final DataParameter<Boolean> STRIKING = EntityDataManager.createKey(EntityAircraft.class, DataSerializers.BOOLEAN);
     // Loadout, synced for the HUD: rounds or rockets left per weapon station, and the rocket size in the pod
     private static final DataParameter<Integer> AMMO = EntityDataManager.createKey(EntityAircraft.class, DataSerializers.VARINT);
@@ -153,7 +150,6 @@ public class EntityAircraft extends Entity implements ChunkAnchor.Holder, LockOn
             COOLDOWN_LENGTH.add(EntityDataManager.createKey(EntityAircraft.class, DataSerializers.VARINT));
         }
     }
-    private static final DataParameter<Float> HEALTH_FRACTION = EntityDataManager.createKey(EntityAircraft.class, DataSerializers.FLOAT);
     /** Sensor units: lock-on charges, synced for the HUD (see SyncedLockCharges). */
     private static final DataParameter<Integer> LOCK_RELOAD_LENGTH = EntityDataManager.createKey(EntityAircraft.class, DataSerializers.VARINT);
     private static final DataParameter<Integer> LOCK_MAX = EntityDataManager.createKey(EntityAircraft.class, DataSerializers.VARINT);
@@ -162,8 +158,6 @@ public class EntityAircraft extends Entity implements ChunkAnchor.Holder, LockOn
     private static final SyncedLockCharges.Keys LOCK_KEYS = new SyncedLockCharges.Keys(LOCK_MAX, LOCK_CHARGES, LOCK_READY_TICK, LOCK_RELOAD_LENGTH);
 
     protected final FixedWingFlight.State flight = new FixedWingFlight.State();
-    @Nullable
-    private UUID owner;
     private Route route = Route.empty(Route.TerminalAction.LOITER);
     private int waypointIndex;
     private double launchY;
@@ -221,8 +215,6 @@ public class EntityAircraft extends Entity implements ChunkAnchor.Holder, LockOn
     private long graceUntil;
     /** Ticks left after launch or liftoff in which nothing it touches sets it off (not saved: a restart only ends it). */
     private int launchGrace;
-    /** Ticks left EMP-disabled. */
-    private int empTicks;
     private int designateCooldown;
     /** Sensor units: lock-on charges. */
     private final SyncedLockCharges lockCharges = new SyncedLockCharges(this, LOCK_KEYS);
@@ -252,8 +244,6 @@ public class EntityAircraft extends Entity implements ChunkAnchor.Holder, LockOn
     private double bombRunTimer;
     /** Server: the crates in its cargo bay, carried in and out of {@link #getLoadout}; clients only know the count. */
     private List<CargoCrate> crates = new ArrayList<>();
-    /** Keeps the unit's chunk (and the next one ahead) loaded, so it keeps flying far from any player. */
-    protected final ChunkAnchor anchor = new ChunkAnchor(this);
 
     // Client-side presentation
     public float prevBank;
@@ -275,7 +265,7 @@ public class EntityAircraft extends Entity implements ChunkAnchor.Holder, LockOn
                           double x, double y, double z, float heading) {
         this(world);
         setLoadout(loadout);
-        dataManager.set(TYPE_ID, type.getId());
+        setTypeId(type.getId());
         this.owner = owner;
         this.route = route;
         this.fuel = fuel;
@@ -303,10 +293,9 @@ public class EntityAircraft extends Entity implements ChunkAnchor.Holder, LockOn
 
     @Override
     protected void entityInit() {
-        dataManager.register(TYPE_ID, "");
+        super.entityInit();
         dataManager.register(BANK, 0.0F);
         dataManager.register(FUEL_FRACTION, 1.0F);
-        dataManager.register(HEALTH_FRACTION, 1.0F);
         LOCK_KEYS.register(dataManager);
         dataManager.register(AMMO, 0);
         dataManager.register(AMMO_SECONDARY, 0);
@@ -329,20 +318,9 @@ public class EntityAircraft extends Entity implements ChunkAnchor.Holder, LockOn
         dataManager.register(STRIKING, false);
         dataManager.register(STRIKE_POINT, Optional.absent());
         dataManager.register(BOOSTING, false);
-        dataManager.register(STATE, (byte) 0);
         dataManager.register(HEADING, 0.0F);
         dataManager.register(PITCH, 0.0F);
         dataManager.register(SPEED, 0.0F);
-    }
-
-    @Nullable
-    public VehicleType getVehicleType() {
-        return VehicleTypes.get(dataManager.get(TYPE_ID));
-    }
-
-    @Nullable
-    public UUID getOwner() {
-        return owner;
     }
 
     public Route getRoute() {
@@ -559,10 +537,6 @@ public class EntityAircraft extends Entity implements ChunkAnchor.Holder, LockOn
         startCooldown(station, ticks);
     }
 
-    public float getHealthFraction() {
-        return dataManager.get(HEALTH_FRACTION);
-    }
-
     /** Server: replace the route in flight (Mission Planner "Apply"). The unit heads for the new first waypoint. */
     public void setRoute(Route newRoute) {
         route = newRoute;
@@ -578,7 +552,7 @@ public class EntityAircraft extends Entity implements ChunkAnchor.Holder, LockOn
     protected void setHealth(float value) {
         health = value;
         VehicleType type = getVehicleType();
-        dataManager.set(HEALTH_FRACTION, type == null ? 1.0F : Math.max(0, Math.min(1, value / type.getMaxHP())));
+        setHealthFraction(type == null ? 1.0 : value / type.getMaxHP());
     }
 
     @Override
@@ -596,14 +570,6 @@ public class EntityAircraft extends Entity implements ChunkAnchor.Holder, LockOn
 
     private static FixedWingFlight.Params paramsOf(VehicleType type) {
         return new FixedWingFlight.Params(type.getMaxSpeed(), type.getAcceleration(), type.getAgility(), type.getPitchAgility());
-    }
-
-    /** Takes the type's hitbox size, also after a config reload; setSize keeps the min corner, so re-centre. */
-    private void fitHitbox(@Nullable VehicleType type) {
-        if (type != null && (width != type.getHitboxWidth() || height != type.getHitboxHeight())) {
-            setSize(type.getHitboxWidth(), type.getHitboxHeight());
-            setPosition(posX, posY, posZ);
-        }
     }
 
     @Override
@@ -636,7 +602,7 @@ public class EntityAircraft extends Entity implements ChunkAnchor.Holder, LockOn
         }
         VehicleType type = getVehicleType();
         if (type == null) {
-            CombatDrones.logger.warn("Removing ramp unit with unknown type '{}'", dataManager.get(TYPE_ID));
+            CombatDrones.logger.warn("Removing ramp unit with unknown type '{}'", getTypeId());
             setDead();
             return;
         }
@@ -1559,28 +1525,6 @@ public class EntityAircraft extends Entity implements ChunkAnchor.Holder, LockOn
         }
     }
 
-    public VehicleState getState() {
-        return VehicleState.byIndex(dataManager.get(STATE));
-    }
-
-    private void setState(VehicleState state) {
-        dataManager.set(STATE, (byte) state.ordinal());
-    }
-
-    public boolean isEmpDisabled() {
-        return getState() == VehicleState.EMPED;
-    }
-
-    public boolean isShotDown() {
-        return getState() == VehicleState.SHOT_DOWN;
-    }
-
-    /** EMP-disabled or shot down: falling, with nobody in control. */
-    @Override
-    public boolean isDisabled() {
-        return getState() != VehicleState.FLYING;
-    }
-
     /** Why it can't be flown, watched or re-routed right now (translation key), while {@link #isDisabled}. */
     public String disabledMessage() {
         return isShotDown() ? "message.combat_drones.shot_down" : "message.combat_drones.emp.disabled";
@@ -1793,7 +1737,7 @@ public class EntityAircraft extends Entity implements ChunkAnchor.Holder, LockOn
 
     @Override
     protected void writeEntityToNBT(NBTTagCompound compound) {
-        compound.setString("Type", dataManager.get(TYPE_ID));
+        compound.setString("Type", getTypeId());
         compound.setInteger("EmpTicks", empTicks);
         compound.setBoolean("ShotDown", isShotDown());
         compound.setDouble("VelocityX", flight.velocity.x);
@@ -1836,7 +1780,7 @@ public class EntityAircraft extends Entity implements ChunkAnchor.Holder, LockOn
 
     @Override
     protected void readEntityFromNBT(NBTTagCompound compound) {
-        dataManager.set(TYPE_ID, compound.getString("Type"));
+        setTypeId(compound.getString("Type"));
         empTicks = compound.getInteger("EmpTicks");
         setState(compound.getBoolean("ShotDown") ? VehicleState.SHOT_DOWN : empTicks > 0 ? VehicleState.EMPED : VehicleState.FLYING);
         flight.velocity.set(compound.getDouble("VelocityX"), compound.getDouble("VelocityY"), compound.getDouble("VelocityZ"));

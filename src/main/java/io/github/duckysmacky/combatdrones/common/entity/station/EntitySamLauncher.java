@@ -1,7 +1,8 @@
 package io.github.duckysmacky.combatdrones.common.entity.station;
 
 
-import io.github.duckysmacky.combatdrones.common.entity.base.Repairable;
+import io.github.duckysmacky.combatdrones.common.entity.base.EmpTarget;
+import io.github.duckysmacky.combatdrones.common.entity.base.StationEntity;
 import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityFlare;
 import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityProjectile;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
@@ -59,7 +60,7 @@ import java.util.UUID;
  * Anything can hurt it; at 0 HP it's wrecked with a small blast. The Repair Tool patches it up, and its damage stays
  * on the item when picked up. An EMP field blinds its radar for a while.
  */
-public class EntitySamLauncher extends Entity implements Repairable {
+public class EntitySamLauncher extends StationEntity implements EmpTarget {
     public static final int IDLE = 0;
     public static final int TRACKING = 1;
     public static final int LOCKED = 2;
@@ -79,11 +80,7 @@ public class EntitySamLauncher extends Entity implements Repairable {
     private static final DataParameter<Integer> MISSILES = EntityDataManager.createKey(EntitySamLauncher.class, DataSerializers.VARINT);
     private static final DataParameter<Integer> STATE = EntityDataManager.createKey(EntitySamLauncher.class, DataSerializers.VARINT);
     private static final DataParameter<Boolean> EMPED = EntityDataManager.createKey(EntitySamLauncher.class, DataSerializers.BOOLEAN);
-    /** Share of {@code [sam] health} left; synced so clients know when the Repair Tool is working on it. */
-    private static final DataParameter<Float> HEALTH = EntityDataManager.createKey(EntitySamLauncher.class, DataSerializers.FLOAT);
 
-    @Nullable
-    private UUID owner;
     @Nullable
     private Entity target;
     private int lockTicks;
@@ -95,8 +92,6 @@ public class EntitySamLauncher extends Entity implements Repairable {
     private boolean warnedLocked;
     private int warnedVehicle = -1;
 
-    /** Client: {@code ticksExisted} when it was last handled, for the settle animation. */
-    public int handledAt = -100;
     /** Client: turret yaw and elevation this tick and last, for smooth drawing. */
     public float shownYaw;
     public float prevShownYaw;
@@ -119,17 +114,12 @@ public class EntitySamLauncher extends Entity implements Repairable {
 
     @Override
     protected void entityInit() {
+        super.entityInit();
         dataManager.register(TURRET_YAW, 0.0F);
         dataManager.register(ELEVATION, 0.0F);
         dataManager.register(MISSILES, 0);
         dataManager.register(STATE, IDLE);
         dataManager.register(EMPED, false);
-        dataManager.register(HEALTH, 1.0F);
-    }
-
-    @Nullable
-    public UUID getOwner() {
-        return owner;
     }
 
     public int getMissiles() {
@@ -141,32 +131,34 @@ public class EntitySamLauncher extends Entity implements Repairable {
     }
 
     public float getHealth() {
-        return dataManager.get(HEALTH);
+        return getHealthFraction();
     }
 
     private void setHealth(float fraction) {
-        dataManager.set(HEALTH, Math.max(0, Math.min(1, fraction)));
+        setHealthFraction(fraction);
     }
 
     @Override
-    public float repairableHealth() {
-        return isDead ? -1 : getHealth();
+    public double maxHealth() {
+        return ModConfig.samHealth;
     }
 
     @Override
-    public void repair(float fraction) {
-        setHealth(getHealth() + fraction);
-    }
-
     public boolean isEmpDisabled() {
         return dataManager.get(EMPED);
     }
 
     /** Server: an EMP field touched it: the radar is dark for {@code ticks}, whatever it was tracking is dropped. */
+    @Override
     public void empDisable(int ticks) {
         empTicks = Math.max(empTicks, ticks);
         dataManager.set(EMPED, true);
         drop(true);
+    }
+
+    @Override
+    public void empDestroy(float destroyBlastPower) {
+        empDisable(0);
     }
 
     @Override
@@ -181,7 +173,6 @@ public class EntitySamLauncher extends Entity implements Repairable {
                 shownYaw += MathHelper.wrapDegrees(dataManager.get(TURRET_YAW) - shownYaw);
             }
             shownElevation = dataManager.get(ELEVATION);
-            DamageEffects.damageSmoke(this, getHealth());
             if (isEmpDisabled() && rand.nextInt(3) == 0) {
                 Emp.crackle(this);
             }
@@ -374,58 +365,17 @@ public class EntitySamLauncher extends Entity implements Repairable {
     }
 
     @Override
-    public void handleStatusUpdate(byte id) {
-        if (id == Feedback.HANDLED_STATUS) {
-            handledAt = ticksExisted;
-            Feedback.handled(this);
-        } else {
-            super.handleStatusUpdate(id);
-        }
-    }
-
-    @Override
-    public boolean attackEntityFrom(DamageSource source, float amount) {
-        if (isEntityInvulnerable(source) || isDead) {
-            return false;
-        }
-        if (world.isRemote) {
-            return true;
-        }
-        setHealth(getHealth() - amount / (float) ModConfig.samHealth);
-        if (getHealth() > 0) {
-            DamageEffects.hit(this);
-            return true;
-        }
+    protected void onDestroyed(DamageSource source) {
         setDead();
         Entity blame = source.getTrueSource();
         // The missiles still in the pod cook off with it
         VehicleExplosion.detonate((WorldServer) world, this, blame instanceof EntityLivingBase ? (EntityLivingBase) blame : null,
                 posX, posY + 1, posZ, 1.5F + 0.5F * getMissiles());
-        return true;
-    }
-
-    @Override
-    public boolean canBeCollidedWith() {
-        return !isDead;
-    }
-
-    @Override
-    public boolean canBePushed() {
-        return false;
-    }
-
-    @Override
-    @SideOnly(Side.CLIENT)
-    public boolean isInRangeToRenderDist(double distanceSq) {
-        return distanceSq < 160 * 160;
     }
 
     @Override
     protected void writeEntityToNBT(NBTTagCompound compound) {
-        if (owner != null) {
-            compound.setUniqueId("Owner", owner);
-        }
-        compound.setFloat("Health", getHealth());
+        super.writeEntityToNBT(compound);
         compound.setInteger("Missiles", getMissiles());
         compound.setFloat("TurretYaw", dataManager.get(TURRET_YAW));
         compound.setFloat("Elevation", dataManager.get(ELEVATION));

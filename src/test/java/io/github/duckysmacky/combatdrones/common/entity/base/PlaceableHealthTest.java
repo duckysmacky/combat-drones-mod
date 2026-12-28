@@ -19,27 +19,27 @@ class PlaceableHealthTest {
 
     @Test
     void hitsAccumulateAndTheFinishingHitDepletesHealth() {
-        double health = EntityDamageablePlaceable.afterDamage(1, 8, 20);
+        double health = OwnedEntity.afterDamage(1, 8, 20);
         assertEquals(12.0 / 20, health, 1.0E-12);
-        health = EntityDamageablePlaceable.afterDamage(health, 7, 20);
+        health = OwnedEntity.afterDamage(health, 7, 20);
         assertEquals(5.0 / 20, health, 1.0E-12);
-        assertEquals(0, EntityDamageablePlaceable.afterDamage(health, 5, 20));
-        assertEquals(0, EntityDamageablePlaceable.afterDamage(1, 40, 20));
+        assertEquals(0, OwnedEntity.afterDamage(health, 5, 20));
+        assertEquals(0, OwnedEntity.afterDamage(1, 40, 20));
     }
 
     @Test
     void roundingFromItemHealthDoesNotPreventAnExactFinishingHit() {
         float pickedUpHealth = 12.0F / 20;
-        assertEquals(0, EntityDamageablePlaceable.afterDamage(pickedUpHealth, 12, 20));
+        assertEquals(0, OwnedEntity.afterDamage(pickedUpHealth, 12, 20));
     }
 
     @Test
     void oldSavesStartFullAndSavedDamageIsRestored() {
         NBTTagCompound saved = new NBTTagCompound();
         saved.setFloat("UnitHealth", 0.25F);
-        assertEquals(1, EntityDamageablePlaceable.readHealth(saved));
+        assertEquals(1, OwnedEntity.readHealth(saved));
 
         saved.setDouble("Health", 0.75);
-        assertEquals(0.75, EntityDamageablePlaceable.readHealth(saved));
+        assertEquals(0.75, OwnedEntity.readHealth(saved));
     }
 }

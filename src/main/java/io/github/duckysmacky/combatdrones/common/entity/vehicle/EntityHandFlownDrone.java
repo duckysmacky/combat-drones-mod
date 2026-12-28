@@ -3,7 +3,7 @@ package io.github.duckysmacky.combatdrones.common.entity.vehicle;
 
 import io.github.duckysmacky.combatdrones.common.component.SyncedLockCharges;
 import io.github.duckysmacky.combatdrones.common.entity.base.LockOnCarrier;
-import io.github.duckysmacky.combatdrones.common.entity.base.Repairable;
+import io.github.duckysmacky.combatdrones.common.entity.base.VehicleEntity;
 import io.github.duckysmacky.combatdrones.common.entity.base.VehicleState;
 import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityBomb;
 import io.github.duckysmacky.combatdrones.common.util.AmmoLoading;
@@ -72,7 +72,7 @@ import java.util.UUID;
  * Shared entity for every DRONE drone type (FPV racers, DJI drone); behaviour differences come from
  * its {@link VehicleType}. The server owns the flight state; the pilot's client predicts it (see client code).
  */
-public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, LockOnCarrier, Repairable {
+public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier {
     /** Impact speed (blocks/tick) below which a collision is a landing, not a crash. */
     static final double ARM_SPEED = 0.25;
     /** Crash damage per block/tick of impact speed for drones that don't detonate. */
@@ -80,17 +80,12 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     /** Blocks; matches the tracker range so a drone is visible wherever it's tracked. */
     private static final double RENDER_DISTANCE = 160.0;
 
-    private static final DataParameter<String> TYPE_ID = EntityDataManager.createKey(EntityHandFlownDrone.class, DataSerializers.STRING);
     private static final DataParameter<Float> ROLL = EntityDataManager.createKey(EntityHandFlownDrone.class, DataSerializers.FLOAT);
     /** Entity ID of the player flying this drone, or -1. Lets the pilot's client know to switch into FPV. */
     private static final DataParameter<Integer> PILOT_ID = EntityDataManager.createKey(EntityHandFlownDrone.class, DataSerializers.VARINT);
     private static final DataParameter<Boolean> MOTORS_ON = EntityDataManager.createKey(EntityHandFlownDrone.class, DataSerializers.BOOLEAN);
-    /** {@link VehicleState}: flying, knocked out by an EMP or shot down; the last two fall with the motors dead and no control. */
-    private static final DataParameter<Byte> STATE = EntityDataManager.createKey(EntityHandFlownDrone.class, DataSerializers.BYTE);
     /** Installed {@link BatteryPack} ordinal, or -1. Synced because the pack's weight changes flight prediction. */
     private static final DataParameter<Integer> BATTERY_PACK = EntityDataManager.createKey(EntityHandFlownDrone.class, DataSerializers.VARINT);
-    /** Health as a fraction of max, for damage smoke on every client and the pilot's HUD. */
-    private static final DataParameter<Float> HEALTH_FRACTION = EntityDataManager.createKey(EntityHandFlownDrone.class, DataSerializers.FLOAT);
     /**
      * Loaded payload, synced to every client (HUD and the bombs drawn under the drone): low byte = count, next byte =
      * {@link DropBombType} ordinal + 1 for bomb bays (0 for grenades or empty).
@@ -120,12 +115,9 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     private static final double FIBER_PLUG_HEIGHT = 1;
     /** Inputs the server holds ahead of simulation; anything beyond this is dropped (per-drone rate limit). */
     private static final int MAX_QUEUED_INPUTS = 3;
-    private final ChunkAnchor anchor = new ChunkAnchor(this);
     private final SyncedLockCharges lockCharges = new SyncedLockCharges(this, LOCK_KEYS);
 
     protected final HandFlownFlight.State flightState = new HandFlownFlight.State();
-    @Nullable
-    private UUID owner;
     private float health;
     /** Server-side battery charge in charge units; capacity depends on the type and installed pack. */
     private double charge;
@@ -136,8 +128,6 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     private final ArrayDeque<InputFrame> inputQueue = new ArrayDeque<>();
     /** Just shot down: world time until which further damage is ignored (not saved: a restart only shortens it). */
     private long graceUntil;
-    /** Ticks left EMP-disabled. */
-    private int empTicks;
     private HandFlownFlight.Input lastInput = HandFlownFlight.Input.MOTORS_OFF;
     private int lastQueuedSequence = Integer.MIN_VALUE;
     /** Ticks until the trigger can fire again (rate limit for TriggerPacket). */
@@ -185,7 +175,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
 
     public EntityHandFlownDrone(World world, VehicleType type, double x, double y, double z, float yaw) {
         this(world);
-        dataManager.set(TYPE_ID, type.getId());
+        setTypeId(type.getId());
         setHealth(type.getMaxHP());
         setPosition(x, y, z);
         flightState.position.set(x, y, z);
@@ -195,29 +185,23 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
 
     @Override
     protected void entityInit() {
-        dataManager.register(TYPE_ID, "");
+        super.entityInit();
         dataManager.register(ROLL, 0.0F);
         dataManager.register(PILOT_ID, -1);
         dataManager.register(MOTORS_ON, false);
-        dataManager.register(STATE, (byte) 0);
         dataManager.register(BATTERY_PACK, -1);
         dataManager.register(THRUST, 0.0F);
         dataManager.register(FLIGHT_MODE, -1);
         dataManager.register(FLIGHT_THROTTLE, 0.0F);
-        dataManager.register(HEALTH_FRACTION, 1.0F);
         dataManager.register(PAYLOAD, 0);
         dataManager.register(FIBER_USED, 0);
         LOCK_KEYS.register(dataManager);
     }
 
-    public float getHealthFraction() {
-        return dataManager.get(HEALTH_FRACTION);
-    }
-
     private void setHealth(float value) {
         health = value;
         VehicleType type = getVehicleType();
-        dataManager.set(HEALTH_FRACTION, type == null ? 1.0F : Math.max(0, Math.min(1, value / type.getMaxHP())));
+        setHealthFraction(type == null ? 1.0 : value / type.getMaxHP());
     }
 
     public void setHealthFraction(float fraction) {
@@ -233,8 +217,8 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     }
 
     @Override
-    public void repair(float fraction) {
-        setHealthFraction(getHealthFraction() + fraction);
+    public boolean canBeEmped() {
+        return !onGround;
     }
 
     /** Client: ticks left of the red hit flash. */
@@ -303,11 +287,6 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         return dataManager.get(MOTORS_ON);
     }
 
-    @Nullable
-    public VehicleType getVehicleType() {
-        return VehicleTypes.get(dataManager.get(TYPE_ID));
-    }
-
     public float getRoll() {
         return dataManager.get(ROLL);
     }
@@ -329,14 +308,6 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
 
     private void setPayload(int count, @Nullable DropBombType bomb) {
         dataManager.set(PAYLOAD, count | (count > 0 && bomb != null ? bomb.ordinal() + 1 : 0) << 8);
-    }
-
-    /** Takes the type's hitbox size, also after a config reload; setSize keeps the min corner, so re-centre. */
-    private void fitHitbox(@Nullable VehicleType type) {
-        if (type != null && (width != type.getHitboxWidth() || height != type.getHitboxHeight())) {
-            setSize(type.getHitboxWidth(), type.getHitboxHeight());
-            setPosition(posX, posY, posZ);
-        }
     }
 
     @Override
@@ -362,7 +333,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         }
         VehicleType type = getVehicleType();
         if (type == null) {
-            CombatDrones.logger.warn("Removing drone with unknown type '{}'", dataManager.get(TYPE_ID));
+            CombatDrones.logger.warn("Removing drone with unknown type '{}'", getTypeId());
             setDead();
             return;
         }
@@ -1056,29 +1027,8 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         }
     }
 
-    public VehicleState getState() {
-        return VehicleState.byIndex(dataManager.get(STATE));
-    }
-
-    private void setState(VehicleState state) {
-        dataManager.set(STATE, (byte) state.ordinal());
-    }
-
-    public boolean isEmpDisabled() {
-        return getState() == VehicleState.EMPED;
-    }
-
-    public boolean isShotDown() {
-        return getState() == VehicleState.SHOT_DOWN;
-    }
-
-    /** EMP-disabled or shot down: motors dead, falling, the pilot's input ignored. */
-    @Override
-    public boolean isDisabled() {
-        return getState() != VehicleState.FLYING;
-    }
-
     /** Server: an EMP knocks it out for good: only a small blast, no grenade or bombs going off. */
+    @Override
     public void empDestroy(float fizzlePower) {
         setDead();
         Emp.fizzle(this, getBlameTarget(), fizzlePower);
@@ -1248,7 +1198,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
 
     @Nullable
     private Item getDroneItem() {
-        return ForgeRegistries.ITEMS.getValue(new ResourceLocation(CombatDrones.MOD_ID, dataManager.get(TYPE_ID)));
+        return ForgeRegistries.ITEMS.getValue(new ResourceLocation(CombatDrones.MOD_ID, getTypeId()));
     }
 
     private void pickUp(EntityPlayer player) {
@@ -1295,7 +1245,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
 
     @Override
     protected void writeEntityToNBT(NBTTagCompound compound) {
-        compound.setString("Type", dataManager.get(TYPE_ID));
+        compound.setString("Type", getTypeId());
         lockCharges.write(compound);
         compound.setInteger("EmpTicks", empTicks);
         compound.setBoolean("ShotDown", isShotDown());
@@ -1324,7 +1274,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
 
     @Override
     protected void readEntityFromNBT(NBTTagCompound compound) {
-        dataManager.set(TYPE_ID, compound.getString("Type"));
+        setTypeId(compound.getString("Type"));
         lockCharges.read(compound);
         empTicks = compound.getInteger("EmpTicks");
         setState(compound.getBoolean("ShotDown") ? VehicleState.SHOT_DOWN : empTicks > 0 ? VehicleState.EMPED : VehicleState.FLYING);

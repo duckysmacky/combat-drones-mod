@@ -1,7 +1,8 @@
 package io.github.duckysmacky.combatdrones.common.entity.station;
 
 
-import io.github.duckysmacky.combatdrones.common.entity.base.EntityDamageablePlaceable;
+import io.github.duckysmacky.combatdrones.common.entity.base.EmpTarget;
+import io.github.duckysmacky.combatdrones.common.entity.base.LaunchStationEntity;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
 import io.github.duckysmacky.combatdrones.common.util.AmmoLoading;
 import io.github.duckysmacky.combatdrones.common.util.Feedback;
@@ -61,7 +62,7 @@ import java.util.UUID;
  * Once its owner links it with a Mission Planner, the unit shows in their planner from anywhere and the ramp keeps
  * its own chunk loaded until the unit leaves, so it can be launched remotely.
  */
-public class EntityLaunchRamp extends EntityDamageablePlaceable implements ChunkAnchor.Holder, CargoHolder {
+public class EntityLaunchRamp extends LaunchStationEntity implements ChunkAnchor.Holder, CargoHolder, EmpTarget {
     /** Which ramp it is. The rail geometry scales with the length (the 4-block original is scale 1). */
     public enum Kind {
         MUNITION("launch_ramp", 3, 1, 1.6F, 1.7F),
@@ -134,16 +135,11 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
     private static final double LAUNCH_CLEARANCE = 0.3;
 
     private static final DataParameter<Integer> KIND = EntityDataManager.createKey(EntityLaunchRamp.class, DataSerializers.VARINT);
-    private static final DataParameter<String> UNIT_TYPE = EntityDataManager.createKey(EntityLaunchRamp.class, DataSerializers.STRING);
-    private static final DataParameter<Float> FUEL_FRACTION = EntityDataManager.createKey(EntityLaunchRamp.class, DataSerializers.FLOAT);
     /** The loaded unit's share of max HP; synced so clients know when the Repair Tool is working on it. */
     private static final DataParameter<Float> UNIT_HEALTH = EntityDataManager.createKey(EntityLaunchRamp.class, DataSerializers.FLOAT);
     /** Knocked out by an EMP field: nothing launches from it until it wears off. */
     private static final DataParameter<Boolean> EMP_DISABLED = EntityDataManager.createKey(EntityLaunchRamp.class, DataSerializers.BOOLEAN);
 
-    @Nullable
-    protected UUID owner;
-    private double fuel;
     private Loadout loadout = new Loadout();
     private Route route = Route.empty(Route.TerminalAction.LOITER);
     /** Linked to its owner's Mission Planner; a ramp's link is cleared whenever the unit leaves it, a runway's stays. */
@@ -167,8 +163,6 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
     protected void entityInit() {
         super.entityInit();
         dataManager.register(KIND, 0);
-        dataManager.register(UNIT_TYPE, "");
-        dataManager.register(FUEL_FRACTION, 0.0F);
         dataManager.register(UNIT_HEALTH, 1.0F);
         dataManager.register(EMP_DISABLED, false);
     }
@@ -225,22 +219,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
 
     @Nullable
     public VehicleType getUnitType() {
-        String id = dataManager.get(UNIT_TYPE);
-        return id.isEmpty() ? null : VehicleTypes.get(id);
-    }
-
-    public boolean isLoaded() {
-        return getUnitType() != null;
-    }
-
-    /** The loaded unit's owner, or null with none aboard. */
-    @Nullable
-    public UUID getOwner() {
-        return owner;
-    }
-
-    public boolean isOwnedBy(EntityPlayer player) {
-        return player.getUniqueID().equals(owner);
+        return getHeldType();
     }
 
     /** Linked to its owner's Mission Planner: from placement on, whether or not a unit is aboard. */
@@ -269,10 +248,6 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
         return true;
     }
 
-    public float getFuelFraction() {
-        return dataManager.get(FUEL_FRACTION);
-    }
-
     public Loadout getLoadout() {
         return loadout;
     }
@@ -283,12 +258,6 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
 
     public void setRoute(Route route) {
         this.route = route;
-    }
-
-    protected void setFuel(double value) {
-        fuel = value;
-        VehicleType type = getUnitType();
-        dataManager.set(FUEL_FRACTION, type == null ? 0 : (float) Math.min(1, value / type.getBatteryOrFuelCapacity()));
     }
 
     @Override
@@ -352,7 +321,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
             refuse(player, "message.combat_drones.ramp.not_owner");
             return;
         }
-        dataManager.set(UNIT_TYPE, type.getId());
+        setHeldTypeId(type.getId());
         owner = player.getUniqueID(); // claims an ownerless one (placed before ramps were owned)
         linked = true;
         setFuel(Math.min(ItemVehicle.getFuel(stack), type.getBatteryOrFuelCapacity()));
@@ -551,22 +520,24 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
         return type == null ? getDisplayName() : new TextComponentTranslation("item." + CombatDrones.MOD_ID + "." + type.getId() + ".name");
     }
 
+    @Override
     public boolean isEmpDisabled() {
         return dataManager.get(EMP_DISABLED);
     }
 
     /** Server: an EMP field knocks it out for {@code ticks} (topped up while it stays in the field): no launches meanwhile. */
+    @Override
     public void empDisable(int ticks) {
         empTicks = Math.max(empTicks, ticks);
         dataManager.set(EMP_DISABLED, true);
     }
 
-    /** The unit's state on the ramp, for subclasses that launch it their own way. */
-    protected double getFuel() {
-        return fuel;
+    @Override
+    public void empDestroy(float destroyBlastPower) {
+        empDisable(0);
     }
 
-    protected float getUnitHealth() {
+    public float getUnitHealth() {
         return dataManager.get(UNIT_HEALTH);
     }
 
@@ -594,7 +565,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
 
     /** Server: puts a unit (back) on it as if installed: a runway taking a plane that just landed. */
     protected void putUnit(VehicleType type, UUID unitOwner, double unitFuel, float health, Loadout unitLoadout, Route unitRoute) {
-        dataManager.set(UNIT_TYPE, type.getId());
+        setHeldTypeId(type.getId());
         owner = unitOwner;
         setFuel(Math.min(unitFuel, type.getBatteryOrFuelCapacity()));
         setUnitHealth(health);
@@ -623,50 +594,16 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
     }
 
     /** Empties it. It keeps its owner and link: still theirs and on their map for the next unit (or a plane coming back). */
-    protected void clearUnit() {
-        dataManager.set(UNIT_TYPE, "");
-        setFuel(0);
+    public void clearUnit() {
+        clearHeldUnit();
         setUnitHealth(1);
         loadout = new Loadout();
         route = Route.empty(Route.TerminalAction.LOITER);
     }
 
-    /** Client: {@code ticksExisted} when it was last handled (unit, fuel, ammo), for the settle animation. */
-    public int handledAt = -100;
-
-    @Override
-    public void handleStatusUpdate(byte id) {
-        if (id == Feedback.HANDLED_STATUS) {
-            handledAt = ticksExisted;
-            Feedback.handled(this);
-        } else {
-            super.handleStatusUpdate(id);
-        }
-    }
-
     @Override
     public double maxHealth() {
         return getKind().isRunway() ? ModConfig.runwayHealth : ModConfig.launchRampHealth;
-    }
-
-    /** A refusal: the message, and a tick only the player who tried hears. */
-    private static void refuse(EntityPlayer player, String key, Object... args) {
-        status(player, key, args);
-        Feedback.deny(player);
-    }
-
-    private static void status(EntityPlayer player, String key, Object... args) {
-        player.sendStatusMessage(new TextComponentTranslation(key, args), true);
-    }
-
-    @Override
-    public boolean canBeCollidedWith() {
-        return !isDead;
-    }
-
-    @Override
-    public boolean canBePushed() {
-        return false;
     }
 
     @Override
@@ -679,10 +616,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
     protected void writeEntityToNBT(NBTTagCompound compound) {
         super.writeEntityToNBT(compound);
         compound.setInteger("Kind", getKind().ordinal());
-        compound.setString("Unit", dataManager.get(UNIT_TYPE));
-        if (owner != null) {
-            compound.setUniqueId("Owner", owner);
-        }
+        compound.setString("Unit", getHeldTypeId());
         compound.setDouble("Fuel", fuel);
         compound.setFloat("UnitHealth", getUnitHealth());
         ItemVehicle.writeLoadout(compound, loadout);
@@ -696,8 +630,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
     protected void readEntityFromNBT(NBTTagCompound compound) {
         super.readEntityFromNBT(compound);
         dataManager.set(KIND, compound.getInteger("Kind"));
-        dataManager.set(UNIT_TYPE, compound.getString("Unit"));
-        owner = compound.hasUniqueId("Owner") ? compound.getUniqueId("Owner") : null;
+        setHeldTypeId(compound.getString("Unit"));
         setFuel(compound.getDouble("Fuel"));
         setUnitHealth(compound.hasKey("UnitHealth") ? compound.getFloat("UnitHealth") : 1);
         loadout = ItemVehicle.readLoadout(compound);
