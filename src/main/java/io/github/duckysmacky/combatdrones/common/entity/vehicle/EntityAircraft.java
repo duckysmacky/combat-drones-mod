@@ -1,7 +1,11 @@
 package io.github.duckysmacky.combatdrones.common.entity.vehicle;
 
 
+import io.github.duckysmacky.combatdrones.common.component.AirSeekerComponent;
 import io.github.duckysmacky.combatdrones.common.component.FlareDispenser;
+import io.github.duckysmacky.combatdrones.common.component.ModeController;
+import io.github.duckysmacky.combatdrones.common.component.RouteNavigator;
+import io.github.duckysmacky.combatdrones.common.component.WeaponSystem;
 import io.github.duckysmacky.combatdrones.common.component.SyncedLockCharges;
 import io.github.duckysmacky.combatdrones.common.entity.base.LockOnCarrier;
 import io.github.duckysmacky.combatdrones.common.entity.base.VehicleEntity;
@@ -158,26 +162,12 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     private static final SyncedLockCharges.Keys LOCK_KEYS = new SyncedLockCharges.Keys(LOCK_MAX, LOCK_CHARGES, LOCK_READY_TICK, LOCK_RELOAD_LENGTH);
 
     protected final FixedWingFlight.State flight = new FixedWingFlight.State();
-    private Route route = Route.empty(Route.TerminalAction.LOITER);
-    private int waypointIndex;
-    private double launchY;
+    private final RouteNavigator nav = new RouteNavigator(this);
+    private final ModeController modes = new ModeController(this, GUNNERY_MODE, MODE_SWITCH_READY_TICK, MODE_SWITCH_LENGTH, MODE_SWITCH_TARGET);
+    private final AirSeekerComponent seeker = new AirSeekerComponent(this, SEEKER_TARGET, SEEKER_PROGRESS);
+    private final WeaponSystem weapons = new WeaponSystem(this, COOLDOWN_READY_TICK, COOLDOWN_LENGTH);
     public double fuel;
     protected float health;
-    /** The runway it took off from: where it goes back to land. Null for units summoned without one. */
-    @Nullable
-    private Route.Runway homeRunway;
-    /** On the runway's deck: rolling for takeoff (no flight model, no collisions), or flying. */
-    private boolean takingOff;
-    private int takeoffTicks;
-    /** Just lifted off: climbing straight ahead ({@code runways.climbOutHeight}) before turning onto the route. */
-    private boolean climbingOut;
-    /** "Return to runway": the route set aside (kept, Apply brings it back) and only landing. */
-    private boolean recalling;
-    /** Landed: rolling out on the runway it's landing on, braking to a stop, then parked on it. */
-    @Nullable
-    private Route.Runway rollingOutOn;
-    /** Its runway is there and free to land on, as last checked (unknown counts as free until it's close). */
-    private boolean runwayFree = true;
     // Manual control ("Take control"): the controller's latest input, and when it arrived
     private double manualPitch;
     private double manualRoll;
@@ -203,11 +193,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     private Vec3d gunnerTarget;
     private boolean gunnerTrigger;
     private long gunnerInputTick = Long.MIN_VALUE;
-    // Dual-mode aircraft state (primary Flight <-> secondary mission mode), hold attitude during switch, and auto-loiter flag
-    private final ModeSwitch modeSwitch = new ModeSwitch();
-    private double switchHoldHeading;
-    private double switchHoldAltitude;
-    private boolean autoLoiter;
+
     /** A point picked from the camera (click-designate scheme): overrides the route with a strike. */
     @Nullable
     private Vec3d designatedTarget;
@@ -218,32 +204,8 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     private int designateCooldown;
     /** Sensor units: lock-on charges. */
     private final SyncedLockCharges lockCharges = new SyncedLockCharges(this, LOCK_KEYS);
-    /** Fighter jets with AIR_MISSILE: forward nose seeker and target lock warning bookkeeping. */
-    private static final int SEEKER_GRACE_TICKS = 5;
-    private static final int SEEKER_WARNING_INTERVAL = 5;
-    private static final float SEEKER_LOCKED_WARN_SECONDS = 1.0F;
-    private final AirSeeker.Tracker airSeeker = new AirSeeker.Tracker(SEEKER_GRACE_TICKS);
-    private int sentSeekerTarget = -1;
-    private float sentSeekerProgress;
-    @Nullable
-    private EntityPlayerMP seekerWarned;
-    private boolean seekerWarnedLocked;
-    private int seekerWarnedVehicle = -1;
-    private int noLockFeedbackCooldown;
     /** Reusable countermeasure flare dispenser (active on any plane carrying a FLARE_POD station). */
     private final FlareDispenser flares = new FlareDispenser();
-    /** Per station, ticks until it can fire again; fractional so fire rates aren't limited to 20 / whole ticks. */
-    private final double[] weaponCooldown = new double[Loadout.STATIONS];
-    /** This tick the autopilot was flying Return's final landing approach. */
-    private boolean landingApproach;
-    // Carpet run (bomber on autopilot): blocks still to fly straight on, the course and waypoint it is flown by, and
-    // ticks until the next bomb. shortcut: not saved, a run under way ends at a server restart; save it if that matters.
-    private double bombRun;
-    private double bombRunHeading;
-    private Route.Waypoint bombRunWaypoint;
-    private double bombRunTimer;
-    /** Server: the crates in its cargo bay, carried in and out of {@link #getLoadout}; clients only know the count. */
-    private List<CargoCrate> crates = new ArrayList<>();
 
     // Client-side presentation
     public float prevBank;
@@ -252,7 +214,6 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     private double serverY;
     private double serverZ;
     private boolean hasServerPosition;
-    public int hitFlashTicks;
     private boolean wasBoosting;
 
     public EntityAircraft(World world) {
@@ -267,9 +228,9 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         setLoadout(loadout);
         setTypeId(type.getId());
         this.owner = owner;
-        this.route = route;
+        this.nav.route = route;
         this.fuel = fuel;
-        this.launchY = y;
+        this.nav.launchY = y;
         setHealth(healthFraction * type.getMaxHP());
         setPosition(x, y, z);
         flight.position.set(x, y, z);
@@ -283,12 +244,19 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
 
     /** Server, before spawning: start on {@code runway}'s deck, standing, and roll out from there. */
     public void startTakeoff(Route.Runway runway) {
-        homeRunway = runway;
-        takingOff = true;
-        takeoffTicks = 0;
-        flight.speed = 0;
-        flight.pitch = 0;
+        nav.startTakeoff(runway, flight);
         syncPresentation();
+    }
+
+    public double velocityX() { return flight.velocity.x; }
+    public double velocityY() { return flight.velocity.y; }
+    public double velocityZ() { return flight.velocity.z; }
+
+    public void ensureLoiterOrbit(VehicleType type) {
+        if (!nav.route.endsInOrbit() || modes.isAutoLoiter()) {
+            nav.ensureLoiter(type, flight, paramsOf(type));
+            modes.setAutoLoiter(true);
+        }
     }
 
     @Override
@@ -324,15 +292,15 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     }
 
     public Route getRoute() {
-        return route;
+        return nav.route;
     }
 
     public int getWaypointIndex() {
-        return waypointIndex;
+        return nav.waypointIndex;
     }
 
     public double getLaunchY() {
-        return launchY;
+        return nav.launchY;
     }
 
     public float getBank() {
@@ -351,7 +319,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     /** Rockets and rounds left (synced for the HUD). A copy: change it through {@link #setLoadout}. */
     public Loadout getLoadout() {
         Loadout loadout = new Loadout();
-        loadout.setCrates(crates);
+        loadout.setCrates(weapons.crates);
         loadout.setAmmo(0, dataManager.get(AMMO));
         loadout.setAmmo(1, dataManager.get(AMMO_SECONDARY));
         loadout.setAmmo(2, dataManager.get(AMMO_TERTIARY));
@@ -383,7 +351,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
 
     /** Dual-mode aircraft: true in secondary mission mode (e.g. Gunner), false in primary Flight mode. Synced to all clients. */
     public boolean isSecondaryMode() {
-        return dataManager.get(GUNNERY_MODE);
+        return modes.isSecondary();
     }
 
     /** Gunship alias for {@link #isSecondaryMode()}. */
@@ -391,136 +359,36 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         return isSecondaryMode();
     }
 
-    /** Dual-mode aircraft: true while switching between primary and secondary modes. */
     public boolean isModeSwitching() {
-        return dataManager.get(MODE_SWITCH_LENGTH) > 0;
+        return modes.isSwitching();
     }
 
-    /** Dual-mode aircraft: true when switching primary -> secondary, false when returning to primary (valid across the full transition). */
     public boolean isSwitchingToSecondary() {
-        return isModeSwitching() && dataManager.get(MODE_SWITCH_TARGET);
+        return modes.isSwitchingToSecondary();
     }
 
-    /** Dual-mode aircraft: 0..1 progress of the current mode switch (0 when idle). */
     public float getModeSwitchProgress(float partialTicks) {
-        return ModeSwitch.progress(dataManager.get(MODE_SWITCH_READY_TICK), dataManager.get(MODE_SWITCH_LENGTH),
-                (int) world.getTotalWorldTime(), partialTicks);
+        return modes.getProgress(partialTicks);
     }
 
-    /** Dual-mode aircraft: seconds remaining in the current mode switch (0 when idle). */
     public float getModeSwitchSecondsLeft(float partialTicks) {
-        return ModeSwitch.secondsLeft(dataManager.get(MODE_SWITCH_READY_TICK), dataManager.get(MODE_SWITCH_LENGTH),
-                (int) world.getTotalWorldTime(), partialTicks);
+        return modes.getSecondsLeft(partialTicks);
     }
 
-    /** Dual-mode aircraft: total duration of the active mode switch in seconds (0 when idle). */
     public float getModeSwitchDurationSeconds() {
-        return dataManager.get(MODE_SWITCH_LENGTH) / 20.0F;
+        return modes.getDurationSeconds();
     }
 
-    /** Server: sets initial mode on launch ("Launch" starts Gunship in Gunner mode, "Launch & Fly" in Flight mode). */
     public void setInitialMode(boolean secondary) {
-        modeSwitch.setMode(secondary);
-        dataManager.set(GUNNERY_MODE, secondary);
-        dataManager.set(MODE_SWITCH_LENGTH, 0);
-        dataManager.set(MODE_SWITCH_READY_TICK, 0);
+        modes.setInitialMode(secondary);
     }
 
-    /** Transition duration in ticks for a dual-mode type. */
-    private static int modeSwitchDurationTicks(VehicleType type) {
-        if (type.getControlScheme() == VehicleType.ControlScheme.GIMBAL_OBSERVE) {
-            return (int) Math.round(ModConfig.uavModeSwitchSeconds * 20);
-        }
-        if (type.hasDropBay()) {
-            return (int) Math.round(ModConfig.bomberModeSwitchSeconds * 20);
-        }
-        return (int) Math.round(ModConfig.gunshipModeSwitchSeconds * 20);
-    }
-
-    /** Server: request toggling a dual-mode aircraft, either from the seat or remotely from the Mission Planner. */
     public void requestModeToggle(EntityPlayerMP sender, boolean fromPlanner) {
-        VehicleType type = getVehicleType();
-        boolean allowed = RemoteSessions.controllerOf(this) == sender || (fromPlanner && sender.getUniqueID().equals(owner));
-        if (!allowed || type == null || !type.hasDualModes()
-                || isDisabled() || takingOff || rollingOutOn != null || modeSwitch.isSwitching()) {
-            return;
-        }
-        boolean target = !isSecondaryMode();
-        switchHoldHeading = flight.heading;
-        switchHoldAltitude = posY;
-        int switchTicks = modeSwitchDurationTicks(type);
-        ModeSwitch.Event event = modeSwitch.start(target, switchTicks, flight.speed);
-        if (event == ModeSwitch.Event.INSTANT) {
-            applyModeSwitchMidpoint(type);
-            clearModeSwitchSync();
-        } else if (modeSwitch.isSwitching()) {
-            dataManager.set(MODE_SWITCH_TARGET, target);
-            dataManager.set(MODE_SWITCH_LENGTH, switchTicks);
-            dataManager.set(MODE_SWITCH_READY_TICK, (int) world.getTotalWorldTime() + switchTicks);
-        }
-        if (fromPlanner) {
-            PlannerServer.refresh(sender, getEntityId());
-        }
-    }
-
-    private void tickModeSwitch(VehicleType type) {
-        if (!modeSwitch.isSwitching()) {
-            return;
-        }
-        if (isDisabled()) {
-            modeSwitch.cancel();
-            clearModeSwitchSync();
-            return;
-        }
-        ModeSwitch.Event event = modeSwitch.tick();
-        if (event == ModeSwitch.Event.MIDPOINT) {
-            applyModeSwitchMidpoint(type);
-        } else if (event == ModeSwitch.Event.FINISHED) {
-            clearModeSwitchSync();
-        } else if (event == ModeSwitch.Event.INSTANT) {
-            applyModeSwitchMidpoint(type);
-            clearModeSwitchSync();
-        }
-    }
-
-    /** Switches the actual flight/mission state at the halfway point (behind the opaque transition curtain). */
-    private void applyModeSwitchMidpoint(VehicleType type) {
-        boolean secondary = modeSwitch.isSecondary();
-        dataManager.set(GUNNERY_MODE, secondary);
-        if (secondary) {
-            if (type.getControlScheme() == VehicleType.ControlScheme.GUNNER
-                    || type.getControlScheme() == VehicleType.ControlScheme.GIMBAL_OBSERVE) {
-                ensureGunneryLoiter(type);
-            }
-        } else {
-            double restored = modeSwitch.restoreSpeed(type.getMaxSpeed());
-            if (restored > 0) {
-                flight.speed = restored;
-            }
-            switchHoldHeading = flight.heading;
-            switchHoldAltitude = posY;
-        }
-    }
-
-    private void clearModeSwitchSync() {
-        dataManager.set(MODE_SWITCH_LENGTH, 0);
-        dataManager.set(MODE_SWITCH_READY_TICK, 0);
-    }
-
-    /** Ensures the Gunship has a loiter orbit when entering Gunnery mode; creates one at current position and height if none is set. */
-    private void ensureGunneryLoiter(VehicleType type) {
-        if (!route.endsInOrbit() || autoLoiter) {
-            double defaultRadius = Math.max(ModConfig.minLoiterRadius, Math.max(Route.DEFAULT_LOITER_RADIUS, type.getMinLoiterRadius()));
-            flight.position.set(posX, posY, posZ);
-            route = RouteAutopilot.createLoiterRoute(flight, launchY, defaultRadius, paramsOf(type), route.getRunway());
-            waypointIndex = route.size();
-            autoLoiter = true;
-            recalling = false;
-        }
+        modes.requestToggle(sender, fromPlanner, flight, isDisabled() || nav.takingOff || nav.rollingOutOn != null);
     }
 
     public void setLoadout(Loadout loadout) {
-        crates = loadout.getCrates();
+        weapons.crates = loadout.getCrates();
         dataManager.set(AMMO, loadout.getAmmo(0));
         dataManager.set(AMMO_SECONDARY, loadout.getAmmo(1));
         dataManager.set(AMMO_TERTIARY, loadout.getAmmo(2));
@@ -530,20 +398,20 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     }
 
     public boolean isStationOnCooldown(int station) {
-        return station >= 0 && station < Loadout.STATIONS && weaponCooldown[station] > 0;
+        return weapons.isStationOnCooldown(station);
     }
 
     public void beginStationCooldown(int station, double ticks) {
-        startCooldown(station, ticks);
+        weapons.startCooldown(station, ticks);
     }
 
     /** Server: replace the route in flight (Mission Planner "Apply"). The unit heads for the new first waypoint. */
     public void setRoute(Route newRoute) {
-        route = newRoute;
-        autoLoiter = false;
-        recalling = false;
-        waypointIndex = 0;
-        bombRun = 0;
+        nav.route = newRoute;
+        modes.setAutoLoiter(false);
+        nav.recalling = false;
+        nav.waypointIndex = 0;
+        weapons.resetBombRun();
         // A new plan (and target) from the planner replaces any point picked from the camera
         designatedTarget = null;
         dataManager.set(STRIKING, false);
@@ -611,29 +479,35 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
 
     /** Server tick of a unit with a known type: route autopilot or manual flight, fuel, movement and collisions. */
     protected void serverUpdate(VehicleType type) {
-        if (takingOff && !isDisabled()) {
+        if (nav.takingOff && !isDisabled()) {
             flareRequester = null;
-            takeoffRoll(type);
+            nav.takeoffRoll(type, flight);
+            syncPresentation();
+            anchor.hold(posX + flight.velocity.x * 20, posZ + flight.velocity.z * 20);
             return;
         }
-        if (rollingOutOn != null && !isDisabled()) {
-            clearAirSeeker();
+        if (nav.rollingOutOn != null && !isDisabled()) {
+            seeker.clear();
             stopFlareProgram();
-            rollOut(type);
+            if (nav.rollOut(type, flight)) {
+                detonate(type);
+            } else {
+                syncPresentation();
+            }
             return;
         }
         if (ticksExisted % 20 == 0) {
-            runwayFree = checkRunway(type);
+            nav.runwayFree = nav.checkRunway(type);
         }
         if (launchGrace > 0) {
-            launchGrace--; // counts from leaving the ramp, or from liftoff after a takeoff roll
+            launchGrace--;
         }
         if (downedFall(type)) {
-            clearAirSeeker();
+            seeker.clear();
             stopFlareProgram();
             return;
         }
-        tickModeSwitch(type);
+        modes.tick(type, flight, isDisabled());
         boolean boosting = isBoosting(type);
         dataManager.set(BOOSTING, boosting);
         if (type.isSensor()) {
@@ -646,14 +520,8 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         if (designateCooldown > 0) {
             designateCooldown--;
         }
-        if (noLockFeedbackCooldown > 0) {
-            noLockFeedbackCooldown--;
-        }
-        for (int station = 0; station < Loadout.STATIONS; station++) {
-            if (weaponCooldown[station] > 0) {
-                weaponCooldown[station] -= 1; // may dip just below 0; the next shot keeps that remainder
-            }
-        }
+        seeker.tickCooldown();
+        weapons.tickCooldowns();
         // The entity position is the truth (picks up /tp and positions set after NBT load)
         flight.position.set(posX, posY, posZ);
         FixedWingFlight.Controls controls = manualControls(type, params, boosting);
@@ -665,35 +533,43 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         }
         flares.tick(this, new Vec3d(flight.velocity.x, flight.velocity.y, flight.velocity.z));
         dataManager.set(DISPENSING_FLARES, flares.isDispensing());
-        landingApproach = false;
+        nav.landingApproach = false;
         Vec3d strikePoint = null;
         if (controls == null && designatedTarget != null) {
             controls = RouteAutopilot.pursue(flight, designatedTarget.x, designatedTarget.y, designatedTarget.z, terrainFloor(), params, fuel > 0);
             strikePoint = designatedTarget;
         }
         if (controls != null) {
-            bombRun = 0; // hands on the controls end a carpet run
-        } else if (bombRun > 0) {
-            controls = flyBombRun(type, params);
+            weapons.resetBombRun();
+        } else if (weapons.isBombRunActive()) {
+            controls = weapons.flyBombRun(type, flight, params, nav.launchY, terrainFloor(), fuel > 0);
         }
-        if (climbingOut && homeRunway != null) {
-            double climbOutY = homeRunway.y + ModConfig.runwayClimbOutHeight;
-            climbingOut = posY < climbOutY;
-            if (controls == null && climbingOut) {
-                controls = RouteAutopilot.holdCourse(flight, homeRunway.heading, climbOutY + 2, Route.Speed.FAST.fraction, params, fuel > 0);
+        if (nav.climbingOut && nav.homeRunway != null) {
+            double climbOutY = nav.homeRunway.y + ModConfig.runwayClimbOutHeight;
+            nav.climbingOut = posY < climbOutY;
+            if (controls == null && nav.climbingOut) {
+                controls = RouteAutopilot.holdCourse(flight, nav.homeRunway.heading, climbOutY + 2, Route.Speed.FAST.fraction, params, fuel > 0);
             }
         }
         if (controls == null) {
             if (type.hasDualModes() && isModeSwitching() && (!isSecondaryMode() || type.hasDropBay())) {
-                double restored = modeSwitch.restoreSpeed(type.getMaxSpeed());
+                double restored = modes.restoreSpeed(type.getMaxSpeed());
                 double holdSpeed = restored > 0 ? Math.min(1.0, restored / type.getMaxSpeed()) : Route.Speed.FAST.fraction;
-                controls = RouteAutopilot.holdCourse(flight, switchHoldHeading, Math.max(switchHoldAltitude, terrainFloor()), holdSpeed, params, fuel > 0);
+                controls = RouteAutopilot.holdCourse(flight, modes.getHoldHeading(), Math.max(modes.getHoldAltitude(), terrainFloor()), holdSpeed, params, fuel > 0);
             } else {
-                RouteAutopilot.Command command = autopilotCommand(type, params);
+                double fixedSpeedFraction = 0;
+                if (isSecondaryMode()) {
+                    if (type.getControlScheme() == VehicleType.ControlScheme.GUNNER) {
+                        fixedSpeedFraction = Math.min(1.0, ModConfig.gunshipGunnerSpeed / type.getMaxSpeed());
+                    } else if (type.getControlScheme() == VehicleType.ControlScheme.GIMBAL_OBSERVE) {
+                        fixedSpeedFraction = Math.min(1.0, ModConfig.uavScanSpeed / type.getMaxSpeed());
+                    }
+                }
+                RouteAutopilot.Command command = nav.command(type, flight, params, terrainFloor(), strikeGroundY(), fixedSpeedFraction, weapons);
                 controls = command.controls;
-                landingApproach = command.phase == RouteAutopilot.Phase.LAND;
+                nav.landingApproach = command.phase == RouteAutopilot.Phase.LAND;
                 if (command.phase == RouteAutopilot.Phase.STRIKE) {
-                    strikePoint = routeStrikePoint();
+                    strikePoint = nav.strikePoint(strikeGroundY());
                 }
             }
         }
@@ -705,10 +581,14 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         }
         // Down onto its runway: on the autopilot's landing approach, or flown in by hand
         Route.Runway runway = landingRunway();
-        boolean landing = landingApproach || (handFlown && !climbingOut);
-        if (landing && runway != null && runwayFree && !type.isImpactDetonates() && RunwayOps.captured(flight, runway, type.getMaxSpeed())) {
-            rollingOutOn = runway; // whoever is flying it watches it roll out; the controls no longer do anything
-            rollOut(type);
+        boolean landing = nav.landingApproach || (handFlown && !nav.climbingOut);
+        if (landing && runway != null && nav.runwayFree && !type.isImpactDetonates() && RunwayOps.captured(flight, runway, type.getMaxSpeed())) {
+            nav.rollingOutOn = runway;
+            if (nav.rollOut(type, flight)) {
+                detonate(type);
+            } else {
+                syncPresentation();
+            }
             return;
         }
 
@@ -735,189 +615,33 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         anchor.hold(posX + flight.velocity.x * 20, posZ + flight.velocity.z * 20);
     }
 
-    /**
-     * Server tick of the takeoff run: spool up, roll down the centreline (moved directly: the deck was checked clear
-     * when the runway went down), and lift off into the climb-out. Nobody's input counts until it's airborne.
-     */
-    private void takeoffRoll(VehicleType type) {
-        flight.position.set(posX, posY, posZ);
-        boolean airborne = RunwayOps.takeoffRoll(flight, homeRunway, type.getMaxSpeed(), takeoffTicks++,
-                (int) Math.round(ModConfig.runwaySpoolUpSeconds * 20), ModConfig.runwayLiftoffSpeed);
-        fuel = Math.max(0, fuel - DroneSystems.drainPerTick(type.getDrainRatePerTick(), 1));
-        setPosition(flight.position.x, flight.position.y, flight.position.z);
-        syncPresentation();
-        anchor.hold(posX + flight.velocity.x * 20, posZ + flight.velocity.z * 20);
-        if (airborne) {
-            takingOff = false;
-            climbingOut = true;
-        }
-    }
-
-    /** Where Return lands: the runway the route names, else the one it took off from. Null if it has neither. */
     @Nullable
     public Route.Runway landingRunway() {
-        return route.getRunway() != null ? route.getRunway() : homeRunway;
+        return nav.landingRunway();
     }
 
-    /** The runway it took off from, or null. */
     @Nullable
     public Route.Runway getHomeRunway() {
-        return homeRunway;
+        return nav.homeRunway;
     }
 
-    /** "Return to runway" was pressed: flying back to land, the route set aside until the next Apply. */
     public boolean isRecalling() {
-        return recalling;
+        return nav.recalling;
     }
 
-    /** Server: sets the route aside and heads back to land. False (nothing changes) if it has no runway. */
     public boolean recall() {
         if (landingRunway() == null || getVehicleType() == null || getVehicleType().isImpactDetonates()) {
             return false;
         }
-        recalling = true;
-        bombRun = 0;
+        nav.recalling = true;
+        weapons.resetBombRun();
         designatedTarget = null;
         dataManager.set(STRIKING, false);
         return true;
     }
 
-    /**
-     * Is its runway there and free? Only judged close by, where a missing runway means it's gone (the runway's chunk
-     * is loaded); far off an unknown runway counts as free.
-     */
-    private boolean checkRunway(VehicleType type) {
-        Route.Runway runway = landingRunway();
-        if (runway == null || Math.hypot(runway.x - posX, runway.z - posZ) > RUNWAY_CHECK_RANGE) {
-            return true;
-        }
-        BlockPos threshold = new BlockPos(runway.x, runway.y, runway.z);
-        if (!world.isBlockLoaded(threshold)) {
-            return true;
-        }
-        Entity entity = ((WorldServer) world).getEntityFromUuid(runway.id);
-        // A runway knocked out by an EMP can't take it in yet: circle until it comes back
-        return entity instanceof EntityRunway && ((EntityRunway) entity).canTake(type, owner) && !((EntityRunway) entity).isEmpDisabled();
-    }
-
-    /** Server tick of the roll-out after a landing; once stopped it's parked on the runway (or wrecked if it's gone). */
-    private void rollOut(VehicleType type) {
-        flight.position.set(posX, posY, posZ);
-        boolean stopped = RunwayOps.rollout(flight, rollingOutOn);
-        setPosition(flight.position.x, flight.position.y, flight.position.z);
-        syncPresentation();
-        if (!stopped) {
-            return;
-        }
-        Entity entity = ((WorldServer) world).getEntityFromUuid(rollingOutOn.id);
-        if (entity instanceof EntityRunway && ((EntityRunway) entity).canTake(type, owner)) {
-            ((EntityRunway) entity).dock(type, this);
-            setDead();
-        } else {
-            detonate(type);
-        }
-    }
-
-    /** The route (and its terminal action) on autopilot, or straight back to land when recalled. */
-    private RouteAutopilot.Command autopilotCommand(VehicleType type, FixedWingFlight.Params params) {
-        double fixedSpeedFraction = 0;
-        if (isSecondaryMode()) {
-            if (type.getControlScheme() == VehicleType.ControlScheme.GUNNER) {
-                fixedSpeedFraction = Math.min(1.0, ModConfig.gunshipGunnerSpeed / type.getMaxSpeed());
-            } else if (type.getControlScheme() == VehicleType.ControlScheme.GIMBAL_OBSERVE) {
-                fixedSpeedFraction = Math.min(1.0, ModConfig.uavScanSpeed / type.getMaxSpeed());
-            }
-        }
-        RouteAutopilot.Situation situation = new RouteAutopilot.Situation(launchY, terrainFloor(), fuel > 0,
-                fuel / type.getBatteryOrFuelCapacity(), ModConfig.lowFuelFraction, type.isArmed() && type.isImpactDetonates(),
-                strikeGroundY(), landingRunway(), runwayFree, fixedSpeedFraction);
-        if (recalling) {
-            return RouteAutopilot.returnToRunway(flight, situation, params, waypointIndex);
-        }
-        RouteAutopilot.Command command = RouteAutopilot.guide(flight, route, waypointIndex, situation, params);
-        if (command.waypointIndex > waypointIndex && waypointIndex < route.size()) {
-            passDropPoint(type, waypointIndex);
-        }
-        waypointIndex = command.waypointIndex;
-        return command;
-    }
-
-    /**
-     * The autopilot just passed waypoint {@code index}: it lets one bomb or crate go there, or starts a carpet run along
-     * the leg it arrived on (its own heading for the first waypoint).
-     */
-    private void passDropPoint(VehicleType type, int index) {
-        Route.Waypoint waypoint = route.get(index);
-        if (!waypoint.isDrop() || !type.hasDropBay()) {
-            return;
-        }
-        if (waypoint.dropLength == 0) {
-            dropFromBay(type);
-            return;
-        }
-        bombRun = waypoint.dropLength;
-        bombRunWaypoint = waypoint;
-        bombRunTimer = 0;
-        bombRunHeading = flight.heading;
-        if (index > 0) {
-            Route.Waypoint from = route.get(index - 1);
-            bombRunHeading = Math.toDegrees(Math.atan2(-(waypoint.x - from.x), waypoint.z - from.z));
-        }
-    }
-
-    /** One tick of a carpet run: straight on at the drop point's height and speed, a bomb or crate every carpet interval. */
-    private FixedWingFlight.Controls flyBombRun(VehicleType type, FixedWingFlight.Params params) {
-        bombRun -= flight.speed;
-        if (--bombRunTimer <= 0) {
-            if (!dropFromBay(type)) {
-                bombRun = 0; // bay empty
-            }
-            bombRunTimer += carpetIntervalTicks(type, getLoadout());
-        }
-        return RouteAutopilot.holdCourse(flight, bombRunHeading, Math.max(launchY + bombRunWaypoint.altitude, terrainFloor()),
-                bombRunWaypoint.speed.fraction, params, fuel > 0);
-    }
-
-    /** Ticks between two bombs, or crates, of a carpet run. */
     public static double carpetIntervalTicks(VehicleType type, Loadout loadout) {
-        return type.getCrateCapacity() > 0 ? ModConfig.crateDropIntervalTicks : loadout.getBombKind().getCarpetIntervalTicks();
-    }
-
-    /** Releases one bomb, or the first crate, from the bay, whatever its hand-drop cooldown says; false when there's none. */
-    private boolean dropFromBay(VehicleType type) {
-        int station = type.dropBayStation();
-        Loadout loadout = getLoadout();
-        if (type.getCrateCapacity() > 0) {
-            if (loadout.getCrates().isEmpty()) {
-                return false;
-            }
-            CargoCrate crate = loadout.takeCrate(0);
-            setLoadout(loadout);
-            releaseCrate(crate);
-            return true;
-        }
-        if (station < 0 || loadout.getAmmo(station) <= 0) {
-            return false;
-        }
-        loadout.setAmmo(station, loadout.getAmmo(station) - 1);
-        setLoadout(loadout);
-        releaseBomb(loadout.getBombKind());
-        return true;
-    }
-
-    /** What an autopilot strike is aiming at: the marked target for Destroy, else the ground under the last waypoint. */
-    @Nullable
-    private Vec3d routeStrikePoint() {
-        Route.Target target = route.getTarget();
-        if (route.getTerminal() == Route.TerminalAction.DESTROY && target != null && !Double.isNaN(target.y)) {
-            return new Vec3d(target.x, target.y, target.z);
-        }
-        if (route.size() == 0) {
-            return null;
-        }
-        Route.Waypoint last = route.get(route.size() - 1);
-        double groundY = strikeGroundY();
-        return new Vec3d(last.x, Double.isNaN(groundY) ? launchY : groundY, last.z);
+        return WeaponSystem.carpetIntervalTicks(type, loadout);
     }
 
     /** Boost: a remotely controlled munition, afterburner jet, or Stealth Bomber in Flight mode while Space is held. */
@@ -1012,7 +736,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         boolean baySwitching = type.hasDropBay() && isModeSwitching();
         if ((scheme != VehicleType.ControlScheme.STICK && !dualFlight) || baySwitching || RemoteSessions.controllerOf(this) == null) {
             sightHolding = false;
-            clearAirSeeker();
+            seeker.clear();
             return null;
         }
         // Input stopped arriving (lag spike): centre the stick, keep the throttle
@@ -1022,7 +746,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
             manualTrigger = false;
             flareRequester = null;
         }
-        tickAirSeeker(type);
+        seeker.tick(type);
         boolean inBombSight = type.hasDropBay() && isSecondaryMode();
         if (manualTrigger && !dualFlight && (!type.hasDropBay() || inBombSight)) {
             int station = getSelectedStation();
@@ -1030,7 +754,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
                     || type.getWeapon(station).isCountermeasure()) {
                 station = 0;
             }
-            fireWeapon(type, station, Vec3d.fromPitchYaw(rotationPitch, rotationYaw), true);
+            weapons.fire(type, station, Vec3d.fromPitchYaw(rotationPitch, rotationYaw), true, flight, seeker, getBlameTarget());
         }
         if (inBombSight) {
             if (!sightHolding) {
@@ -1066,163 +790,24 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
                 aim = toTarget.normalize();
             }
         }
-        fireWeapon(type, getSelectedStation(), aim, false);
+        weapons.fire(type, getSelectedStation(), aim, false, flight, seeker, getBlameTarget());
     }
 
-    /**
-     * Fires one rocket or round from {@code station} along {@code aim} (a unit vector), if the weapon is ready and
-     * there's ammo. Manual control only. {@code inheritVelocity}: projectiles also carry the plane's own velocity,
-     * right when firing along the nose; the gunner fires across the flight path, where it would carry every shot
-     * off to the side (12 blocks over 100 for a cannon shell from a cruising gunship).
-     */
-    private void fireWeapon(VehicleType type, int station, Vec3d aim, boolean inheritVelocity) {
-        Loadout loadout = getLoadout();
-        VehicleType.WeaponType weapon = type.getWeapon(station);
-        if (weapon == VehicleType.WeaponType.NONE || weapon.isCountermeasure() || weaponCooldown[station] > 0 || loadout.getAmmo(station) <= 0) {
-            return;
-        }
-        if (weapon == VehicleType.WeaponType.AIR_MISSILE) {
-            Entity lockedTarget = airSeeker.isLocked() ? world.getEntityByID(airSeeker.getLockedId()) : null;
-            if (lockedTarget != null && (!lockedTarget.isEntityAlive() || hasRadarStealth(lockedTarget))) {
-                lockedTarget = null;
-            }
-            if (lockedTarget == null && !ModConfig.airMissileAllowDumbFire) {
-                if (noLockFeedbackCooldown <= 0) {
-                    EntityPlayerMP controller = RemoteSessions.controllerOf(this);
-                    if (controller != null) {
-                        controller.sendStatusMessage(new TextComponentTranslation("message.combat_drones.fighter.no_lock"), true);
-                        Feedback.deny(controller);
-                    }
-                    noLockFeedbackCooldown = 20;
-                }
-                return;
-            }
-            loadout.setAmmo(station, loadout.getAmmo(station) - 1);
-            setLoadout(loadout);
-            startCooldown(station, ModConfig.airMissileCooldownTicks);
-            // Launch alternately from left and right underwing pylons
-            Vec3d right = aim.crossProduct(new Vec3d(0, 1, 0));
-            if (right.lengthSquared() > 1.0E-6) {
-                right = right.normalize();
-            } else {
-                right = new Vec3d(1, 0, 0);
-            }
-            double side = (loadout.getAmmo(station) % 2 == 0 ? 1.0 : -1.0) * (width * 0.65);
-            Vec3d muzzle = new Vec3d(posX, posY + height * 0.35, posZ).add(aim.scale(Math.max(1.2, width * 0.8))).add(right.scale(side));
-            Vec3d carried = inheritVelocity ? new Vec3d(flight.velocity.x, flight.velocity.y, flight.velocity.z) : Vec3d.ZERO;
-            Vec3d velocity = aim.scale(ModConfig.airMissileSpeed).add(carried);
-            world.spawnEntity(new EntityProjectile(world, this, owner, muzzle, velocity, EntityProjectile.Kind.AIR_MISSILE,
-                    (float) ModConfig.airMissileBlastPower, (float) ModConfig.airMissileDamage)
-                    .home(lockedTarget, ModConfig.airMissileTurnDegreesPerTick, (int) Math.round(ModConfig.airMissileFuelSeconds * 20)));
-            world.playSound(null, posX, posY, posZ, ModSounds.WEAPON_AIR_MISSILE, SoundCategory.NEUTRAL, 4.5F, 1.0F);
-            EffectPacket.stingerLaunch(world, muzzle, aim);
-            clearAirSeeker();
-            return;
-        }
-        if (station == type.dropBayStation()) {
-            startCooldown(station, type.getCrateCapacity() > 0 ? ModConfig.crateDropIntervalTicks : loadout.getBombKind().getCooldownTicks());
-            dropFromBay(type);
-            return;
-        }
-        loadout.setAmmo(station, loadout.getAmmo(station) - 1);
-        setLoadout(loadout);
-        Vec3d muzzle = new Vec3d(posX, posY + height / 2, posZ).add(aim.scale(Math.max(1.2, width)));
-        Vec3d carried = inheritVelocity ? new Vec3d(flight.velocity.x, flight.velocity.y, flight.velocity.z) : Vec3d.ZERO;
-        if (weapon == VehicleType.WeaponType.ROCKET_POD) {
-            startCooldown(station, type.getRocketCooldownTicks() > 0 ? type.getRocketCooldownTicks() : ModConfig.rocketCooldownTicks);
-            RocketType kind = loadout.getRocketKind();
-            Vec3d velocity = aim.scale(ModConfig.rocketSpeed).add(carried);
-            world.spawnEntity(new EntityProjectile(world, this, owner, muzzle, velocity,
-                    kind == RocketType.HEAVY ? EntityProjectile.Kind.HEAVY_ROCKET : EntityProjectile.Kind.ROCKET, (float) kind.getBlastPower(), 0));
-            world.playSound(null, posX, posY, posZ, ModSounds.WEAPON_ROCKET, SoundCategory.NEUTRAL, 4.5F, kind == RocketType.HEAVY ? 0.8F : 1.0F);
-        } else if (weapon == VehicleType.WeaponType.CANNON) {
-            startCooldown(station, ModConfig.cannonCooldownTicks);
-            Vec3d velocity = spread(aim, ModConfig.cannonSpread).scale(ModConfig.cannonSpeed).add(carried);
-            world.spawnEntity(new EntityProjectile(world, this, owner, muzzle, velocity, EntityProjectile.Kind.CANNON_SHELL,
-                    (float) ModConfig.cannonBlastPower, (float) ModConfig.cannonDamage));
-            EffectPacket.gunShot(world, getPositionVector(), false);
-        } else if (weapon == VehicleType.WeaponType.HOWITZER) {
-            startCooldown(station, ModConfig.howitzerCooldownTicks);
-            Vec3d velocity = spread(aim, ModConfig.howitzerSpread).scale(ModConfig.howitzerSpeed).add(carried);
-            world.spawnEntity(new EntityProjectile(world, this, owner, muzzle, velocity, EntityProjectile.Kind.HOWITZER_SHELL,
-                    (float) ModConfig.howitzerBlastPower, (float) ModConfig.howitzerDamage));
-            EffectPacket.gunShot(world, getPositionVector(), true);
-        } else {
-            startCooldown(station, ModConfig.gunCooldownTicks);
-            fireRound(muzzle, aim);
-        }
-    }
-
-    /** A bomb leaves the bay: out under the belly, falling with the plane's own velocity. */
-    private void releaseBomb(AerialBombType kind) {
-        world.spawnEntity(new EntityBomb(world, kind, posX, releaseY(), posZ, flight.velocity.x, flight.velocity.y, flight.velocity.z, owner, this));
-        world.playSound(null, posX, posY, posZ, ModSounds.BOMBER_RELEASE, SoundCategory.NEUTRAL, 3.0F, 0.95F + rand.nextFloat() * 0.1F);
-    }
-
-    /** The height a bomb or crate leaves the bay at. */
     public double releaseY() {
         VehicleType type = getVehicleType();
         return posY - (type != null && type.getCrateCapacity() > 0 ? EntityCargoCrate.SIZE : 0.6);
     }
 
-    /** A crate slides out under the tail ramp and its parachute opens. */
-    private void releaseCrate(CargoCrate crate) {
-        EntityCargoCrate dropped = new EntityCargoCrate(world, crate, posX, releaseY(), posZ, rotationYaw);
-        if (!world.getCollisionBoxes(dropped, dropped.getEntityBoundingBox()).isEmpty()) {
-            dropped.setPosition(posX, posY, posZ); // skimming the ground: the plane's own box is clear
-        }
-        dropped.parachute(flight.velocity.x, flight.velocity.y, flight.velocity.z);
-        world.spawnEntity(dropped);
-        world.playSound(null, posX, posY, posZ, SoundEvents.BLOCK_PISTON_EXTEND, SoundCategory.NEUTRAL, 3.0F, 0.6F);
-    }
-
-    private void startCooldown(int station, double ticks) {
-        weaponCooldown[station] += ticks;
-        int length = (int) Math.ceil(weaponCooldown[station]);
-        dataManager.set(COOLDOWN_LENGTH.get(station), length);
-        dataManager.set(COOLDOWN_READY_TICK.get(station), (int) world.getTotalWorldTime() + length);
-    }
-
-    /** Client: share of {@code station}'s cooldown still to go (0 = ready), for the HUD. */
     public float getCooldownLeft(int station) {
-        int length = dataManager.get(COOLDOWN_LENGTH.get(station));
-        int remaining = dataManager.get(COOLDOWN_READY_TICK.get(station)) - (int) world.getTotalWorldTime();
-        return length <= 0 || remaining <= 0 ? 0 : Math.min(1, remaining / (float) length);
+        return weapons.getCooldownLeft(station);
     }
 
-    /** Server: whole ticks until {@code station} can fire again. */
     public int getCooldownTicks(int station) {
-        return Math.max(0, (int) Math.ceil(weaponCooldown[station]));
+        return weapons.getCooldownTicks(station);
     }
 
-    /** The length of {@code station}'s last cooldown, in ticks. */
     public int getCooldownLength(int station) {
-        return dataManager.get(COOLDOWN_LENGTH.get(station));
-    }
-
-    /** Gun mount: hitscan along {@code aim} with a little spread; nearby players see a tracer. */
-    private void fireRound(Vec3d muzzle, Vec3d aim) {
-        Vec3d end = muzzle.add(spread(aim, ModConfig.gunSpread).scale(ModConfig.gunRange));
-        RayTraceResult hit = Raytrace.firstResult(world, muzzle, end, this, ModConfig.gunHitMargin);
-        if (hit != null && hit.entityHit != null) {
-            if (hit.entityHit instanceof EntityLivingBase) {
-                // 10 rounds a second would otherwise mostly land inside vanilla's hurt cooldown and do nothing
-                hit.entityHit.hurtResistantTime = 0;
-            }
-            hit.entityHit.attackEntityFrom(new EntityDamageSourceIndirect("combat_drones.gunfire", this, getBlameTarget()).setProjectile(),
-                    (float) ModConfig.gunDamagePerRound);
-        }
-        Vec3d impact = hit != null ? hit.hitVec : end;
-        ModNetwork.CHANNEL.sendToAllAround(new GunFirePacket(muzzle, impact, hit != null, getEntityId()),
-                new NetworkRegistry.TargetPoint(world.provider.getDimension(), posX, posY, posZ, 160));
-        world.playSound(null, posX, posY, posZ, ModSounds.WEAPON_GUN, SoundCategory.NEUTRAL, 4.5F, 0.9F + rand.nextFloat() * 0.2F);
-    }
-
-    /** {@code aim} turned by a random aim error with a standard deviation of half {@code degrees}. */
-    private Vec3d spread(Vec3d aim, double degrees) {
-        float pitch = (float) Math.toDegrees(-Math.asin(MathHelper.clamp(aim.y, -1, 1)));
-        float yaw = (float) Math.toDegrees(Math.atan2(-aim.x, aim.z));
-        return Vec3d.fromPitchYaw(pitch + (float) (rand.nextGaussian() * degrees / 2), yaw + (float) (rand.nextGaussian() * degrees / 2));
+        return weapons.getCooldownLength(station);
     }
 
     private void stopFlareProgram() {
@@ -1233,111 +818,8 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         }
     }
 
-    /** Server: runs the aircraft's forward air-to-air / SEAD missile seeker while AIR_MISSILE is selected. */
-    private void tickAirSeeker(VehicleType type) {
-        int station = getSelectedStation();
-        if (type.getWeapon(station) != VehicleType.WeaponType.AIR_MISSILE || getLoadout().getAmmo(station) <= 0) {
-            clearAirSeeker();
-            return;
-        }
-        Vec3d eye = new Vec3d(posX, posY + height / 2, posZ);
-        Vec3d look = Vec3d.fromPitchYaw(rotationPitch, rotationYaw);
-        int currentId = airSeeker.getTargetId();
-        boolean currentValid = false;
-        if (currentId >= 0) {
-            Entity current = world.getEntityByID(currentId);
-            if (hasRadarStealth(current)) {
-                clearAirSeeker();
-                return;
-            }
-            currentValid = isSeekerTarget(current) && angleInSeeker(eye, look, current) >= 0;
-        }
-        int candidateId = -1;
-        if (currentId < 0) {
-            List<AirSeeker.Candidate> candidates = new ArrayList<>();
-            double range = ModConfig.airMissileLockRange;
-            AxisAlignedBB search = getEntityBoundingBox().grow(range);
-            for (Entity entity : world.getEntitiesWithinAABB(Entity.class, search, this::isSeekerTarget)) {
-                double angle = angleInSeeker(eye, look, entity);
-                if (angle >= 0) {
-                    candidates.add(new AirSeeker.Candidate(entity.getEntityId(), angle, entity.getDistanceSq(eye.x, eye.y, eye.z)));
-                }
-            }
-            AirSeeker.Candidate best = AirSeeker.pickBest(candidates);
-            if (best != null) {
-                candidateId = best.entityId;
-            }
-        }
-        int holdTicks = Math.max(1, (int) Math.round(ModConfig.airMissileLockSeconds * 20));
-        airSeeker.tick(currentValid, candidateId, holdTicks);
-        syncAirSeeker();
-    }
-
-    /** Resets the fighter's seeker and clears any lock warning it was sending to a target pilot. */
-    private void clearAirSeeker() {
-        airSeeker.reset();
-        syncAirSeeker();
-    }
-
-    private void syncAirSeeker() {
-        int targetId = airSeeker.getTargetId();
-        float progress = airSeeker.getProgress();
-        if (targetId != sentSeekerTarget || Math.abs(progress - sentSeekerProgress) >= 0.05F
-                || (progress == 0) != (sentSeekerProgress == 0) || (progress >= 1) != (sentSeekerProgress >= 1)) {
-            sentSeekerTarget = targetId;
-            sentSeekerProgress = progress;
-            dataManager.set(SEEKER_TARGET, targetId);
-            dataManager.set(SEEKER_PROGRESS, progress);
-        }
-        Entity entity = targetId >= 0 && ModConfig.airMissileWarnTarget ? world.getEntityByID(targetId) : null;
-        EntityPlayerMP warnee = entity == null ? null : StingerServer.warneeOf(entity);
-        boolean locked = airSeeker.isLocked();
-        int vehicleId = warnee == null ? -1 : entity.getEntityId();
-        if (seekerWarned != null && (seekerWarned != warnee || seekerWarnedLocked != locked || seekerWarnedVehicle != vehicleId)
-                && !seekerWarned.hasDisconnected()) {
-            ModNetwork.CHANNEL.sendTo(LockWarningPacket.ended(seekerWarnedLocked, LockWarningPacket.STINGER, seekerWarnedVehicle, getEntityId()), seekerWarned);
-        }
-        if (warnee != null && (warnee != seekerWarned || locked != seekerWarnedLocked || vehicleId != seekerWarnedVehicle
-                || warnee.ticksExisted % SEEKER_WARNING_INTERVAL == 0)) {
-            ModNetwork.CHANNEL.sendTo(new LockWarningPacket(locked, locked ? SEEKER_LOCKED_WARN_SECONDS : progress, LockWarningPacket.STINGER, entity, getEntityId()), warnee);
-        }
-        seekerWarned = warnee;
-        seekerWarnedLocked = locked;
-        seekerWarnedVehicle = vehicleId;
-    }
-
-    /** Hostile flying aircraft, active SAM Launcher, or active EMP Field Station not screened by nearby flares. */
-    private boolean isSeekerTarget(@Nullable Entity entity) {
-        if (entity == null || entity == this || !entity.isEntityAlive() || entity.world != world || hasRadarStealth(entity)) {
-            return false;
-        }
-        boolean aircraft = Emp.isVehicle(entity) && !entity.onGround && !isUnitGoingDown(entity);
-        boolean sead = (entity instanceof EntitySamLauncher && !((EntitySamLauncher) entity).isEmpDisabled())
-                || (entity instanceof EntityEmpStation && ((EntityEmpStation) entity).isActive());
-        if (!aircraft && !sead) {
-            return false;
-        }
-        if (Emp.spared(owner, Emp.ownerOf(entity), ModConfig.airMissileSpares)) {
-            return false;
-        }
-        return !(ModConfig.flareBreakLock && aircraft && EntityFlare.hasNearbyFlare(world, entity, ModConfig.flareDecoyRadius));
-    }
-
-    private static boolean isUnitGoingDown(Entity entity) {
-        return entity instanceof EntityAircraft ? ((EntityAircraft) entity).isShotDown()
-                : entity instanceof EntityHandFlownDrone && ((EntityHandFlownDrone) entity).isShotDown();
-    }
-
     public static boolean hasRadarStealth(@Nullable Entity entity) {
-        VehicleType type = entity instanceof EntityAircraft ? ((EntityAircraft) entity).getVehicleType()
-                : entity instanceof EntityHandFlownDrone ? ((EntityHandFlownDrone) entity).getVehicleType() : null;
-        return type != null && type.hasRadarStealth();
-    }
-
-    private double angleInSeeker(Vec3d eye, Vec3d look, Entity target) {
-        double angle = AirSeeker.angleInCone(look.x, look.y, look.z, target.posX - eye.x, target.posY + target.height / 2 - eye.y,
-                target.posZ - eye.z, ModConfig.airMissileLockRange, ModConfig.airMissileLockConeDegrees);
-        return angle >= 0 && ReconIntel.hasLineOfSight(world, eye, target) ? angle : -1;
+        return AirSeekerComponent.hasRadarStealth(entity);
     }
 
     /** Server: latest manual input from the network. Only the current controller's input counts; values arrive clamped. */
@@ -1434,7 +916,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     @Override
     public void setDead() {
         if (!world.isRemote) {
-            clearAirSeeker();
+            seeker.clear();
             stopFlareProgram();
             RemoteSessions.onUnitRemoved(this); // rider home before any explosion
         }
@@ -1468,10 +950,10 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
 
     /** Ground height under the last waypoint (where Dive aims), or NaN if that area isn't loaded. */
     private double strikeGroundY() {
-        if (route.size() == 0 || waypointIndex < route.size()) {
+        if (nav.route.size() == 0 || nav.waypointIndex < nav.route.size()) {
             return Double.NaN;
         }
-        Route.Waypoint last = route.get(route.size() - 1);
+        Route.Waypoint last = nav.route.get(nav.route.size() - 1);
         BlockPos column = new BlockPos(last.x, 0, last.z);
         return world.isBlockLoaded(column) ? world.getHeight(column).getY() : Double.NaN;
     }
@@ -1666,7 +1148,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         empTicks = 0;
         setHealth((float) ModConfig.shotDownFallingHP);
         graceUntil = world.getTotalWorldTime() + Math.round(ModConfig.shotDownGraceSeconds * 20);
-        bombRun = 0;
+        weapons.resetBombRun();
         designatedTarget = null;
         dataManager.set(STRIKING, false);
         dataManager.set(STRIKE_POINT, Optional.absent());
@@ -1746,24 +1228,12 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         if (owner != null) {
             compound.setUniqueId("Owner", owner);
         }
-        compound.setTag("Route", RouteCodec.toNbt(route));
-        compound.setInteger("WaypointIndex", waypointIndex);
-        compound.setDouble("LaunchY", launchY);
-        if (homeRunway != null) {
-            compound.setTag("HomeRunway", RouteCodec.runwayToNbt(homeRunway));
-        }
-        compound.setBoolean("TakingOff", takingOff);
-        compound.setInteger("TakeoffTicks", takeoffTicks);
-        compound.setBoolean("ClimbingOut", climbingOut);
-        compound.setBoolean("Recalling", recalling);
-        if (rollingOutOn != null) {
-            compound.setTag("RollingOutOn", RouteCodec.runwayToNbt(rollingOutOn));
-        }
+        nav.write(compound);
         compound.setDouble("Fuel", fuel);
         compound.setFloat("Health", health);
         lockCharges.write(compound);
         ItemVehicle.writeLoadout(compound, getLoadout());
-        CargoCrate.writeList(compound, crates);
+        CargoCrate.writeList(compound, weapons.crates);
         if (designatedTarget != null) {
             compound.setDouble("DesignatedX", designatedTarget.x);
             compound.setDouble("DesignatedY", designatedTarget.y);
@@ -1773,9 +1243,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         compound.setDouble("Pitch", flight.pitch);
         compound.setDouble("Bank", flight.bank);
         compound.setDouble("Speed", flight.speed);
-        compound.setBoolean("GunneryMode", isSecondaryMode());
-        compound.setBoolean("AutoLoiter", autoLoiter);
-        compound.setDouble("SavedFlightSpeed", modeSwitch.getSavedPrimarySpeed());
+        modes.write(compound);
     }
 
     @Override
@@ -1785,15 +1253,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         setState(compound.getBoolean("ShotDown") ? VehicleState.SHOT_DOWN : empTicks > 0 ? VehicleState.EMPED : VehicleState.FLYING);
         flight.velocity.set(compound.getDouble("VelocityX"), compound.getDouble("VelocityY"), compound.getDouble("VelocityZ"));
         owner = compound.hasUniqueId("Owner") ? compound.getUniqueId("Owner") : null;
-        route = RouteCodec.fromNbt(compound.getCompoundTag("Route"), Route.TerminalAction.LOITER);
-        waypointIndex = compound.getInteger("WaypointIndex");
-        launchY = compound.hasKey("LaunchY") ? compound.getDouble("LaunchY") : posY;
-        homeRunway = RouteCodec.runwayFromNbt(compound.getCompoundTag("HomeRunway"));
-        takingOff = homeRunway != null && compound.getBoolean("TakingOff");
-        takeoffTicks = compound.getInteger("TakeoffTicks");
-        climbingOut = compound.getBoolean("ClimbingOut");
-        recalling = compound.getBoolean("Recalling");
-        rollingOutOn = RouteCodec.runwayFromNbt(compound.getCompoundTag("RollingOutOn"));
+        nav.read(compound);
         fuel = compound.getDouble("Fuel");
         setHealth(compound.getFloat("Health"));
         lockCharges.read(compound);
@@ -1808,10 +1268,6 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         flight.bank = compound.getDouble("Bank");
         flight.speed = compound.getDouble("Speed");
         flight.position.set(posX, posY, posZ);
-        boolean secondary = compound.getBoolean("GunneryMode");
-        modeSwitch.setMode(secondary);
-        dataManager.set(GUNNERY_MODE, secondary);
-        autoLoiter = compound.getBoolean("AutoLoiter");
-        modeSwitch.setSavedPrimarySpeed(compound.hasKey("SavedFlightSpeed") ? compound.getDouble("SavedFlightSpeed") : -1);
+        modes.read(compound);
     }
 }
