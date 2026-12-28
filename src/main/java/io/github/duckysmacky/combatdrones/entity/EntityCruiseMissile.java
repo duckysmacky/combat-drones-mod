@@ -6,7 +6,7 @@ import io.github.duckysmacky.combatdrones.network.EffectPacket;
 import io.github.duckysmacky.combatdrones.physics.CruiseMissileFlight;
 import io.github.duckysmacky.combatdrones.physics.HandFlownFlight;
 import io.github.duckysmacky.combatdrones.physics.Route;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import io.github.duckysmacky.combatdrones.type.Loadout;
 import net.minecraft.entity.MoverType;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -36,7 +36,7 @@ import java.util.UUID;
  * <p>Only the dive's impact sets off the warhead. Shot down or crashed at any stage, only its fuel goes up
  * ({@code fuelBlastPower}), so shooting it on its pad doesn't wipe out the shooters.
  */
-public class EntityCruiseMissile extends EntityRampUnit {
+public class EntityCruiseMissile extends EntityAircraft {
     /** Longest a dive may last (ticks) before the missile is written off: it can't take this long to fall. */
     private static final int MAX_DIVE_TICKS = 2400;
     /** Movement lost to a collision beyond this (blocks/tick) counts as hitting something. */
@@ -76,7 +76,7 @@ public class EntityCruiseMissile extends EntityRampUnit {
     }
 
     /** A missile lighting up on its pad: upright, still, on the pad's heading. */
-    public EntityCruiseMissile(World world, DroneType type, @Nullable UUID owner, UUID padId, double fuel, double x, double y, double z, float heading) {
+    public EntityCruiseMissile(World world, VehicleType type, @Nullable UUID owner, UUID padId, double fuel, double x, double y, double z, float heading) {
         super(world, type, owner, Route.empty(Route.TerminalAction.LOITER), fuel, new Loadout(), 1, x, y, z, heading);
         this.padId = padId;
         flight.pitch = -90;
@@ -90,7 +90,7 @@ public class EntityCruiseMissile extends EntityRampUnit {
      * holds there for {@code strikeHoldSeconds} (armed, aimable, still) before it dives, which gives the server and the
      * pilot's client time to load the terrain round it: diving the moment it appeared made the first seconds stutter.
      */
-    public static EntityCruiseMissile strike(World world, DroneType type, @Nullable UUID owner, UUID padId, double x, double y, double z, float refHeading) {
+    public static EntityCruiseMissile strike(World world, VehicleType type, @Nullable UUID owner, UUID padId, double x, double y, double z, float refHeading) {
         EntityCruiseMissile missile = new EntityCruiseMissile(world, type, owner, padId, type.getBatteryOrFuelCapacity(), x, y, z, refHeading);
         missile.dataManager.set(STAGE, CruiseMissileFlight.Stage.HOLD.ordinal());
         missile.dive.refHeading = refHeading;
@@ -158,7 +158,7 @@ public class EntityCruiseMissile extends EntityRampUnit {
     }
 
     @Override
-    protected void serverUpdate(DroneType type) {
+    protected void serverUpdate(VehicleType type) {
         if (padId == null) {
             setDead();
             return;
@@ -176,7 +176,7 @@ public class EntityCruiseMissile extends EntityRampUnit {
     }
 
     /** Ignition on the pad, then a straight vertical climb, faster and faster; out of sight at the end. */
-    private void climbTick(DroneType type) {
+    private void climbTick(VehicleType type) {
         CruiseMissileFlight.Launch launch = MissileServer.launchSchedule();
         CruiseMissileFlight.Stage stage = launch.stageAt(elapsed);
         if (stage == CruiseMissileFlight.Stage.DONE) {
@@ -211,7 +211,7 @@ public class EntityCruiseMissile extends EntityRampUnit {
         anchor.hold(posX, posZ);
     }
 
-    private static CruiseMissileFlight.DiveParams diveParams(DroneType type) {
+    private static CruiseMissileFlight.DiveParams diveParams(VehicleType type) {
         return new CruiseMissileFlight.DiveParams(type.getMaxSpeed(), type.getAcceleration(), ModConfig.missileBoostMultiplier,
                 ModConfig.steerConeDegrees, ModConfig.missileSteerRateDegrees);
     }
@@ -221,7 +221,7 @@ public class EntityCruiseMissile extends EntityRampUnit {
     }
 
     /** Armed over the strike point: aimable but still. Then the dive starts, and everyone below is warned. */
-    private void holdTick(DroneType type) {
+    private void holdTick(VehicleType type) {
         boolean piloted = isPiloted();
         CruiseMissileFlight.steer(dive, piloted ? stickForward : 0, piloted ? stickRight : 0, diveParams(type));
         int holdTicks = (int) Math.round(ModConfig.strikeHoldSeconds * 20);
@@ -239,7 +239,7 @@ public class EntityCruiseMissile extends EntityRampUnit {
     }
 
     /** The strike: steered (or, without a pilot, held) inside the cone; anything it touches sets off the warhead. */
-    private void diveTick(DroneType type) {
+    private void diveTick(VehicleType type) {
         boolean piloted = isPiloted();
         boolean boost = piloted && boostHeld;
         CruiseMissileFlight.step(dive, piloted ? stickForward : 0, piloted ? stickRight : 0, boost, diveParams(type));
@@ -281,11 +281,11 @@ public class EntityCruiseMissile extends EntityRampUnit {
         syncPresentation();
     }
 
-    private void impact(DroneType type) {
+    private void impact(VehicleType type) {
         setDead();
         MissileStore.get(world).finish(padId, MissileStore.State.IMPACT);
         // The nose leads: blow up at the bottom of the upright box, where it touched
-        DroneExplosion.detonate((WorldServer) world, this, getBlameTarget(), posX, posY + 0.5, posZ, type.getBlastPower(),
+        VehicleExplosion.detonate((WorldServer) world, this, getBlameTarget(), posX, posY + 0.5, posZ, type.getBlastPower(),
                 (float) ModConfig.missileShrapnelDamage, (float) ModConfig.missileShrapnelRadius);
     }
 
@@ -296,7 +296,7 @@ public class EntityCruiseMissile extends EntityRampUnit {
             MissileStore.get(world).finish(padId, MissileStore.State.DESTROYED);
         }
         if (ModConfig.fuelBlastPower > 0) {
-            DroneExplosion.detonate((WorldServer) world, this, getBlameTarget(), posX, posY + height / 2, posZ, (float) ModConfig.fuelBlastPower);
+            VehicleExplosion.detonate((WorldServer) world, this, getBlameTarget(), posX, posY + height / 2, posZ, (float) ModConfig.fuelBlastPower);
         } else {
             DamageEffects.wreck(this);
         }
@@ -323,7 +323,7 @@ public class EntityCruiseMissile extends EntityRampUnit {
 
     /** An EMP only takes the steering away: the warhead still goes off in full on whatever it hits. */
     @Override
-    protected void empCrash(DroneType type) {
+    protected void empCrash(VehicleType type) {
         impact(type);
     }
 

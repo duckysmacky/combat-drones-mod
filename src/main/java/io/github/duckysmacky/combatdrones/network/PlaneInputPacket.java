@@ -1,6 +1,6 @@
 package io.github.duckysmacky.combatdrones.network;
 
-import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
+import io.github.duckysmacky.combatdrones.entity.EntityAircraft;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -86,9 +86,9 @@ public class PlaneInputPacket implements IMessage {
             EntityPlayerMP player = context.getServerHandler().player;
             FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> {
                 Entity entity = player.world.getEntityByID(message.unitId);
-                if (entity instanceof EntityRampUnit) {
+                if (entity instanceof EntityAircraft) {
                     // The unit itself rejects anyone who isn't its controller
-                    ((EntityRampUnit) entity).acceptManualInput(player, message.pitch, message.roll, message.throttle, message.trigger, message.free, message.boost,
+                    ((EntityAircraft) entity).acceptManualInput(player, message.pitch, message.roll, message.throttle, message.trigger, message.free, message.boost,
                             message.sight, message.station, message.flare);
                 }
             });

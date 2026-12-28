@@ -22,8 +22,8 @@ public enum FuelType {
     }
 
     /** The fuel {@code type} burns; same split as the ramp kinds, plus missiles. */
-    public static FuelType forUnit(DroneType type) {
-        if (type.getCategory() == DroneType.Category.VERTICAL_STRIKE) {
+    public static FuelType forUnit(VehicleType type) {
+        if (type.getCategory() == VehicleType.Category.MISSILE) {
             return JP10;
         }
         return type.isImpactDetonates() ? AVGAS : type.isHeavyRunway() ? JP8 : JET_A1;

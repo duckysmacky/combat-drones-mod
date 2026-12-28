@@ -7,8 +7,8 @@ import io.github.duckysmacky.combatdrones.network.ModNetwork;
 import io.github.duckysmacky.combatdrones.network.TabletActionPacket;
 import io.github.duckysmacky.combatdrones.network.TabletStatusPacket;
 import io.github.duckysmacky.combatdrones.physics.CruiseMissileFlight;
-import io.github.duckysmacky.combatdrones.type.DroneType;
-import io.github.duckysmacky.combatdrones.type.DroneTypes;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
+import io.github.duckysmacky.combatdrones.type.VehicleTypes;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
@@ -122,7 +122,7 @@ public final class MissileServer {
 
     /** What's stopping the pad from launching, or READY. */
     private static TabletStatusPacket.State padState(EntityMissilePad pad) {
-        DroneType type = pad.getMissileType();
+        VehicleType type = pad.getMissileType();
         if (type == null) {
             return TabletStatusPacket.State.NO_MISSILE;
         }
@@ -139,7 +139,7 @@ public final class MissileServer {
         if ((previous != null && previous.state.isActive()) || pad == null || !pad.isOwnedBy(player) || padState(pad) != TabletStatusPacket.State.READY) {
             return; // the status reply shows why
         }
-        DroneType type = pad.getMissileType();
+        VehicleType type = pad.getMissileType();
         long now = pad.world.getTotalWorldTime();
         long standbyTicks = (long) (pad.getFuel() / Math.max(1e-6, type.getDrainRatePerTick()));
         store.launch(pad, type.getId(), now, standbyTicks, now + launchSchedule().totalTicks() + CLIMB_GRACE_TICKS);
@@ -163,7 +163,7 @@ public final class MissileServer {
         if (distance > ModConfig.strikeRange || !player.world.getWorldBorder().contains(new BlockPos(targetX, 0, targetZ))) {
             return;
         }
-        DroneType type = DroneTypes.get(record.typeId);
+        VehicleType type = VehicleTypes.get(record.typeId);
         if (type == null) {
             store.finish(record.padId, MissileStore.State.LOST);
             return;

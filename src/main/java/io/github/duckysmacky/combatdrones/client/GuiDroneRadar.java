@@ -8,8 +8,8 @@ import io.github.duckysmacky.combatdrones.network.RadarRequestPacket;
 import io.github.duckysmacky.combatdrones.network.RadarScanPacket;
 import io.github.duckysmacky.combatdrones.network.RadarScanPacket.Affiliation;
 import io.github.duckysmacky.combatdrones.network.RadarScanPacket.Contact;
-import io.github.duckysmacky.combatdrones.type.DroneType;
-import io.github.duckysmacky.combatdrones.type.DroneTypes;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
+import io.github.duckysmacky.combatdrones.type.VehicleTypes;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.resources.I18n;
 import org.lwjgl.input.Mouse;
@@ -117,7 +117,7 @@ final class GuiDroneRadar extends GuiScreen {
     }
 
     private void drawContact(Contact contact, int x, int y) {
-        DroneType type = DroneTypes.get(contact.model);
+        VehicleType type = VehicleTypes.get(contact.model);
         String model = type == null ? contact.model : GeoModels.nameFor(type);
         Ui.brackets(x, y, 11, 11, 4, color(contact.affiliation));
         GeoModels.renderTopDown(model, x, y, contact.heading, ICON_SIZE);

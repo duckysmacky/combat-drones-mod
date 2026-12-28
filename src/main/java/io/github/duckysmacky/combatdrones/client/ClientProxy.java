@@ -17,10 +17,10 @@ import io.github.duckysmacky.combatdrones.entity.EntityFlare;
 import io.github.duckysmacky.combatdrones.entity.EntitySamLauncher;
 import io.github.duckysmacky.combatdrones.entity.EntityMissilePad;
 import io.github.duckysmacky.combatdrones.entity.EntityPilotBody;
-import io.github.duckysmacky.combatdrones.entity.EntityRocket;
+import io.github.duckysmacky.combatdrones.entity.EntityProjectile;
 import io.github.duckysmacky.combatdrones.entity.EntityRocketArtillery;
 import io.github.duckysmacky.combatdrones.entity.EntityPlaneWreck;
-import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
+import io.github.duckysmacky.combatdrones.entity.EntityAircraft;
 import io.github.duckysmacky.combatdrones.entity.EntityRunway;
 import io.github.duckysmacky.combatdrones.inventory.CargoHolder;
 import io.github.duckysmacky.combatdrones.inventory.ContainerCargo;
@@ -43,7 +43,7 @@ public class ClientProxy extends CommonProxy {
     public void preInit() {
         RenderingRegistry.registerEntityRenderingHandler(EntityHandFlownDrone.class, RenderHandFlownDrone::new);
         RenderingRegistry.registerEntityRenderingHandler(EntityBomb.class, RenderProjectile::bomb);
-        RenderingRegistry.registerEntityRenderingHandler(EntityRampUnit.class, RenderRampUnit::new);
+        RenderingRegistry.registerEntityRenderingHandler(EntityAircraft.class, RenderAircraft::new);
         RenderingRegistry.registerEntityRenderingHandler(EntityLaunchRamp.class, RenderLaunchRamp::new);
         RenderingRegistry.registerEntityRenderingHandler(EntityRunway.class, RenderLaunchRamp::new);
         RenderingRegistry.registerEntityRenderingHandler(EntityMissilePad.class, RenderMissilePad::new);
@@ -51,9 +51,9 @@ public class ClientProxy extends CommonProxy {
         RenderingRegistry.registerEntityRenderingHandler(EntitySamLauncher.class, RenderSamLauncher::new);
         RenderingRegistry.registerEntityRenderingHandler(EntityEmpBlast.class, RenderEmpBlast::new);
         RenderingRegistry.registerEntityRenderingHandler(EntityEmpOrb.class, RenderEmpOrb::new);
-        RenderingRegistry.registerEntityRenderingHandler(EntityCruiseMissile.class, RenderRampUnit::new);
+        RenderingRegistry.registerEntityRenderingHandler(EntityCruiseMissile.class, RenderAircraft::new);
         RenderingRegistry.registerEntityRenderingHandler(EntityPilotBody.class, RenderPilotBody::new);
-        RenderingRegistry.registerEntityRenderingHandler(EntityRocket.class, RenderProjectile::rocket);
+        RenderingRegistry.registerEntityRenderingHandler(EntityProjectile.class, RenderProjectile::rocket);
         RenderingRegistry.registerEntityRenderingHandler(EntityRocketArtillery.class, RenderRocketArtillery::new);
         RenderingRegistry.registerEntityRenderingHandler(EntityFlare.class, RenderFlare::new);
         RenderingRegistry.registerEntityRenderingHandler(EntityCargoCrate.class, RenderCargoCrate::new);
@@ -102,7 +102,7 @@ public class ClientProxy extends CommonProxy {
     @SubscribeEvent
     public static void onCanUpdate(EntityEvent.CanUpdate event) {
         Entity entity = event.getEntity();
-        if (entity.world.isRemote && (entity instanceof EntityRampUnit || entity instanceof EntityHandFlownDrone)) {
+        if (entity.world.isRemote && (entity instanceof EntityAircraft || entity instanceof EntityHandFlownDrone)) {
             event.setCanUpdate(true);
         }
     }

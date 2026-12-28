@@ -1,7 +1,7 @@
 package io.github.duckysmacky.combatdrones.client;
 
 import io.github.duckysmacky.combatdrones.CombatDrones;
-import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
+import io.github.duckysmacky.combatdrones.entity.EntityAircraft;
 import io.github.duckysmacky.combatdrones.network.IntelPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BufferBuilder;
@@ -44,7 +44,7 @@ public final class MarkerRenderer {
 
     @SubscribeEvent
     public static void onRenderWorldLast(RenderWorldLastEvent event) {
-        EntityRampUnit unit = RemoteController.getUnit();
+        EntityAircraft unit = RemoteController.getUnit();
         BlockPos point = unit == null ? null : unit.getStrikePoint();
         List<IntelPacket.Entry> marks = ClientIntel.getMarks();
         List<IntelPacket.Entry> detections = ClientIntel.getDetections();

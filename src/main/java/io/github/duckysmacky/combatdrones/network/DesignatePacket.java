@@ -1,6 +1,6 @@
 package io.github.duckysmacky.combatdrones.network;
 
-import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
+import io.github.duckysmacky.combatdrones.entity.EntityAircraft;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -46,8 +46,8 @@ public class DesignatePacket implements IMessage {
             EntityPlayerMP player = context.getServerHandler().player;
             FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> {
                 Entity entity = player.world.getEntityByID(message.unitId);
-                if (entity instanceof EntityRampUnit) {
-                    ((EntityRampUnit) entity).designate(player, message.direction);
+                if (entity instanceof EntityAircraft) {
+                    ((EntityAircraft) entity).designate(player, message.direction);
                 }
             });
             return null;

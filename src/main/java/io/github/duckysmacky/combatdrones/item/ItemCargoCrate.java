@@ -47,7 +47,7 @@ public class ItemCargoCrate extends ItemWithTooltip {
     @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
         Tooltips.addSummary(getTranslationKey(), tooltip);
-        Tooltips.addDamage(ItemDrone.getHealth(stack), tooltip);
+        Tooltips.addDamage(ItemVehicle.getHealth(stack), tooltip);
 
         CargoCrate crate = CargoCrate.fromStack(stack);
         Tooltips.addState(tooltip, "tooltip.combat_drones.cargo_crate.slots",

@@ -7,7 +7,7 @@ import io.github.duckysmacky.combatdrones.client.fx.Impact;
 import io.github.duckysmacky.combatdrones.client.fx.ScanWave;
 import io.github.duckysmacky.combatdrones.ModSounds;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
-import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
+import io.github.duckysmacky.combatdrones.entity.EntityAircraft;
 import io.github.duckysmacky.combatdrones.entity.Raytrace;
 import io.github.duckysmacky.combatdrones.entity.Repairable;
 import io.github.duckysmacky.combatdrones.network.EffectPacket;
@@ -271,14 +271,14 @@ public final class Effects {
     private static void flarePulse(World world, EntityPlayer player, Vec3d dispenser, Vec3d heading) {
         Random random = world.rand;
         float pitch = 0.92F + random.nextFloat() * 0.18F;
-        EntityRampUnit viewed = RemoteController.getUnit();
+        EntityAircraft viewed = RemoteController.getUnit();
         boolean inCockpit = viewed != null && viewed.getPositionVector().squareDistanceTo(dispenser) < 64.0;
         if (inCockpit) {
-            play(new PositionedSoundRecord(ModSounds.FIGHTER_FLARE.getSoundName(), SoundCategory.MASTER, 0.85F, pitch * 1.05F,
+            play(new PositionedSoundRecord(ModSounds.WEAPON_FLARE.getSoundName(), SoundCategory.MASTER, 0.85F, pitch * 1.05F,
                     false, 0, ISound.AttenuationType.NONE, 0, 0, 0), 0);
             Impact.shake(0.12F);
         } else {
-            world.playSound(dispenser.x, dispenser.y, dispenser.z, ModSounds.FIGHTER_FLARE, SoundCategory.NEUTRAL, 5.5F, pitch, false);
+            world.playSound(dispenser.x, dispenser.y, dispenser.z, ModSounds.WEAPON_FLARE, SoundCategory.NEUTRAL, 5.5F, pitch, false);
         }
         double distance = player.getPositionEyes(1).distanceTo(dispenser);
         if (distance > PARTICLE_DISTANCE && !inCockpit) {
@@ -345,14 +345,14 @@ public final class Effects {
 
     /** A gunship gun fired from this point: the nearest unit's barrel kicks back. */
     private static void recoil(World world, Vec3d at, String bone) {
-        EntityRampUnit nearest = null;
-        for (EntityRampUnit unit : world.getEntitiesWithinAABB(EntityRampUnit.class, new AxisAlignedBB(at, at).grow(8))) {
+        EntityAircraft nearest = null;
+        for (EntityAircraft unit : world.getEntitiesWithinAABB(EntityAircraft.class, new AxisAlignedBB(at, at).grow(8))) {
             if (nearest == null || unit.getDistanceSq(at.x, at.y, at.z) < nearest.getDistanceSq(at.x, at.y, at.z)) {
                 nearest = unit;
             }
         }
         if (nearest != null) {
-            RenderRampUnit.kick(nearest, bone);
+            RenderAircraft.kick(nearest, bone);
         }
     }
 
@@ -399,7 +399,7 @@ public final class Effects {
         }
         Entity shooter = world.getEntityByID(packet.getShooter());
         if (shooter != null) {
-            RenderRampUnit.kick(shooter, "recoil_gun");
+            RenderAircraft.kick(shooter, "recoil_gun");
             if (player.getRidingEntity() == shooter) {
                 Impact.shake(0.12F);
             }
@@ -464,7 +464,7 @@ public final class Effects {
         if (fraction >= 1) {
             return;
         }
-        String[] events = howitzer ? new String[]{"gunship.howitzer", "gunship.howitzer_far"} : new String[]{"gunship.cannon", "gunship.cannon_far"};
+        String[] events = howitzer ? new String[]{"weapon.howitzer", "weapon.howitzer_far"} : new String[]{"weapon.cannon", "weapon.cannon_far"};
         double[] gains = SoundBands.bandGains(fraction, TWO_BANDS, BLAST_CROSSFADE);
         double loudness = Math.sqrt(SoundBands.distanceGain(fraction)) * (DroneSounds.isIndoors(listener) ? 0.7 : 1);
         float pitch = (0.95F + random.nextFloat() * 0.1F) * (float) SoundBands.distancePitch(fraction);

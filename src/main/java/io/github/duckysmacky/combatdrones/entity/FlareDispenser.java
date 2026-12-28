@@ -3,7 +3,7 @@ package io.github.duckysmacky.combatdrones.entity;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.network.EffectPacket;
 import io.github.duckysmacky.combatdrones.physics.FlareDecoy;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import io.github.duckysmacky.combatdrones.type.Loadout;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.math.Vec3d;
@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Countermeasure flare dispenser for any plane with a 'flareCapacity' (the {@link DroneType.WeaponType#FLARE_POD}
+ * Countermeasure flare dispenser for any plane with a 'flareCapacity' (the {@link VehicleType.WeaponType#FLARE_POD}
  * station): runway loading, multi-burst dispensing, effects, HUD readouts and missile decoys need no per-plane code.
  */
 final class FlareDispenser {
@@ -31,8 +31,8 @@ final class FlareDispenser {
      * aircraft's {@code FLARE_POD} station and starts its cooldown. Returns true if a burst began; {@code requester}
      * hears about an empty dispenser.
      */
-    boolean trigger(EntityRampUnit unit, DroneType type, EntityPlayerMP requester) {
-        int station = type.stationOf(DroneType.WeaponType.FLARE_POD);
+    boolean trigger(EntityAircraft unit, VehicleType type, EntityPlayerMP requester) {
+        int station = type.stationOf(VehicleType.WeaponType.FLARE_POD);
         if (station < 0 || programTicks > 0 || unit.isStationOnCooldown(station)) {
             return false;
         }
@@ -55,13 +55,13 @@ final class FlareDispenser {
         unit.beginStationCooldown(station, cooldownTicks);
 
         if (ModConfig.flareBreakLock) {
-            EntityRocket.breakLocksOn(unit);
+            EntityProjectile.breakLocksOn(unit);
         }
         return true;
     }
 
     /** Advances an active flare burst by one tick, firing pulses every {@code flareBurstIntervalTicks} ticks. */
-    void tick(EntityRampUnit unit, Vec3d planeVelocity) {
+    void tick(EntityAircraft unit, Vec3d planeVelocity) {
         if (emptyFeedbackCooldown > 0) {
             emptyFeedbackCooldown--;
         }
@@ -83,7 +83,7 @@ final class FlareDispenser {
         pulseTimer = 0;
     }
 
-    private void firePulse(EntityRampUnit unit, Vec3d planeVelocity) {
+    private void firePulse(EntityAircraft unit, Vec3d planeVelocity) {
         Random rand = unit.world.rand;
         Vec3d nose = Vec3d.fromPitchYaw(unit.rotationPitch, unit.rotationYaw);
         Vec3d right = nose.crossProduct(new Vec3d(0, 1, 0));

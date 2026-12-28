@@ -28,7 +28,7 @@ public final class WorldBorderPassage {
     @SubscribeEvent
     public static void onCollisionBoxes(GetCollisionBoxesEvent event) {
         Entity entity = event.getEntity();
-        if (ModConfig.worldBorderCollision || !(entity instanceof EntityRampUnit || entity instanceof EntityHandFlownDrone)) {
+        if (ModConfig.worldBorderCollision || !(entity instanceof EntityAircraft || entity instanceof EntityHandFlownDrone)) {
             return;
         }
         World world = event.getWorld();

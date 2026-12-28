@@ -5,11 +5,11 @@ import io.github.duckysmacky.combatdrones.client.hud.OsdFont;
 import io.github.duckysmacky.combatdrones.client.hud.UiSounds;
 import io.github.duckysmacky.combatdrones.client.hud.Ui;
 import io.github.duckysmacky.combatdrones.client.hud.UiButton;
-import io.github.duckysmacky.combatdrones.item.ItemDrone;
+import io.github.duckysmacky.combatdrones.item.ItemVehicle;
 import io.github.duckysmacky.combatdrones.item.ItemMissionPlanner;
 import io.github.duckysmacky.combatdrones.type.Loadout;
 import io.github.duckysmacky.combatdrones.entity.EntityLaunchRamp;
-import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
+import io.github.duckysmacky.combatdrones.entity.EntityAircraft;
 import io.github.duckysmacky.combatdrones.network.FlarePacket;
 import io.github.duckysmacky.combatdrones.network.IntelPacket;
 import io.github.duckysmacky.combatdrones.network.ModNetwork;
@@ -18,12 +18,12 @@ import io.github.duckysmacky.combatdrones.network.PlannerOpenPacket;
 import io.github.duckysmacky.combatdrones.network.PlannerRequestPacket;
 import io.github.duckysmacky.combatdrones.network.PlannerSubmitPacket;
 import io.github.duckysmacky.combatdrones.network.RemoteRequestPacket;
-import io.github.duckysmacky.combatdrones.network.UnitModePacket;
+import io.github.duckysmacky.combatdrones.network.AircraftModePacket;
 import io.github.duckysmacky.combatdrones.physics.BombBallistics;
 import io.github.duckysmacky.combatdrones.physics.Route;
 import io.github.duckysmacky.combatdrones.physics.RouteAutopilot;
-import io.github.duckysmacky.combatdrones.type.DroneType;
-import io.github.duckysmacky.combatdrones.type.DroneTypes;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
+import io.github.duckysmacky.combatdrones.type.VehicleTypes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiButton;
@@ -369,7 +369,7 @@ public class GuiMissionPlanner extends GuiScreen {
         }
         markButton.visible = unit != null && unit.allowedTerminals.contains(Route.TerminalAction.DESTROY);
         markButton.enabled = !inSession;
-        DroneType type = unit == null ? null : DroneTypes.get(unit.typeId);
+        VehicleType type = unit == null ? null : VehicleTypes.get(unit.typeId);
         boolean grounded = unit != null && unit.isGrounded();
         modeButton.visible = !grounded && type != null && type.hasDualModes();
         modeButton.y = markButton.visible ? terminalButton.y - 22 : markButton.y;
@@ -383,7 +383,7 @@ public class GuiMissionPlanner extends GuiScreen {
         launchButton.enabled = fueled && (!waypoints.isEmpty() || terminal == Route.TerminalAction.RETURN);
         // Hand-flown straight off the ramp/runway: stick planes and dual-mode aircraft (which start in Flight mode)
         launchFlyButton.visible = grounded && type != null
-                && (type.getControlScheme() == DroneType.ControlScheme.STICK || type.hasDualModes());
+                && (type.getControlScheme() == VehicleType.ControlScheme.STICK || type.hasDualModes());
         launchFlyButton.enabled = fueled && !inSession;
         returnButton.visible = !grounded && unit != null && unit.allowedTerminals.contains(Route.TerminalAction.RETURN);
         returnButton.enabled = returnButton.visible && !unit.recalling && landingRunway(unit) != null
@@ -468,7 +468,7 @@ public class GuiMissionPlanner extends GuiScreen {
 
     private void updateModeLabel(int mouseX, int mouseY, float partialTicks) {
         PlannerOpenPacket.UnitView unit = currentUnit();
-        DroneType type = currentType();
+        VehicleType type = currentType();
         boolean hover = modeButton.mousePressed(mc, mouseX, mouseY);
         boolean secondary = unit.secondaryMode;
         if (unit.modeSwitching) {
@@ -480,8 +480,8 @@ public class GuiMissionPlanner extends GuiScreen {
         if (unit.modeSwitching) {
             float seconds = unit.modeSwitchSecondsLeft;
             Entity entity = mc.world.getEntityByID(unit.entityId);
-            if (entity instanceof EntityRampUnit && ((EntityRampUnit) entity).isModeSwitching()) {
-                seconds = ((EntityRampUnit) entity).getModeSwitchSecondsLeft(partialTicks);
+            if (entity instanceof EntityAircraft && ((EntityAircraft) entity).isModeSwitching()) {
+                seconds = ((EntityAircraft) entity).getModeSwitchSecondsLeft(partialTicks);
             }
             modeButton.displayString = I18n.format("gui.combat_drones.planner.mode.switching", mode, String.format(Locale.ROOT, "%.1f", seconds));
         } else {
@@ -541,16 +541,16 @@ public class GuiMissionPlanner extends GuiScreen {
         y += 4;
         // A grounded unit's ammo, checked before launch (in flight the HUD shows it)
         PlannerOpenPacket.UnitView selected = currentUnit();
-        DroneType selectedType = selected == null || !selected.isGrounded() ? null : DroneTypes.get(selected.typeId);
+        VehicleType selectedType = selected == null || !selected.isGrounded() ? null : VehicleTypes.get(selected.typeId);
         for (int station = 0; selectedType != null && station < Loadout.STATIONS; station++) {
             if (y + ROW > listBottom) {
                 return;
             }
-            DroneType.WeaponType weapon = selectedType.getWeapon(station);
-            if (weapon != DroneType.WeaponType.NONE) {
+            VehicleType.WeaponType weapon = selectedType.getWeapon(station);
+            if (weapon != VehicleType.WeaponType.NONE) {
                 int ammo = selected.loadout.getAmmo(station);
-                fontRenderer.drawStringWithShadow(I18n.format("hud.combat_drones.ammo." + ItemDrone.ammoKey(selectedType, station, selected.loadout), ammo,
-                        selected.loadout.capacity(selectedType, station)), MARGIN, y, ammo == 0 && weapon != DroneType.WeaponType.CARGO_BAY ? WARNING : Ui.TEXT);
+                fontRenderer.drawStringWithShadow(I18n.format("hud.combat_drones.ammo." + ItemVehicle.ammoKey(selectedType, station, selected.loadout), ammo,
+                        selected.loadout.capacity(selectedType, station)), MARGIN, y, ammo == 0 && weapon != VehicleType.WeaponType.CARGO_BAY ? WARNING : Ui.TEXT);
                 y += ROW;
             }
         }
@@ -735,7 +735,7 @@ public class GuiMissionPlanner extends GuiScreen {
      */
     private void drawDrops(BufferBuilder buffer, PlannerOpenPacket.UnitView unit) {
         bombsNeeded = 0;
-        DroneType type = currentType();
+        VehicleType type = currentType();
         if (type == null || !type.hasDropBay()) {
             return;
         }
@@ -774,7 +774,7 @@ public class GuiMissionPlanner extends GuiScreen {
                 bombsNeeded++;
                 continue;
             }
-            double spacing = Math.max(0.05, speed * EntityRampUnit.carpetIntervalTicks(type, unit.loadout));
+            double spacing = Math.max(0.05, speed * EntityAircraft.carpetIntervalTicks(type, unit.loadout));
             int bombs = (int) (waypoint.dropLength / spacing) + 1;
             bombsNeeded += bombs;
             double sideX = -alongZ * reach;
@@ -896,7 +896,7 @@ public class GuiMissionPlanner extends GuiScreen {
         EntityLaunchRamp.Kind kind = EntityLaunchRamp.Kind.values()[Math.min(picked.kind, EntityLaunchRamp.Kind.values().length - 1)];
         runwayMenu.row(PlannerContextMenu.Segment.label(() -> I18n.format("item.combat_drones." + kind.getName() + ".name")));
         PlannerOpenPacket.UnitView unit = currentUnit();
-        DroneType type = currentType();
+        VehicleType type = currentType();
         if (unit == null || type == null || !unit.allowedTerminals.contains(Route.TerminalAction.RETURN)) {
             return runwayMenu;
         }
@@ -914,7 +914,7 @@ public class GuiMissionPlanner extends GuiScreen {
     private void followTrackedUnits(float partialTicks) {
         for (PlannerOpenPacket.UnitView unit : view.units) {
             Entity entity = unit.entityId >= 0 ? mc.world.getEntityByID(unit.entityId) : null;
-            if (entity instanceof EntityRampUnit) {
+            if (entity instanceof EntityAircraft) {
                 unit.x = entity.prevPosX + (entity.posX - entity.prevPosX) * partialTicks;
                 unit.z = entity.prevPosZ + (entity.posZ - entity.prevPosZ) * partialTicks;
                 unit.heading = entity.rotationYaw;
@@ -925,7 +925,7 @@ public class GuiMissionPlanner extends GuiScreen {
     /** Each unit seen from above, turned to its heading, so different unit types can be told apart. */
     private void drawUnitIcons() {
         for (PlannerOpenPacket.UnitView unit : view.units) {
-            DroneType type = DroneTypes.get(unit.typeId);
+            VehicleType type = VehicleTypes.get(unit.typeId);
             int screenX = toScreenX(unit.x);
             int screenY = toScreenY(unit.z);
             if (type != null && insideMap(screenX, screenY)) {
@@ -978,7 +978,7 @@ public class GuiMissionPlanner extends GuiScreen {
         if (unit == null) {
             return;
         }
-        DroneType type = DroneTypes.get(unit.typeId);
+        VehicleType type = VehicleTypes.get(unit.typeId);
         double length = currentRoute().length(unit.x, unit.z);
         boolean tooLong = length > view.maxLength;
         String text;
@@ -1143,7 +1143,7 @@ public class GuiMissionPlanner extends GuiScreen {
     }
 
     private boolean hasDropBay() {
-        DroneType type = currentType();
+        VehicleType type = currentType();
         return type != null && type.hasDropBay();
     }
 
@@ -1235,13 +1235,13 @@ public class GuiMissionPlanner extends GuiScreen {
     private double previewRadius(int mouseX, int mouseY) {
         Route.Waypoint last = waypoints.get(waypoints.size() - 1);
         double distance = Math.hypot(toWorldX(mouseX) - last.x, toWorldZ(mouseY) - last.z);
-        DroneType type = currentType();
+        VehicleType type = currentType();
         double min = Math.max(view.minLoiterRadius, type == null ? 0 : type.getMinLoiterRadius());
         return Math.max(min, Math.min(view.maxLoiterRadius, Math.round(distance)));
     }
 
     private void clampToLoiterMinimums() {
-        DroneType type = currentType();
+        VehicleType type = currentType();
         if (type == null) {
             return;
         }
@@ -1270,13 +1270,13 @@ public class GuiMissionPlanner extends GuiScreen {
         super.keyTyped(typedChar, keyCode);
     }
 
-    private DroneType currentType() {
+    private VehicleType currentType() {
         PlannerOpenPacket.UnitView unit = currentUnit();
-        return unit == null ? null : DroneTypes.get(unit.typeId);
+        return unit == null ? null : VehicleTypes.get(unit.typeId);
     }
 
     private double defaultAltitude() {
-        DroneType type = currentType();
+        VehicleType type = currentType();
         return type != null && type.getDefaultCruiseAltitude() > 0 ? type.getDefaultCruiseAltitude() : 30;
     }
 
@@ -1291,10 +1291,10 @@ public class GuiMissionPlanner extends GuiScreen {
     /** Ammo lines drawPanel shows for the selected unit (grounded units only). */
     private int groundedAmmoRows() {
         PlannerOpenPacket.UnitView unit = currentUnit();
-        DroneType type = unit == null || !unit.isGrounded() ? null : DroneTypes.get(unit.typeId);
+        VehicleType type = unit == null || !unit.isGrounded() ? null : VehicleTypes.get(unit.typeId);
         int rows = 0;
         for (int station = 0; type != null && station < Loadout.STATIONS; station++) {
-            if (type.getWeapon(station) != DroneType.WeaponType.NONE) {
+            if (type.getWeapon(station) != VehicleType.WeaponType.NONE) {
                 rows++;
             }
         }
@@ -1382,7 +1382,7 @@ public class GuiMissionPlanner extends GuiScreen {
             case BUTTON_MODE:
                 PlannerOpenPacket.UnitView unit = currentUnit();
                 if (unit != null && modeButton.visible && !unit.modeSwitching) {
-                    ModNetwork.CHANNEL.sendToServer(new UnitModePacket(unit.entityId, true));
+                    ModNetwork.CHANNEL.sendToServer(new AircraftModePacket(unit.entityId, true));
                 }
                 break;
             case BUTTON_FLARES:

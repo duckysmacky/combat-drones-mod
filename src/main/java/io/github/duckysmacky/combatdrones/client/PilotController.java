@@ -12,7 +12,7 @@ import io.github.duckysmacky.combatdrones.network.TogglePilotPacket;
 import io.github.duckysmacky.combatdrones.network.TriggerPacket;
 import io.github.duckysmacky.combatdrones.physics.DroneSystems;
 import io.github.duckysmacky.combatdrones.physics.HandFlownFlight;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.entity.EntityPlayerSP;
@@ -48,7 +48,7 @@ public final class PilotController {
     private static final double ANGLE_MOUSE_GAIN = 1.0 / 30.0;
     private static final double STICK_SPRING = 0.1;
     private static final double LOW_SIGNAL_BEEP = 0.3;
-    /** FPV modes the mode key cycles through (VELOCITY belongs to DJI drones only). */
+    /** FPV modes the mode key cycles through (GPS belongs to DJI drones only). */
     private static final HandFlownFlight.Mode[] FPV_MODES = {HandFlownFlight.Mode.ACRO, HandFlownFlight.Mode.ANGLE, HandFlownFlight.Mode.HOVER};
     /** DJI: degrees of mouse turn that equal full yaw input; matches the physics yaw rate, so mouse look is 1:1. */
     private static final double DJI_MOUSE_FULL_YAW = 30.0;
@@ -100,8 +100,8 @@ public final class PilotController {
         if (drone == null) {
             return false;
         }
-        DroneType type = drone.getDroneType();
-        return type != null && type.getControlScheme() == DroneType.ControlScheme.DJI;
+        VehicleType type = drone.getVehicleType();
+        return type != null && type.getControlScheme() == VehicleType.ControlScheme.DJI;
     }
 
     public static double getThrottle() {
@@ -120,7 +120,7 @@ public final class PilotController {
 
     /** 0..1 of the link left before it drops: the fiber on the spool for fiber-optic types, else the signal quality. */
     public static double getLinkLeft() {
-        DroneType type = drone == null ? null : drone.getDroneType();
+        VehicleType type = drone == null ? null : drone.getVehicleType();
         return type != null && type.isFiberOptic() ? drone.getFiberLeft(type) : signalQuality;
     }
 
@@ -159,7 +159,7 @@ public final class PilotController {
             return;
         }
         HandFlownFlight.Input input = readInput(minecraft, player);
-        DroneType type = drone.getDroneType();
+        VehicleType type = drone.getVehicleType();
         // The pilot rides the drone; signal runs from their body
         Vec3d home = RemoteController.getDroneHome();
         signalDistance = home != null ? drone.getDistance(home.x, home.y, home.z) : player.getDistance(drone);
@@ -208,14 +208,14 @@ public final class PilotController {
         motorsOn = drone.areMotorsOn();
         // Carry on in the mode (and throttle) it was flying in; Acro for a drone that never flew
         HandFlownFlight.Mode last = drone.getFlightMode();
-        boolean known = last != null && (last == HandFlownFlight.Mode.VELOCITY) == isDji();
-        mode = isDji() ? HandFlownFlight.Mode.VELOCITY : known ? last : HandFlownFlight.Mode.ACRO;
+        boolean known = last != null && (last == HandFlownFlight.Mode.GPS) == isDji();
+        mode = isDji() ? HandFlownFlight.Mode.GPS : known ? last : HandFlownFlight.Mode.ACRO;
         throttle = !motorsOn ? 0 : known ? drone.getFlightThrottle() : hoverThrottle();
     }
 
     /** Throttle that exactly cancels gravity for the current drone type. */
     private static double hoverThrottle() {
-        DroneType type = drone.getDroneType();
+        VehicleType type = drone.getVehicleType();
         return type == null ? 0 : HandFlownFlight.GRAVITY / (HandFlownFlight.GRAVITY + type.getAcceleration());
     }
 
@@ -302,7 +302,7 @@ public final class PilotController {
         double forward = axis(settings.keyBindForward.isKeyDown(), settings.keyBindBack.isKeyDown());
         double strafe = axis(settings.keyBindRight.isKeyDown(), settings.keyBindLeft.isKeyDown());
         double vertical = axis(settings.keyBindJump.isKeyDown(), settings.keyBindSneak.isKeyDown());
-        return new HandFlownFlight.Input(0, vertical, forward, strafe, yaw, HandFlownFlight.Mode.VELOCITY, motorsOn);
+        return new HandFlownFlight.Input(0, vertical, forward, strafe, yaw, HandFlownFlight.Mode.GPS, motorsOn);
     }
 
     /**

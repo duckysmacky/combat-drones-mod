@@ -1,7 +1,7 @@
 package io.github.duckysmacky.combatdrones.client.hud;
 
 import io.github.duckysmacky.combatdrones.client.ClientIntel;
-import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
+import io.github.duckysmacky.combatdrones.entity.EntityAircraft;
 import io.github.duckysmacky.combatdrones.entity.LockOnCarrier;
 import io.github.duckysmacky.combatdrones.entity.Raytrace;
 import io.github.duckysmacky.combatdrones.network.IntelPacket;
@@ -201,7 +201,7 @@ public final class Widgets {
     }
 
     /** A thin bar filling up while {@code station} reloads; nothing when it's ready. Returns true while reloading. */
-    public static boolean reload(EntityRampUnit unit, int station, int x, int y, int width) {
+    public static boolean reload(EntityAircraft unit, int station, int x, int y, int width) {
         float left = unit.getCooldownLeft(station);
         if (left <= 0 || unit.getCooldownLength(station) < MIN_RELOAD_BAR_TICKS) {
             return false;

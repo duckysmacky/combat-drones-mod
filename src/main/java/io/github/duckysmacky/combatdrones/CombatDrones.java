@@ -4,7 +4,7 @@ import io.github.duckysmacky.combatdrones.command.CommandCombatDrones;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.entity.ChunkAnchor;
 import io.github.duckysmacky.combatdrones.network.ModNetwork;
-import io.github.duckysmacky.combatdrones.type.DroneTypes;
+import io.github.duckysmacky.combatdrones.type.VehicleTypes;
 import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.fml.common.Mod;
@@ -49,7 +49,7 @@ public class CombatDrones {
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         logger = event.getModLog();
-        DroneTypes.load(Loader.instance().activeModContainer());
+        VehicleTypes.load(Loader.instance().activeModContainer());
         ModConfig.load(event.getModConfigurationDirectory());
         ModNetwork.register();
         proxy.preInit();

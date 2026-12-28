@@ -9,15 +9,15 @@ import io.github.duckysmacky.combatdrones.client.hud.StingerScope;
 import io.github.duckysmacky.combatdrones.client.hud.TorchGauge;
 import io.github.duckysmacky.combatdrones.client.hud.Ui;
 import io.github.duckysmacky.combatdrones.client.hud.UiSounds;
-import io.github.duckysmacky.combatdrones.client.hud.UnitFeed;
+import io.github.duckysmacky.combatdrones.client.hud.AircraftFeed;
 import io.github.duckysmacky.combatdrones.client.hud.Widgets;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.entity.EntityCruiseMissile;
 import io.github.duckysmacky.combatdrones.entity.EntityHandFlownDrone;
-import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
+import io.github.duckysmacky.combatdrones.entity.EntityAircraft;
 import io.github.duckysmacky.combatdrones.entity.VehicleState;
 import io.github.duckysmacky.combatdrones.item.ItemEmpGun;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.resources.I18n;
@@ -70,9 +70,9 @@ public final class HudOverlay {
     /** The feed the player is looking through right now, or null on foot. */
     @Nullable
     public static Feed currentFeed() {
-        EntityRampUnit unit = RemoteController.getUnit();
+        EntityAircraft unit = RemoteController.getUnit();
         if (unit != null) {
-            DroneType type = unit.getDroneType();
+            VehicleType type = unit.getVehicleType();
             if (unit instanceof EntityCruiseMissile) {
                 return Feed.MISSILE;
             }
@@ -82,16 +82,16 @@ public final class HudOverlay {
             if (type.hasDropBay()) {
                 return unit.isSecondaryMode() ? Feed.BOMBSIGHT : Feed.BOMBER;
             }
-            if (type.getControlScheme() == DroneType.ControlScheme.GUNNER) {
+            if (type.getControlScheme() == VehicleType.ControlScheme.GUNNER) {
                 return unit.isSecondaryMode() ? Feed.GUNNER : Feed.GUNSHIP_FLIGHT;
             }
-            if (type.getControlScheme() == DroneType.ControlScheme.GIMBAL_OBSERVE) {
+            if (type.getControlScheme() == VehicleType.ControlScheme.GIMBAL_OBSERVE) {
                 return unit.isSecondaryMode() ? Feed.RECON : Feed.FLIGHT;
             }
             return Feed.of(type);
         }
         EntityHandFlownDrone drone = PilotController.getPilotedDrone();
-        return drone == null || drone.getDroneType() == null ? null : Feed.of(drone.getDroneType());
+        return drone == null || drone.getVehicleType() == null ? null : Feed.of(drone.getVehicleType());
     }
 
     /** Milliseconds since the current feed came up (0 on foot). */
@@ -123,18 +123,18 @@ public final class HudOverlay {
         ScaledResolution resolution = event.getResolution();
         long flown = sessionMillis();
         Feed feed = currentFeed();
-        EntityRampUnit unit = RemoteController.getUnit();
+        EntityAircraft unit = RemoteController.getUnit();
         EntityHandFlownDrone drone = PilotController.getPilotedDrone();
         if (feed != null && unit != null) {
             Widgets.hitFlash(resolution, unit.hitFlashTicks);
             if (unit instanceof EntityCruiseMissile) {
                 MissileFeed.draw(resolution, (EntityCruiseMissile) unit);
             } else {
-                UnitFeed.draw(resolution, unit, unit.getDroneType(), feed, event.getPartialTicks());
+                AircraftFeed.draw(resolution, unit, unit.getVehicleType(), feed, event.getPartialTicks());
             }
         } else if (feed != null && drone != null) {
             Widgets.hitFlash(resolution, drone.hitFlashTicks);
-            FpvFeed.draw(resolution, drone, drone.getDroneType(), feed, flown, event.getPartialTicks());
+            FpvFeed.draw(resolution, drone, drone.getVehicleType(), feed, flown, event.getPartialTicks());
         }
         if (feed == null) {
             boolean raised = LauncherController.scopeAmount(event.getPartialTicks()) > SCOPE_SHOWN;
@@ -218,7 +218,7 @@ public final class HudOverlay {
 
     /** What the vehicle the player flies or watches is up to (flying while on foot). */
     private static VehicleState viewedState() {
-        EntityRampUnit unit = RemoteController.getUnit();
+        EntityAircraft unit = RemoteController.getUnit();
         if (unit != null) {
             return unit.getState();
         }

@@ -6,7 +6,7 @@ import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.network.IntelPacket;
 import io.github.duckysmacky.combatdrones.network.LockWarningPacket;
 import io.github.duckysmacky.combatdrones.network.ModNetwork;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityArmorStand;
@@ -134,7 +134,7 @@ public final class ReconIntel {
     }
 
     /** Server, from a flying unit's tick: a sensor unit updates its tracking dots. */
-    static void sweep(EntityRampUnit unit, DroneType type) {
+    static void sweep(EntityAircraft unit, VehicleType type) {
         UUID owner = unit.getOwner();
         if (!type.isSensor() || owner == null) {
             return;

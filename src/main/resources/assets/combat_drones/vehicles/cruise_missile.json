@@ -1,0 +1,34 @@
+{
+  // Cruise Missile: launched straight up from a Missile Launch Pad, waits out of sight burning fuel, then dives on a
+  // point picked on the Missile Control Tablet map and is steered by hand. Stage timings and the strike live in [missiles].
+  "category": "MISSILE",
+  // Dive speed (blocks/tick) and how fast it gets there; LMB boosts it by [missiles] missileBoostMultiplier.
+  // 1.5 from strikeAltitude 250: about 8.5 s down, about 4.5 s boosted
+  "maxSpeed": 1.5,
+  "acceleration": 0.08,
+  // Standby: capacity / drain = ticks it can wait for orders (6000 = 5 minutes)
+  "batteryOrFuelCapacity": 6000,
+  "drainRatePerTick": 1.0,
+  // The warhead, set off only by an impact in the dive; shot down, only its fuel goes up ([missiles] fuelBlastPower)
+  "blastPower": 32,
+  "payloadCapacity": 0,
+  "maxHP": 300,
+  // Upright missile: a tall, thin box (it stays near vertical the whole flight)
+  "hitboxWidth": 1.05,
+  "hitboxHeight": 7.0,
+  "controlScheme": "MISSILE",
+  "motorSoundRange": 250,
+  // Engine loops by distance (fractions of motorSoundRange): close, mid, far
+  "sound": {
+    "crossfade": 0.2,
+    "bands": [
+      {"event": "engine.missile.near", "until": 0.3},
+      {"event": "engine.missile.mid", "until": 0.65},
+      {"event": "engine.missile.far", "until": 1.0}
+    ],
+    // Its incoming roar, swelling over the engine in the dive (not for its own pilot), then its closest pass
+    "dive": "missile.scream",
+    "terminal": "missile.terminal"
+  },
+  "impactDetonates": true
+}

@@ -4,7 +4,7 @@ import io.github.duckysmacky.combatdrones.Fx;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.ModSounds;
 import io.github.duckysmacky.combatdrones.physics.CruiseMissileFlight;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.util.SoundCategory;
@@ -25,7 +25,7 @@ final class Exhaust {
      * Ramp unit in flight: munitions leave a thin smoke trail, other planes a faint exhaust haze; boosting pours out
      * thick smoke and flame, strung along the last tick's path so fast units leave a solid ribbon.
      */
-    static void unitTrail(EntityRampUnit unit, DroneType type, boolean boosting) {
+    static void unitTrail(EntityAircraft unit, VehicleType type, boolean boosting) {
         if (unit instanceof EntityCruiseMissile) {
             missileTrail((EntityCruiseMissile) unit, boosting);
             return;
@@ -103,7 +103,7 @@ final class Exhaust {
     }
 
     /** Booster lighting up: a roar and a burst of smoke at the tail. */
-    static void boostStart(EntityRampUnit unit) {
+    static void boostStart(EntityAircraft unit) {
         unit.world.playSound(unit.posX, unit.posY, unit.posZ, ModSounds.UNIT_BOOST, SoundCategory.NEUTRAL, 4.5F,
                 0.95F + unit.world.rand.nextFloat() * 0.1F, false);
         Vec3d nose = Vec3d.fromPitchYaw(unit.rotationPitch, unit.rotationYaw);

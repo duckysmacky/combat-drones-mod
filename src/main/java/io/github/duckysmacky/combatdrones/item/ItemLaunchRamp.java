@@ -5,8 +5,8 @@ import io.github.duckysmacky.combatdrones.client.Tooltips;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.entity.EntityRunway;
 import io.github.duckysmacky.combatdrones.entity.Feedback;
-import io.github.duckysmacky.combatdrones.type.DroneType;
-import io.github.duckysmacky.combatdrones.type.DroneTypes;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
+import io.github.duckysmacky.combatdrones.type.VehicleTypes;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.util.ITooltipFlag;
 import net.minecraft.util.SoundCategory;
@@ -42,7 +42,7 @@ public class ItemLaunchRamp extends ItemWithTooltip {
     @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
         Tooltips.addSummary(getTranslationKey(), tooltip);
-        Tooltips.addHealth(ItemDrone.getHealth(stack), tooltip);
+        Tooltips.addHealth(ItemVehicle.getHealth(stack), tooltip);
         if (!Tooltips.showDetails(tooltip)) {
             return;
         }
@@ -50,8 +50,8 @@ public class ItemLaunchRamp extends ItemWithTooltip {
         double health = kind.isRunway() ? ModConfig.runwayHealth : ModConfig.launchRampHealth;
         Tooltips.addStat(tooltip, "tooltip.combat_drones.drone.health", Tooltips.formatNumber(health));
         Tooltips.addStat(tooltip, "tooltip.combat_drones.ramp.size", I18n.format("tooltip.combat_drones.value.footprint", kind.getWidthBlocks(), kind.getLengthBlocks()));
-        String supported = DroneTypes.all().stream()
-                .filter(type -> type.getCategory() == DroneType.Category.RAMP_AUTOPILOT && kind.accepts(type))
+        String supported = VehicleTypes.all().stream()
+                .filter(type -> type.getCategory().isRampLaunched() && kind.accepts(type))
                 .map(type -> I18n.format("item.combat_drones." + type.getId() + ".name"))
                 .collect(Collectors.joining(", "));
         Tooltips.addStat(tooltip, "tooltip.combat_drones.ramp.supports", supported);

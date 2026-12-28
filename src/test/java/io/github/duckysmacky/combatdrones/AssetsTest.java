@@ -4,7 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.duckysmacky.combatdrones.client.hud.Feed;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -64,10 +64,10 @@ class AssetsTest {
     /** Every bundled type gets a camera feed, and every feed's picture grade is there to load. */
     @Test
     void everyTypeHasAFeed() throws IOException {
-        for (Path file : list("drone_types", ".json")) {
+        for (Path file : list("vehicles", ".json")) {
             String id = file.getFileName().toString().replace(".json", "");
             try (Reader reader = Files.newBufferedReader(file)) {
-                assertNotNull(Feed.of(DroneType.parse(id, reader)), id);
+                assertNotNull(Feed.of(VehicleType.parse(id, reader)), id);
             }
         }
         for (Feed feed : Feed.values()) {

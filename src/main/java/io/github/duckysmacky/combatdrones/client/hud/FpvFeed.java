@@ -5,9 +5,9 @@ import io.github.duckysmacky.combatdrones.client.PilotController;
 import io.github.duckysmacky.combatdrones.entity.EntityHandFlownDrone;
 import io.github.duckysmacky.combatdrones.physics.HandFlownFlight;
 import io.github.duckysmacky.combatdrones.type.BatteryPack;
-import io.github.duckysmacky.combatdrones.type.BombType;
+import io.github.duckysmacky.combatdrones.type.DropBombType;
 import io.github.duckysmacky.combatdrones.type.DroneEquipment;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.util.math.MathHelper;
@@ -31,7 +31,7 @@ public final class FpvFeed {
     private FpvFeed() {
     }
 
-    public static void draw(ScaledResolution resolution, EntityHandFlownDrone drone, DroneType type, Feed feed, long flownMillis, float partialTicks) {
+    public static void draw(ScaledResolution resolution, EntityHandFlownDrone drone, VehicleType type, Feed feed, long flownMillis, float partialTicks) {
         int centerX = resolution.getScaledWidth() / 2;
         int centerY = resolution.getScaledHeight() / 2;
         int left = centerX - Widgets.HALF_WIDTH;
@@ -118,7 +118,7 @@ public final class FpvFeed {
                         right, top + Ui.LINE, lowBattery ? Ui.DANGER : Ui.DIM);
             }
             if (payload != null) {
-                Ui.labelledRight(type.getPayload() == DroneType.PayloadKind.GRENADE ? OsdFont.Icon.GRENADE : OsdFont.Icon.BOMB, payload,
+                Ui.labelledRight(type.getPayload() == VehicleType.PayloadKind.GRENADE ? OsdFont.Icon.GRENADE : OsdFont.Icon.BOMB, payload,
                         right, top + Ui.LINE * 2, payloadColor);
             } else if (drone.getLockMaxCharges() > 0) {
                 // Recon Drone: lock-on charges where a payload would be, then the running lock-ons
@@ -159,14 +159,14 @@ public final class FpvFeed {
     }
 
     /** Grenade count, the loaded bomb size and count, or null for drones without payload slots. */
-    private static String payloadText(EntityHandFlownDrone drone, DroneType type) {
+    private static String payloadText(EntityHandFlownDrone drone, VehicleType type) {
         if (type.getPayload() == null || type.getPayloadCapacity() == 0) {
             return null;
         }
-        if (type.getPayload() == DroneType.PayloadKind.GRENADE) {
+        if (type.getPayload() == VehicleType.PayloadKind.GRENADE) {
             return I18n.format("hud.combat_drones.payload.grenade", drone.getPayloadCount(), type.getPayloadCapacity());
         }
-        BombType bomb = drone.getPayloadBomb();
+        DropBombType bomb = drone.getPayloadBomb();
         if (bomb == null) {
             return I18n.format("hud.combat_drones.payload.bay_empty");
         }

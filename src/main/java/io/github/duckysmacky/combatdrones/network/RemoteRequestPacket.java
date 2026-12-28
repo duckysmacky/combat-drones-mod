@@ -1,6 +1,6 @@
 package io.github.duckysmacky.combatdrones.network;
 
-import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
+import io.github.duckysmacky.combatdrones.entity.EntityAircraft;
 import io.github.duckysmacky.combatdrones.entity.RemoteSessions;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.Entity;
@@ -59,8 +59,8 @@ public class RemoteRequestPacket implements IMessage {
                 if (message.fallback && !PlannerServer.isFlyable(player, entity)) {
                     entity = PlannerServer.firstFlyable(player);
                 }
-                String problem = entity instanceof EntityRampUnit
-                        ? RemoteSessions.start(player, (EntityRampUnit) entity, message.control)
+                String problem = entity instanceof EntityAircraft
+                        ? RemoteSessions.start(player, (EntityAircraft) entity, message.control)
                         : "message.combat_drones.planner.unit_gone";
                 if (problem != null) {
                     player.sendStatusMessage(new TextComponentTranslation(problem), true);

@@ -3,7 +3,7 @@ package io.github.duckysmacky.combatdrones.entity;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.network.EngineSoundPacket;
 import io.github.duckysmacky.combatdrones.network.ModNetwork;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -38,10 +38,10 @@ public final class EngineAudio {
             return;
         }
         for (WorldServer world : server.worlds) {
-            List<EntityRampUnit> running = new ArrayList<>();
+            List<EntityAircraft> running = new ArrayList<>();
             for (Entity entity : world.loadedEntityList) {
-                if (entity instanceof EntityRampUnit && !entity.isDead && ((EntityRampUnit) entity).isEngineRunning()) {
-                    running.add((EntityRampUnit) entity);
+                if (entity instanceof EntityAircraft && !entity.isDead && ((EntityAircraft) entity).isEngineRunning()) {
+                    running.add((EntityAircraft) entity);
                 }
             }
             if (running.isEmpty()) {
@@ -49,8 +49,8 @@ public final class EngineAudio {
             }
             for (EntityPlayer player : world.playerEntities) {
                 List<EngineSoundPacket.Entry> audible = new ArrayList<>();
-                for (EntityRampUnit unit : running) {
-                    DroneType type = unit.getDroneType();
+                for (EntityAircraft unit : running) {
+                    VehicleType type = unit.getVehicleType();
                     double range = type == null ? 64 : type.getMotorSoundRange();
                     Set<? extends EntityPlayer> trackers = world.getEntityTracker().getTrackingPlayers(unit);
                     if (type == null || unit.isRidingOrBeingRiddenBy(player) || trackers.contains(player) || player.getDistanceSq(unit) > range * range) {

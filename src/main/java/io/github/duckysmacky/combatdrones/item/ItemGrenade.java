@@ -2,8 +2,8 @@ package io.github.duckysmacky.combatdrones.item;
 
 import io.github.duckysmacky.combatdrones.client.Tooltips;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
-import io.github.duckysmacky.combatdrones.type.DroneType;
-import io.github.duckysmacky.combatdrones.type.DroneTypes;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
+import io.github.duckysmacky.combatdrones.type.VehicleTypes;
 import net.minecraft.client.resources.I18n;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
@@ -19,15 +19,15 @@ public class ItemGrenade extends ItemWithTooltip {
             return;
         }
 
-        List<DroneType> carriers = DroneTypes.all().stream()
-                .filter(type -> type.getPayload() == DroneType.PayloadKind.GRENADE && type.getPayloadCapacity() > 0)
+        List<VehicleType> carriers = VehicleTypes.all().stream()
+                .filter(type -> type.getPayload() == VehicleType.PayloadKind.GRENADE && type.getPayloadCapacity() > 0)
                 .collect(Collectors.toList());
         if (!carriers.isEmpty()) {
             double firstBonus = ModConfig.droneSettings(carriers.get(0)).grenadeBlastBonus;
             if (carriers.stream().allMatch(type -> ModConfig.droneSettings(type).grenadeBlastBonus == firstBonus)) {
                 Tooltips.addStat(tooltip, "tooltip.combat_drones.grenade.blast", Tooltips.formatNumber(firstBonus));
             } else {
-                for (DroneType type : carriers) {
+                for (VehicleType type : carriers) {
                     Tooltips.addStat(tooltip, "tooltip.combat_drones.grenade.blast_for",
                             Tooltips.formatNumber(ModConfig.droneSettings(type).grenadeBlastBonus),
                             I18n.format("item.combat_drones." + type.getId() + ".name"));

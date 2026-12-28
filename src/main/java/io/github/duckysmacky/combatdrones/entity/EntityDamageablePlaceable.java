@@ -1,7 +1,7 @@
 package io.github.duckysmacky.combatdrones.entity;
 
 import io.github.duckysmacky.combatdrones.ModSounds;
-import io.github.duckysmacky.combatdrones.item.ItemDrone;
+import io.github.duckysmacky.combatdrones.item.ItemVehicle;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -59,12 +59,12 @@ abstract class EntityDamageablePlaceable extends Entity implements Repairable {
     }
 
     public final void restoreHealth(ItemStack stack) {
-        setHealthFraction(ItemDrone.getHealth(stack));
+        setHealthFraction(ItemVehicle.getHealth(stack));
     }
 
     protected final void pickUp(EntityPlayer player, ItemStack stack, float pitch) {
         setDead();
-        ItemHandlerHelper.giveItemToPlayer(player, ItemDrone.withHealth(stack, (float) health));
+        ItemHandlerHelper.giveItemToPlayer(player, ItemVehicle.withHealth(stack, (float) health));
         world.playSound(null, posX, posY, posZ, ModSounds.UNIT_REMOVE, SoundCategory.PLAYERS, 1.0F, pitch);
     }
 

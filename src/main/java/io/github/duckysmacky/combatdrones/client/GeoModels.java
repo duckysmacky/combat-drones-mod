@@ -5,8 +5,8 @@ import io.github.duckysmacky.combatdrones.item.ItemEmpGun;
 import io.github.duckysmacky.combatdrones.item.ItemLauncher;
 import io.github.duckysmacky.combatdrones.item.ItemRepairTool;
 import io.github.duckysmacky.combatdrones.item.ItemStinger;
-import io.github.duckysmacky.combatdrones.type.DroneType;
-import io.github.duckysmacky.combatdrones.type.DroneTypes;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
+import io.github.duckysmacky.combatdrones.type.VehicleTypes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.World;
 import net.minecraft.client.renderer.BufferBuilder;
@@ -110,11 +110,11 @@ public final class GeoModels implements IGeoRenderer<Object> {
      * The model name for a drone type: its own ID, or the family default when a data-only variant has no art yet,
      * so adding a type never needs a model to show up.
      */
-    public static String nameFor(DroneType type) {
+    public static String nameFor(VehicleType type) {
         if (get(type.getId()) != null) {
             return type.getId();
         }
-        return type.getCategory() == DroneType.Category.HAND_FLOWN ? "standard_drone" : "loitering_light";
+        return type.getCategory() == VehicleType.Category.DRONE ? "standard_drone" : "loitering_light";
     }
 
     /** Draws a model at the current GL origin, nose along +Z. Returns false if the model isn't loaded. */
@@ -394,7 +394,7 @@ public final class GeoModels implements IGeoRenderer<Object> {
             if (id == null) {
                 return;
             }
-            DroneType type = DroneTypes.get(id.getPath());
+            VehicleType type = VehicleTypes.get(id.getPath());
             String name = type != null ? nameFor(type) : id.getPath();
             float[] box = bounds(name);
             float scale = 1.0F / Math.max(box[3] - box[0], Math.max(box[4] - box[1], box[5] - box[2]));

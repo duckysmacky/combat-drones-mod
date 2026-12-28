@@ -64,7 +64,7 @@ public class ItemEmpStation extends ItemWithTooltip {
     @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
         Tooltips.addSummary(getTranslationKey(), tooltip);
-        Tooltips.addHealth(ItemDrone.getHealth(stack), tooltip);
+        Tooltips.addHealth(ItemVehicle.getHealth(stack), tooltip);
         Tooltips.addPercent(tooltip, "tooltip.combat_drones.emp_station.charge", getCharge(stack) / EntityEmpStation.MAX_CHARGE);
         Tooltips.addDetails(getTranslationKey(), tooltip);
     }

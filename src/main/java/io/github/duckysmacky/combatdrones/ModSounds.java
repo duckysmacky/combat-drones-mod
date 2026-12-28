@@ -31,8 +31,8 @@ public final class ModSounds {
     /** Radio static and telemetry chirps given off by a pilot's stand-in body, so others can find them. */
     public static final SoundEvent DRONE_PILOT_STATIC = create("drone.pilot_static");
     public static final SoundEvent UNIT_LAUNCH = create("unit.launch");
-    public static final SoundEvent GUNSHIP_ROCKET = create("gunship.rocket");
-    public static final SoundEvent GUNSHIP_GUN = create("gunship.gun");
+    public static final SoundEvent WEAPON_ROCKET = create("weapon.rocket");
+    public static final SoundEvent WEAPON_GUN = create("weapon.gun");
     /** Booster lighting up on a munition. */
     public static final SoundEvent UNIT_BOOST = create("unit.boost");
     public static final SoundEvent BOMB_RELEASE = create("bomb.release");
@@ -81,8 +81,8 @@ public final class ModSounds {
     public static final SoundEvent REPAIR_TOOL_OVERHEAT = create("repair_tool.overheat");
 
     /** Fighter Jet: countermeasure flare pop and Sidewinder rail launch. */
-    public static final SoundEvent FIGHTER_FLARE = create("fighter.flare");
-    public static final SoundEvent FIGHTER_MISSILE_FIRE = create("fighter.missile_fire");
+    public static final SoundEvent WEAPON_FLARE = create("weapon.flare");
+    public static final SoundEvent WEAPON_AIR_MISSILE = create("weapon.air_missile");
 
     private ModSounds() {
     }
@@ -95,11 +95,11 @@ public final class ModSounds {
     @SubscribeEvent
     public static void registerSounds(RegistryEvent.Register<SoundEvent> event) {
         event.getRegistry().registerAll(DRONE_MOTOR, DRONE_LINK, DRONE_BEEP, DRONE_BATTERY, DRONE_ATTACH, DRONE_CONNECT, DRONE_HIT, DRONE_PILOT_STATIC, UNIT_LAUNCH,
-                GUNSHIP_ROCKET, GUNSHIP_GUN, UNIT_BOOST, BOMB_RELEASE, BOMBER_RELEASE, BULLET_IMPACT, BULLET_FLYBY, MISSILE_IGNITION, MISSILE_LIFTOFF, MISSILE_SCREAM, MISSILE_ALARM,
+                WEAPON_ROCKET, WEAPON_GUN, UNIT_BOOST, BOMB_RELEASE, BOMBER_RELEASE, BULLET_IMPACT, BULLET_FLYBY, MISSILE_IGNITION, MISSILE_LIFTOFF, MISSILE_SCREAM, MISSILE_ALARM,
                 DRONE_PLACE, DRONE_PICKUP, UNIT_INSTALL, UNIT_REMOVE, UNIT_AMMO, PAD_LOAD, RAMP_PLACE,
                 DETECTOR_PING, DETECTOR_CONTACT, EMP_STATION_ON, EMP_STATION_OFF, EMP_HUM, EMP_ZAP, EMP_CHARGE, EMP_BLAST,
                 STINGER_FIRE, STINGER_RELOAD, EMP_GUN_CHARGE, EMP_GUN_CANCEL, EMP_GUN_FIRE, EMP_GUN_RELOAD,
                 REPAIR_TOOL_IGNITE, REPAIR_TOOL_LOOP, REPAIR_TOOL_OVERHEAT,
-                FIGHTER_FLARE, FIGHTER_MISSILE_FIRE);
+                WEAPON_FLARE, WEAPON_AIR_MISSILE);
     }
 }

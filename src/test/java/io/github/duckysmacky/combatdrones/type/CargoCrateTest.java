@@ -2,7 +2,7 @@ package io.github.duckysmacky.combatdrones.type;
 
 import io.github.duckysmacky.combatdrones.ModContent;
 import io.github.duckysmacky.combatdrones.item.ItemCargoCrate;
-import io.github.duckysmacky.combatdrones.item.ItemDrone;
+import io.github.duckysmacky.combatdrones.item.ItemVehicle;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Bootstrap;
 import net.minecraft.init.Items;
@@ -51,7 +51,7 @@ class CargoCrateTest {
         CargoCrate crate = new CargoCrate();
         crate.getItems().set(0, new ItemStack(Items.DIAMOND, 12));
         crate.getItems().set(26, new ItemStack(Items.APPLE, 3));
-        ItemStack stack = ItemDrone.withHealth(crate.toStack(), 0.25F);
+        ItemStack stack = ItemVehicle.withHealth(crate.toStack(), 0.25F);
         stack.setStackDisplayName("Loot");
 
         ItemStack again = CargoCrate.fromStack(stack).toStack();
@@ -60,7 +60,7 @@ class CargoCrateTest {
         assertEquals(2, read.getUsedSlots());
         assertEquals(12, read.getItems().get(0).getCount());
         assertEquals(Items.APPLE, read.getItems().get(26).getItem());
-        assertEquals(0.25F, ItemDrone.getHealth(again));
+        assertEquals(0.25F, ItemVehicle.getHealth(again));
         assertEquals("Loot", again.getDisplayName());
     }
 

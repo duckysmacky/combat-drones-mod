@@ -120,7 +120,7 @@ class HandFlownFlightTest {
     private static final Params DJI = new Params(0.9, 0.07);
 
     private static Input velocity(double forward, double right, double vertical, double yaw) {
-        return new Input(0, vertical, forward, right, yaw, Mode.VELOCITY, true);
+        return new Input(0, vertical, forward, right, yaw, Mode.GPS, true);
     }
 
     private static State runDji(State state, Input input, int ticks) {
@@ -141,7 +141,7 @@ class HandFlownFlightTest {
     @Test
     void velocityModeBrakesAndHoldsAltitudeWhenReleased() {
         State state = runDji(new State(), velocity(1, 0, 0, 0), 40);
-        runDji(state, HandFlownFlight.Input.VELOCITY_HOLD, 40);
+        runDji(state, HandFlownFlight.Input.GPS_HOLD, 40);
         assertEquals(0, Math.hypot(state.velocity.x, state.velocity.z), 1e-6);
         assertEquals(0, state.velocity.y, 0.01);
     }
@@ -163,7 +163,7 @@ class HandFlownFlightTest {
         runDji(state, velocity(1, 0, 0, 0), 60);
         int ticksToStop = 0;
         while (Math.hypot(state.velocity.x, state.velocity.z) > 1e-6 && ticksToStop < 100) {
-            HandFlownFlight.step(state, HandFlownFlight.Input.VELOCITY_HOLD, DJI);
+            HandFlownFlight.step(state, HandFlownFlight.Input.GPS_HOLD, DJI);
             ticksToStop++;
         }
         assertTrue(ticksToStop <= 14, "braking from top speed should take well under a second, took " + ticksToStop);
@@ -174,7 +174,7 @@ class HandFlownFlightTest {
         State state = new State();
         for (int tick = 0; tick < 60; tick++) {
             // forward + strafe, then strafe only, then stop: every combination of lean
-            Input input = tick < 20 ? velocity(1, 1, 0, 0) : tick < 40 ? velocity(0, -1, 0, 0) : HandFlownFlight.Input.VELOCITY_HOLD;
+            Input input = tick < 20 ? velocity(1, 1, 0, 0) : tick < 40 ? velocity(0, -1, 0, 0) : HandFlownFlight.Input.GPS_HOLD;
             HandFlownFlight.step(state, input, DJI);
             assertEquals(0, HandFlownFlight.headingYaw(state.orientation), 1e-6);
         }

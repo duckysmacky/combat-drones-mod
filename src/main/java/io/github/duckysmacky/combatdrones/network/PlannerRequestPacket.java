@@ -1,6 +1,6 @@
 package io.github.duckysmacky.combatdrones.network;
 
-import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
+import io.github.duckysmacky.combatdrones.entity.EntityAircraft;
 import io.github.duckysmacky.combatdrones.entity.RemoteSessions;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -36,7 +36,7 @@ public class PlannerRequestPacket implements IMessage {
             EntityPlayerMP player = context.getServerHandler().player;
             FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> {
                 if (message.openFromSession) {
-                    EntityRampUnit unit = RemoteSessions.plannerUnit(player);
+                    EntityAircraft unit = RemoteSessions.plannerUnit(player);
                     if (unit != null) {
                         PlannerServer.openAll(player, unit.getEntityId());
                     }

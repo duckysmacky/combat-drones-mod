@@ -69,33 +69,33 @@
       "combat_drones:unit/boost"
     ]
   },
-  "gunship.rocket": {
+  "weapon.rocket": {
     "category": "neutral",
-    "subtitle": "subtitles.combat_drones.gunship.rocket",
+    "subtitle": "subtitles.combat_drones.weapon.rocket",
     "sounds": [
-      "combat_drones:gunship/rocket"
+      "combat_drones:weapon/rocket"
     ]
   },
-  "gunship.gun": {
+  "weapon.gun": {
     "category": "neutral",
-    "subtitle": "subtitles.combat_drones.gunship.gun",
+    "subtitle": "subtitles.combat_drones.weapon.gun",
     "sounds": [
-      "combat_drones:gunship/gun0",
-      "combat_drones:gunship/gun1"
+      "combat_drones:weapon/gun0",
+      "combat_drones:weapon/gun1"
     ]
   },
-  "gunship.cannon": {
+  "weapon.cannon": {
     "category": "neutral",
-    "subtitle": "subtitles.combat_drones.gunship.cannon",
+    "subtitle": "subtitles.combat_drones.weapon.cannon",
     "sounds": [
-      "combat_drones:gunship/cannon"
+      "combat_drones:weapon/cannon"
     ]
   },
-  "gunship.howitzer": {
+  "weapon.howitzer": {
     "category": "neutral",
-    "subtitle": "subtitles.combat_drones.gunship.howitzer",
+    "subtitle": "subtitles.combat_drones.weapon.howitzer",
     "sounds": [
-      "combat_drones:gunship/howitzer"
+      "combat_drones:weapon/howitzer"
     ]
   },
   "bullet.impact": {
@@ -241,46 +241,46 @@
       "combat_drones:engine/light_far"
     ]
   },
-  "engine.strike.near": {
+  "engine.striker.near": {
     "category": "neutral",
     "subtitle": "subtitles.combat_drones.unit.engine",
     "sounds": [
-      "combat_drones:engine/strike_near"
+      "combat_drones:engine/striker_near"
     ]
   },
-  "engine.strike.mid": {
+  "engine.striker.mid": {
     "category": "neutral",
     "subtitle": "subtitles.combat_drones.unit.engine",
     "sounds": [
-      "combat_drones:engine/strike_mid"
+      "combat_drones:engine/striker_mid"
     ]
   },
-  "engine.strike.far": {
+  "engine.striker.far": {
     "category": "neutral",
     "subtitle": "subtitles.combat_drones.unit.engine",
     "sounds": [
-      "combat_drones:engine/strike_far"
+      "combat_drones:engine/striker_far"
     ]
   },
-  "engine.attack.near": {
+  "engine.spitfire.near": {
     "category": "neutral",
     "subtitle": "subtitles.combat_drones.unit.engine",
     "sounds": [
-      "combat_drones:engine/attack_near"
+      "combat_drones:engine/spitfire_near"
     ]
   },
-  "engine.attack.mid": {
+  "engine.spitfire.mid": {
     "category": "neutral",
     "subtitle": "subtitles.combat_drones.unit.engine",
     "sounds": [
-      "combat_drones:engine/attack_mid"
+      "combat_drones:engine/spitfire_mid"
     ]
   },
-  "engine.attack.far": {
+  "engine.spitfire.far": {
     "category": "neutral",
     "subtitle": "subtitles.combat_drones.unit.engine",
     "sounds": [
-      "combat_drones:engine/attack_far"
+      "combat_drones:engine/spitfire_far"
     ]
   },
   "engine.gunship.near": {
@@ -478,25 +478,25 @@
       "combat_drones:missile/terminal"
     ]
   },
-  "engine.micro.near": {
+  "engine.racer.near": {
     "category": "neutral",
     "subtitle": "subtitles.combat_drones.drone.motor",
     "sounds": [
-      "combat_drones:engine/micro_near"
+      "combat_drones:engine/racer_near"
     ]
   },
-  "engine.micro.mid": {
+  "engine.racer.mid": {
     "category": "neutral",
     "subtitle": "subtitles.combat_drones.drone.motor",
     "sounds": [
-      "combat_drones:engine/micro_mid"
+      "combat_drones:engine/racer_mid"
     ]
   },
-  "engine.micro.far": {
+  "engine.racer.far": {
     "category": "neutral",
     "subtitle": "subtitles.combat_drones.drone.motor",
     "sounds": [
-      "combat_drones:engine/micro_far"
+      "combat_drones:engine/racer_far"
     ]
   },
   "projectile.rocket": {
@@ -556,18 +556,18 @@
       "combat_drones:bullet/whiz1"
     ]
   },
-  "gunship.cannon_far": {
+  "weapon.cannon_far": {
     "category": "neutral",
-    "subtitle": "subtitles.combat_drones.gunship.cannon",
+    "subtitle": "subtitles.combat_drones.weapon.cannon",
     "sounds": [
-      "combat_drones:gunship/cannon_far"
+      "combat_drones:weapon/cannon_far"
     ]
   },
-  "gunship.howitzer_far": {
+  "weapon.howitzer_far": {
     "category": "neutral",
-    "subtitle": "subtitles.combat_drones.gunship.howitzer",
+    "subtitle": "subtitles.combat_drones.weapon.howitzer",
     "sounds": [
-      "combat_drones:gunship/howitzer_far"
+      "combat_drones:weapon/howitzer_far"
     ]
   },
   "ui.click": {
@@ -812,7 +812,7 @@
       "combat_drones:repair_tool/overheat"
     ]
   },
-  "engine.fighter.near": {
+  "engine.viper.near": {
     "category": "neutral",
     "subtitle": "subtitles.combat_drones.unit.engine",
     "sounds": [
@@ -822,7 +822,7 @@
       }
     ]
   },
-  "engine.fighter.mid": {
+  "engine.viper.mid": {
     "category": "neutral",
     "subtitle": "subtitles.combat_drones.unit.engine",
     "sounds": [
@@ -832,7 +832,7 @@
       }
     ]
   },
-  "engine.fighter.far": {
+  "engine.viper.far": {
     "category": "neutral",
     "subtitle": "subtitles.combat_drones.unit.engine",
     "sounds": [
@@ -842,9 +842,9 @@
       }
     ]
   },
-  "fighter.flare": {
+  "weapon.flare": {
     "category": "neutral",
-    "subtitle": "subtitles.combat_drones.fighter.flare",
+    "subtitle": "subtitles.combat_drones.weapon.flare",
     "sounds": [
       {
         "name": "combat_drones:unit/launch",
@@ -852,15 +852,15 @@
         "volume": 1.0
       },
       {
-        "name": "combat_drones:gunship/rocket",
+        "name": "combat_drones:weapon/rocket",
         "pitch": 1.8,
         "volume": 0.9
       }
     ]
   },
-  "fighter.missile_fire": {
+  "weapon.air_missile": {
     "category": "neutral",
-    "subtitle": "subtitles.combat_drones.fighter.missile_fire",
+    "subtitle": "subtitles.combat_drones.weapon.air_missile",
     "sounds": [
       {
         "name": "combat_drones:stinger/fire",

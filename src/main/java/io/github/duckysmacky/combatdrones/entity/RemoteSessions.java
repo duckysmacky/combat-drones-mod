@@ -11,7 +11,7 @@ import io.github.duckysmacky.combatdrones.network.ModNetwork;
 import io.github.duckysmacky.combatdrones.network.RemoteSessionPacket;
 import io.github.duckysmacky.combatdrones.physics.CameraView;
 import io.github.duckysmacky.combatdrones.physics.LockOnAttempt;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityTracker;
@@ -129,10 +129,10 @@ public final class RemoteSessions {
      * null on success. Ownership and the held planner are checked here; the caller only finds the unit.
      */
     @Nullable
-    public static String start(EntityPlayerMP player, EntityRampUnit unit, boolean control) {
-        DroneType type = unit.getDroneType();
+    public static String start(EntityPlayerMP player, EntityAircraft unit, boolean control) {
+        VehicleType type = unit.getVehicleType();
         if (unit.isDead || type == null || unit.world != player.world || !player.getUniqueID().equals(unit.getOwner())
-                || type.getCategory() != DroneType.Category.RAMP_AUTOPILOT) {
+                || !type.getCategory().isRampLaunched()) {
             return "message.combat_drones.planner.unit_gone";
         }
         if (!isHoldingPlanner(player)) {
@@ -232,13 +232,13 @@ public final class RemoteSessions {
     }
 
     @Nullable
-    public static EntityRampUnit plannerUnit(EntityPlayerMP player) {
+    public static EntityAircraft plannerUnit(EntityPlayerMP player) {
         Session session = SESSIONS.get(player.getUniqueID());
-        if (session == null || !(session.vehicle instanceof EntityRampUnit) || session.vehicle instanceof EntityCruiseMissile
+        if (session == null || !(session.vehicle instanceof EntityAircraft) || session.vehicle instanceof EntityCruiseMissile
                 || session.vehicle.isDead || !isHoldingPlanner(player)) {
             return null;
         }
-        return (EntityRampUnit) session.vehicle;
+        return (EntityAircraft) session.vehicle;
     }
 
     private static void mount(Session session) {
@@ -347,14 +347,14 @@ public final class RemoteSessions {
 
     /** The player flying {@code unit} under "Take control", or null if it's on autopilot. */
     @Nullable
-    public static EntityPlayerMP controllerOf(EntityRampUnit unit) {
+    public static EntityPlayerMP controllerOf(EntityAircraft unit) {
         Session session = sessionOf(unit);
         return session != null && session.control && !session.drone ? session.player : null;
     }
 
     /** The player in {@code unit}'s session, flying it or just watching, or null. */
     @Nullable
-    public static EntityPlayerMP sessionPlayerOf(EntityRampUnit unit) {
+    public static EntityPlayerMP sessionPlayerOf(EntityAircraft unit) {
         Session session = sessionOf(unit);
         return session != null && !session.drone ? session.player : null;
     }
@@ -373,7 +373,7 @@ public final class RemoteSessions {
     public static boolean isRadioSilent(EntityPilotBody body) {
         for (Session session : SESSIONS.values()) {
             if (session.body == body && session.vehicle instanceof EntityHandFlownDrone) {
-                DroneType type = ((EntityHandFlownDrone) session.vehicle).getDroneType();
+                VehicleType type = ((EntityHandFlownDrone) session.vehicle).getVehicleType();
                 return type != null && type.isFiberOptic();
             }
         }
@@ -477,12 +477,12 @@ public final class RemoteSessions {
     /** Server: a sensor controller's camera report (UAV in Scan mode under Take control, or hand-flown Recon Drone). */
     public static void onReconLook(EntityPlayerMP player, int unitId, float yaw, float pitch, float halfWidth, float halfHeight, boolean trigger) {
         Session session = SESSIONS.get(player.getUniqueID());
-        DroneType type = session == null || !(session.vehicle instanceof LockOnCarrier) ? null : ((LockOnCarrier) session.vehicle).getDroneType();
+        VehicleType type = session == null || !(session.vehicle instanceof LockOnCarrier) ? null : ((LockOnCarrier) session.vehicle).getVehicleType();
         if (type == null || !type.isSensor() || session.vehicle.getEntityId() != unitId || !Float.isFinite(yaw) || !Float.isFinite(pitch)
                 || !Float.isFinite(halfWidth) || !Float.isFinite(halfHeight)) {
             return;
         }
-        if (session.vehicle instanceof EntityRampUnit && !canScanUnit(session)) {
+        if (session.vehicle instanceof EntityAircraft && !canScanUnit(session)) {
             return;
         }
         session.looking = true;
@@ -501,21 +501,21 @@ public final class RemoteSessions {
 
     /** True when {@code session} is controlling a ramp-unit sensor in Scan mode (not View, Flight, or switching). */
     private static boolean canScanUnit(Session session) {
-        if (!(session.vehicle instanceof EntityRampUnit)) {
+        if (!(session.vehicle instanceof EntityAircraft)) {
             return true;
         }
-        EntityRampUnit unit = (EntityRampUnit) session.vehicle;
+        EntityAircraft unit = (EntityAircraft) session.vehicle;
         return session.control && unit.isSecondaryMode() && !unit.isModeSwitching();
     }
 
     /** Whether someone is actively scanning through {@code unit}'s camera right now. */
-    static boolean isWatched(EntityRampUnit unit) {
+    static boolean isWatched(EntityAircraft unit) {
         Session session = sessionOf(unit);
         return session != null && canScanUnit(session) && hasFreshLook(session);
     }
 
     /** Whether {@code target} is on the screen of whoever scans through {@code unit} (seen from {@code eye}). */
-    static boolean isOnScreen(EntityRampUnit unit, Vec3d eye, Entity target) {
+    static boolean isOnScreen(EntityAircraft unit, Vec3d eye, Entity target) {
         Session session = sessionOf(unit);
         return session != null && canScanUnit(session) && hasFreshLook(session) && CameraView.contains(session.lookYaw, session.lookPitch, target.posX - eye.x,
                 target.posY + target.height / 2 - eye.y, target.posZ - eye.z, session.halfWidth, session.halfHeight);
@@ -532,7 +532,7 @@ public final class RemoteSessions {
         }
         Entity unit = session.vehicle;
         LockOnCarrier carrier = (LockOnCarrier) unit;
-        DroneType type = carrier.getDroneType();
+        VehicleType type = carrier.getVehicleType();
         UUID owner = carrier.getOwner();
         if (type == null || !type.isSensor() || owner == null) {
             return;

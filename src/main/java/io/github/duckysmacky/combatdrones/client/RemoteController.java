@@ -4,7 +4,7 @@ import io.github.duckysmacky.combatdrones.client.hud.UiSounds;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.ModSounds;
 import io.github.duckysmacky.combatdrones.entity.EntityHandFlownDrone;
-import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
+import io.github.duckysmacky.combatdrones.entity.EntityAircraft;
 import io.github.duckysmacky.combatdrones.entity.Raytrace;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.network.DesignatePacket;
@@ -15,9 +15,9 @@ import io.github.duckysmacky.combatdrones.network.PlannerRequestPacket;
 import io.github.duckysmacky.combatdrones.network.PlaneInputPacket;
 import io.github.duckysmacky.combatdrones.network.ReconLookPacket;
 import io.github.duckysmacky.combatdrones.network.TogglePilotPacket;
-import io.github.duckysmacky.combatdrones.network.UnitModePacket;
+import io.github.duckysmacky.combatdrones.network.AircraftModePacket;
 import io.github.duckysmacky.combatdrones.physics.BombBallistics;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import io.github.duckysmacky.combatdrones.type.Loadout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.ISound;
@@ -83,7 +83,7 @@ public final class RemoteController {
     private static Vec3d droneHome;
     private static boolean control;
     @Nullable
-    private static EntityRampUnit unit;
+    private static EntityAircraft unit;
     private static float heldYaw;
     private static float heldPitch;
     /** Look camera direction in world terms (not relative to the unit), so it doesn't swing when the unit turns. */
@@ -136,7 +136,7 @@ public final class RemoteController {
 
     /** The unit whose camera we're looking through, once the client tracks it. */
     @Nullable
-    public static EntityRampUnit getUnit() {
+    public static EntityAircraft getUnit() {
         return unit;
     }
 
@@ -150,12 +150,12 @@ public final class RemoteController {
 
     /** Flying the unit by hand (stick scheme, dual-mode aircraft in Flight mode, or steering a missile's dive): camera fixed to the nose. */
     public static boolean isStickControl() {
-        return control && ((scheme() == DroneType.ControlScheme.STICK && !hasDropBay()) || isDualModeFlight() || isMissile());
+        return control && ((scheme() == VehicleType.ControlScheme.STICK && !hasDropBay()) || isDualModeFlight() || isMissile());
     }
 
     /** At the controls of a plane that drops bombs or crates (in either mode). */
     public static boolean hasDropBay() {
-        DroneType type = unit == null ? null : unit.getDroneType();
+        VehicleType type = unit == null ? null : unit.getVehicleType();
         return control && type != null && type.hasDropBay();
     }
 
@@ -178,7 +178,7 @@ public final class RemoteController {
 
     /** Steering a cruise missile's dive. */
     public static boolean isMissile() {
-        return control && scheme() == DroneType.ControlScheme.MISSILE;
+        return control && scheme() == VehicleType.ControlScheme.MISSILE;
     }
 
     public static boolean isControl() {
@@ -187,7 +187,7 @@ public final class RemoteController {
 
     /** At the controls of any dual-mode aircraft (Gunship, Recon UAV, ...). */
     public static boolean isDualMode() {
-        DroneType type = unit == null ? null : unit.getDroneType();
+        VehicleType type = unit == null ? null : unit.getVehicleType();
         return control && type != null && type.hasDualModes();
     }
 
@@ -203,7 +203,7 @@ public final class RemoteController {
 
     /** At the controls of a Gunship (in either mode or switching between them). */
     public static boolean isGunship() {
-        return control && scheme() == DroneType.ControlScheme.GUNNER;
+        return control && scheme() == VehicleType.ControlScheme.GUNNER;
     }
 
     /** Flying a Gunship manually in Flight mode (no weapons). */
@@ -218,7 +218,7 @@ public final class RemoteController {
 
     /** In a Recon UAV's Scan mode under Take control: autopilot orbits, gimbal scans and locks targets. */
     public static boolean isUavScan() {
-        return control && scheme() == DroneType.ControlScheme.GIMBAL_OBSERVE && unit != null && unit.isSecondaryMode() && !unit.isModeSwitching();
+        return control && scheme() == VehicleType.ControlScheme.GIMBAL_OBSERVE && unit != null && unit.isSecondaryMode() && !unit.isModeSwitching();
     }
 
     public static boolean isFreeMode() {
@@ -247,8 +247,8 @@ public final class RemoteController {
     }
 
     @Nullable
-    private static DroneType.ControlScheme scheme() {
-        DroneType type = unit == null ? null : unit.getDroneType();
+    private static VehicleType.ControlScheme scheme() {
+        VehicleType type = unit == null ? null : unit.getVehicleType();
         return type == null ? null : type.getControlScheme();
     }
 
@@ -348,8 +348,8 @@ public final class RemoteController {
         }
         // The unit only appears once the server has moved us next to it and started tracking it
         Entity entity = minecraft.world.getEntityByID(unitId);
-        if (entity instanceof EntityRampUnit && !entity.isDead && unit != entity) {
-            unit = (EntityRampUnit) entity;
+        if (entity instanceof EntityAircraft && !entity.isDead && unit != entity) {
+            unit = (EntityAircraft) entity;
             minecraft.setRenderViewEntity(unit);
             player.rotationPitch = 0;
             player.prevRotationPitch = 0;
@@ -380,7 +380,7 @@ public final class RemoteController {
                 pendingMouseY = 0;
                 if (secondary) {
                     cameraYaw = unit.rotationYaw;
-                    cameraPitch = hasDropBay() ? LOOK_DOWN_LIMIT : scheme() == DroneType.ControlScheme.GUNNER ? GUNNER_START_PITCH : 10;
+                    cameraPitch = hasDropBay() ? LOOK_DOWN_LIMIT : scheme() == VehicleType.ControlScheme.GUNNER ? GUNNER_START_PITCH : 10;
                 } else {
                     throttle = throttleForSpeed(unit);
                 }
@@ -396,7 +396,7 @@ public final class RemoteController {
             lastModeSwitching = switching;
         }
         if (unit != null && isUavScan() && unit.ticksExisted % 2 == 0) {
-            DroneType type = unit.getDroneType();
+            VehicleType type = unit.getVehicleType();
             if (type != null && type.isSensor()) {
                 // Where the camera points and what fits on screen; the server works out what's under the crosshair
                 double halfHeight = Math.atan(Math.tan(Math.toRadians(minecraft.gameSettings.fovSetting / 2)) / zoom);
@@ -406,7 +406,7 @@ public final class RemoteController {
             }
         }
         if (unit != null && isDualMode() && !unit.isDisabled() && !unit.isModeSwitching() && DroneKeys.BOMB_SIGHT.isPressed()) {
-            ModNetwork.CHANNEL.sendToServer(new UnitModePacket(unitId, false));
+            ModNetwork.CHANNEL.sendToServer(new AircraftModePacket(unitId, false));
             UiSounds.play(UiSounds.CLICK, unit.isSecondaryMode() ? 0.85F : 1.15F);
         }
         if (unit != null && isDualModeSwitching()) {
@@ -444,7 +444,7 @@ public final class RemoteController {
         Vec3d velocity = Vec3d.fromPitchYaw(unit.rotationPitch, unit.rotationYaw).scale(unit.getSyncedSpeed());
         double across = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
         double releaseY = unit.releaseY();
-        DroneType type = unit.getDroneType();
+        VehicleType type = unit.getVehicleType();
         boolean crates = type != null && type.getCrateCapacity() > 0;
         double x = unit.posX;
         double z = unit.posZ;
@@ -471,12 +471,12 @@ public final class RemoteController {
             minecraft.player.sendStatusMessage(new TextComponentTranslation(freeMode ? "message.combat_drones.remote.mode_free"
                     : "message.combat_drones.remote.mode_assisted"), true);
         }
-        DroneType type = unit.getDroneType();
+        VehicleType type = unit.getVehicleType();
         if (type != null && DroneKeys.SWITCH_WEAPON.isPressed()) {
             for (int step = 1; step <= Loadout.STATIONS; step++) {
                 int next = (stickStation + step) % Loadout.STATIONS;
-                DroneType.WeaponType weapon = type.getWeapon(next);
-                if (weapon != DroneType.WeaponType.NONE && !weapon.isCountermeasure()) {
+                VehicleType.WeaponType weapon = type.getWeapon(next);
+                if (weapon != VehicleType.WeaponType.NONE && !weapon.isCountermeasure()) {
                     if (next != stickStation) {
                         stickStation = next;
                         minecraft.getSoundHandler().playSound(PositionedSoundRecord.getMasterRecord(ModSounds.DRONE_BEEP, 1.3F));
@@ -537,15 +537,15 @@ public final class RemoteController {
      * the switch-weapon key cycles through the stations that carry a weapon.
      */
     private static void sendGunner(Minecraft minecraft) {
-        DroneType type = unit.getDroneType();
+        VehicleType type = unit.getVehicleType();
         if (type == null) {
             return;
         }
         if (DroneKeys.SWITCH_WEAPON.isPressed()) {
             for (int step = 1; step <= Loadout.STATIONS; step++) {
                 int next = (gunnerStation + step) % Loadout.STATIONS;
-                DroneType.WeaponType weapon = type.getWeapon(next);
-                if (weapon != DroneType.WeaponType.NONE && !weapon.isCountermeasure()) {
+                VehicleType.WeaponType weapon = type.getWeapon(next);
+                if (weapon != VehicleType.WeaponType.NONE && !weapon.isCountermeasure()) {
                     if (next != gunnerStation) {
                         gunnerStation = next;
                         minecraft.getSoundHandler().playSound(PositionedSoundRecord.getMasterRecord(ModSounds.DRONE_BEEP, 1.3F));
@@ -588,8 +588,8 @@ public final class RemoteController {
     }
 
     /** Level-flight throttle matching the unit's current airspeed (quadratic drag: throttle = (speed / maxSpeed)^2). */
-    private static double throttleForSpeed(EntityRampUnit unit) {
-        DroneType type = unit.getDroneType();
+    private static double throttleForSpeed(EntityAircraft unit) {
+        VehicleType type = unit.getVehicleType();
         if (type == null || type.getMaxSpeed() <= 0) {
             return START_THROTTLE;
         }
@@ -680,7 +680,7 @@ public final class RemoteController {
         Vec3d direction = Vec3d.fromPitchYaw(cameraPitch, cameraYaw);
         Vec3d end = eye.add(direction.scale(ANCHOR_RANGE));
         // A recon camera holds the ground, never a person: keeping a target in view is the pilot's job
-        DroneType type = unit.getDroneType();
+        VehicleType type = unit.getVehicleType();
         RayTraceResult hit = type != null && type.isSensor()
                 ? Raytrace.blocks(unit.world, eye, end) : Raytrace.firstResult(unit.world, eye, end, unit);
         anchorEntity = hit != null ? hit.entityHit : null;
@@ -733,7 +733,7 @@ public final class RemoteController {
     @SubscribeEvent
     public static void onRenderPlayer(RenderPlayerEvent.Pre event) {
         Entity vehicle = event.getEntityPlayer().getRidingEntity();
-        if (vehicle instanceof EntityRampUnit || vehicle instanceof EntityHandFlownDrone) {
+        if (vehicle instanceof EntityAircraft || vehicle instanceof EntityHandFlownDrone) {
             event.setCanceled(true);
         }
     }
@@ -755,7 +755,7 @@ public final class RemoteController {
             }
             // Click-designate: strike whatever the camera is looking at; the server traces it from the unit
             if (event.getButton() == 0 && event.isButtonstate() && control && unit != null
-                    && scheme() == DroneType.ControlScheme.CLICK_DESIGNATE) {
+                    && scheme() == VehicleType.ControlScheme.CLICK_DESIGNATE) {
                 Vec3d direction = Vec3d.fromPitchYaw(cameraPitch, cameraYaw);
                 ModNetwork.CHANNEL.sendToServer(new DesignatePacket(unitId, direction));
             }

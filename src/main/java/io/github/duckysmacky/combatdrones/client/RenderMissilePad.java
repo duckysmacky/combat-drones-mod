@@ -3,7 +3,7 @@ package io.github.duckysmacky.combatdrones.client;
 import io.github.duckysmacky.combatdrones.entity.Feedback;
 import io.github.duckysmacky.combatdrones.entity.EntityMissilePad;
 import io.github.duckysmacky.combatdrones.physics.HandFlownFlight;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.client.renderer.entity.RenderManager;
@@ -38,7 +38,7 @@ public class RenderMissilePad extends Render<EntityMissilePad> {
         GlStateManager.scale(1 + settle * 0.015F, 1 - settle * 0.04F, 1 + settle * 0.015F);
         GlStateManager.pushMatrix();
         GlStateManager.rotate(-pad.rotationYaw, 0, 1, 0);
-        DroneType missile = pad.getMissileType();
+        VehicleType missile = pad.getMissileType();
         // Clamp jaws draw back when the pad is empty and close on a loaded missile; lamps: green fuelled, red not
         float[] clamps = CLAMPS.computeIfAbsent(pad, key -> new float[] {missile == null ? 1 : 0, pad.ticksExisted});
         float time = pad.ticksExisted + partialTicks;
@@ -58,7 +58,7 @@ public class RenderMissilePad extends Render<EntityMissilePad> {
             AxisAngle4d rotation = new AxisAngle4d();
             rotation.set(HandFlownFlight.fromEuler(pad.rotationYaw, -90, 0));
             GlStateManager.rotate((float) Math.toDegrees(rotation.angle), (float) rotation.x, (float) rotation.y, (float) rotation.z);
-            RenderRampUnit.renderStill(missile);
+            RenderAircraft.renderStill(missile);
         }
         GlStateManager.popMatrix();
         super.doRender(pad, x, y, z, entityYaw, partialTicks);

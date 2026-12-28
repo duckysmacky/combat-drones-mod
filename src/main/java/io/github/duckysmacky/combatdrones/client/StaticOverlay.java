@@ -6,7 +6,7 @@ import io.github.duckysmacky.combatdrones.client.hud.FeedShader;
 import io.github.duckysmacky.combatdrones.client.hud.Ui;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.entity.EntityCruiseMissile;
-import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
+import io.github.duckysmacky.combatdrones.entity.EntityAircraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
@@ -70,7 +70,7 @@ public final class StaticOverlay {
             drawGunnerCrt(event.getResolution());
         }
         double alpha = linkUp;
-        EntityRampUnit unit = RemoteController.getUnit();
+        EntityAircraft unit = RemoteController.getUnit();
         if (RemoteController.isDualModeSwitching()) {
             float progress = unit.getModeSwitchProgress(event.getPartialTicks());
             float duration = unit.getModeSwitchDurationSeconds();

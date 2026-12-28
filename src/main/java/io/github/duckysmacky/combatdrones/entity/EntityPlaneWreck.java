@@ -6,8 +6,8 @@ import io.github.duckysmacky.combatdrones.inventory.CargoHolder;
 import io.github.duckysmacky.combatdrones.inventory.ContainerCargo;
 import io.github.duckysmacky.combatdrones.physics.BombBallistics;
 import io.github.duckysmacky.combatdrones.type.CargoCrate;
-import io.github.duckysmacky.combatdrones.type.DroneType;
-import io.github.duckysmacky.combatdrones.type.DroneTypes;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
+import io.github.duckysmacky.combatdrones.type.VehicleTypes;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.MoverType;
 import net.minecraft.entity.player.EntityPlayer;
@@ -51,7 +51,7 @@ public class EntityPlaneWreck extends Entity implements CargoHolder, ChunkAnchor
         ignoreFrustumCheck = true; // the wings reach far out of the hitbox
     }
 
-    EntityPlaneWreck(World world, DroneType type, List<CargoCrate> crates, double x, double y, double z, float yaw) {
+    EntityPlaneWreck(World world, VehicleType type, List<CargoCrate> crates, double x, double y, double z, float yaw) {
         this(world);
         dataManager.set(TYPE_ID, type.getId());
         this.crates = new ArrayList<>(crates);
@@ -65,13 +65,13 @@ public class EntityPlaneWreck extends Entity implements CargoHolder, ChunkAnchor
     }
 
     @Nullable
-    public DroneType getDroneType() {
-        return DroneTypes.get(dataManager.get(TYPE_ID));
+    public VehicleType getVehicleType() {
+        return VehicleTypes.get(dataManager.get(TYPE_ID));
     }
 
     /** The airframe stands on its nose: narrower and taller than the plane in flight. */
     private void fitHitbox() {
-        DroneType type = getDroneType();
+        VehicleType type = getVehicleType();
         if (type != null && width != type.getHitboxWidth() * 0.7F) {
             setSize(type.getHitboxWidth() * 0.7F, type.getHitboxWidth() * 0.8F);
             setPosition(posX, posY, posZ);
@@ -140,7 +140,7 @@ public class EntityPlaneWreck extends Entity implements CargoHolder, ChunkAnchor
 
     @Override
     public int getCrateCapacity() {
-        return DroneType.MAX_CRATES;
+        return VehicleType.MAX_CRATES;
     }
 
     @Override
@@ -160,7 +160,7 @@ public class EntityPlaneWreck extends Entity implements CargoHolder, ChunkAnchor
 
     @Override
     public ITextComponent getCargoTitle() {
-        DroneType type = getDroneType();
+        VehicleType type = getVehicleType();
         return type == null ? getDisplayName() : new TextComponentTranslation("gui.combat_drones.cargo.wreck",
                 new TextComponentTranslation("item." + CombatDrones.MOD_ID + "." + type.getId() + ".name"));
     }

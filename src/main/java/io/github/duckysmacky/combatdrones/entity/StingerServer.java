@@ -125,7 +125,7 @@ public final class StingerServer {
         }
         if (state.locked >= 0) {
             Entity target = player.world.getEntityByID(state.locked);
-            if (EntityRampUnit.hasRadarStealth(target)) {
+            if (EntityAircraft.hasRadarStealth(target)) {
                 state.locked = -1;
             } else if (lockable(player, target) && inSeeker(player, target) >= 0) {
                 state.lostTicks = 0;
@@ -137,7 +137,7 @@ public final class StingerServer {
         if (state.seeking != null && state.seeking.isRunning()) {
             int id = state.seeking.getTarget();
             Entity target = player.world.getEntityByID(id);
-            if (EntityRampUnit.hasRadarStealth(target)) {
+            if (EntityAircraft.hasRadarStealth(target)) {
                 state.seeking = null;
                 return;
             }
@@ -223,7 +223,7 @@ public final class StingerServer {
 
     private static void fire(EntityPlayerMP player, State state, ItemStack stack) {
         Entity target = state.locked >= 0 ? player.world.getEntityByID(state.locked) : null;
-        if (EntityRampUnit.hasRadarStealth(target)) {
+        if (EntityAircraft.hasRadarStealth(target)) {
             target = null;
         }
         String refused = !ItemStinger.isLoaded(stack) ? "message.combat_drones.stinger.empty"
@@ -235,8 +235,8 @@ public final class StingerServer {
         }
         Vec3d look = player.getLookVec();
         Vec3d muzzle = player.getPositionEyes(1.0F).add(look.scale(1.2));
-        player.world.spawnEntity(new EntityRocket(player.world, player, player.getUniqueID(), muzzle, look.scale(ModConfig.stingerMissileSpeed),
-                EntityRocket.Kind.STINGER, (float) ModConfig.stingerBlastPower, (float) ModConfig.stingerDamage)
+        player.world.spawnEntity(new EntityProjectile(player.world, player, player.getUniqueID(), muzzle, look.scale(ModConfig.stingerMissileSpeed),
+                EntityProjectile.Kind.STINGER, (float) ModConfig.stingerBlastPower, (float) ModConfig.stingerDamage)
                 .home(target, ModConfig.stingerTurnDegreesPerTick, (int) Math.round(ModConfig.stingerFuelSeconds * 20)));
         ItemStinger.setLoaded(stack, false);
         state.seeking = null;
@@ -247,7 +247,7 @@ public final class StingerServer {
 
     /** A flying vehicle this player's launcher will go for (flares nearby break the lock). */
     private static boolean lockable(EntityPlayerMP player, @Nullable Entity entity) {
-        return entity != null && entity.isEntityAlive() && Emp.isVehicle(entity) && !EntityRampUnit.hasRadarStealth(entity)
+        return entity != null && entity.isEntityAlive() && Emp.isVehicle(entity) && !EntityAircraft.hasRadarStealth(entity)
                 && !Emp.spared(player.getUniqueID(), Emp.ownerOf(entity), ModConfig.stingerSpares)
                 && !(ModConfig.flareBreakLock && EntityFlare.hasNearbyFlare(player.world, entity, ModConfig.flareDecoyRadius));
     }

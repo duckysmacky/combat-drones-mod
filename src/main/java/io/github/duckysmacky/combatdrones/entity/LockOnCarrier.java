@@ -1,7 +1,7 @@
 package io.github.duckysmacky.combatdrones.entity;
 
 import io.github.duckysmacky.combatdrones.config.LockOnSettings;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
@@ -12,7 +12,7 @@ import java.util.UUID;
  */
 public interface LockOnCarrier {
     @Nullable
-    DroneType getDroneType();
+    VehicleType getVehicleType();
 
     @Nullable
     UUID getOwner();

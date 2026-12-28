@@ -1,7 +1,7 @@
 package io.github.duckysmacky.combatdrones.client;
 
 import io.github.duckysmacky.combatdrones.entity.EntityPlaneWreck;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.client.renderer.entity.RenderManager;
@@ -26,7 +26,7 @@ public class RenderPlaneWreck extends Render<EntityPlaneWreck> {
 
     @Override
     public void doRender(EntityPlaneWreck wreck, double x, double y, double z, float entityYaw, float partialTicks) {
-        DroneType type = wreck.getDroneType();
+        VehicleType type = wreck.getVehicleType();
         if (type == null) {
             return;
         }

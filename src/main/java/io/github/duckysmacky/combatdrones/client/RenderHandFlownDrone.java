@@ -3,8 +3,8 @@ package io.github.duckysmacky.combatdrones.client;
 import io.github.duckysmacky.combatdrones.entity.Feedback;
 import io.github.duckysmacky.combatdrones.entity.EntityHandFlownDrone;
 import io.github.duckysmacky.combatdrones.physics.HandFlownFlight;
-import io.github.duckysmacky.combatdrones.type.BombType;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.DropBombType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
@@ -46,7 +46,7 @@ public class RenderHandFlownDrone extends Render<EntityHandFlownDrone> {
 
     @Override
     public void doRender(EntityHandFlownDrone drone, double x, double y, double z, float entityYaw, float partialTicks) {
-        DroneType type = drone.getDroneType();
+        VehicleType type = drone.getVehicleType();
         if (type == null) {
             return;
         }
@@ -72,7 +72,7 @@ public class RenderHandFlownDrone extends Render<EntityHandFlownDrone> {
         float tint = drone.hitFlashTicks > 0 ? 0.35F : 1.0F; // hit flash, like mobs turning red
         GeoModels.render(model, 1.0F, tint, tint);
         float belly = GeoModels.bounds(model)[1];
-        boolean dangling = type.getPayload() == DroneType.PayloadKind.BOMB;
+        boolean dangling = type.getPayload() == VehicleType.PayloadKind.BOMB;
         if (!dangling) {
             renderPayload(drone, type, belly, tint);
         }
@@ -88,7 +88,7 @@ public class RenderHandFlownDrone extends Render<EntityHandFlownDrone> {
      * Bombs on a line under the belly, hanging straight down whatever the drone's tilt and swinging back against its
      * acceleration. Drawn in world axes from the hang point; the swing is client-only eye candy.
      */
-    private static void renderDangling(EntityHandFlownDrone drone, DroneType type, Quat4d orientation, float belly, float tint, float partialTicks) {
+    private static void renderDangling(EntityHandFlownDrone drone, VehicleType type, Quat4d orientation, float belly, float tint, float partialTicks) {
         double[] swing = SWING.computeIfAbsent(drone, key -> new double[8]);
         if (swing[0] != drone.ticksExisted) {
             double velocityX = drone.posX - drone.prevPosX;
@@ -134,13 +134,13 @@ public class RenderHandFlownDrone extends Render<EntityHandFlownDrone> {
      * Loaded payload hangs under the belly: bombs nose down, up to four in a 2x2 grid, two side by side, or one in
      * the middle; grenades nose forward in a row.
      */
-    private static void renderPayload(EntityHandFlownDrone drone, DroneType type, float belly, float tint) {
+    private static void renderPayload(EntityHandFlownDrone drone, VehicleType type, float belly, float tint) {
         int count = drone.getPayloadCount();
         if (count <= 0) {
             return;
         }
-        BombType bomb = drone.getPayloadBomb();
-        boolean grenade = type.getPayload() == DroneType.PayloadKind.GRENADE;
+        DropBombType bomb = drone.getPayloadBomb();
+        boolean grenade = type.getPayload() == VehicleType.PayloadKind.GRENADE;
         if (bomb == null && !grenade) {
             return;
         }

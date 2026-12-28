@@ -1,7 +1,7 @@
 package io.github.duckysmacky.combatdrones.client;
 
 import io.github.duckysmacky.combatdrones.entity.EntityBomb;
-import io.github.duckysmacky.combatdrones.entity.EntityRocket;
+import io.github.duckysmacky.combatdrones.entity.EntityProjectile;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
@@ -34,7 +34,7 @@ public class RenderProjectile<T extends Entity> extends Render<T> {
         return new RenderProjectile<>(renderManager, EntityBomb::modelName, false);
     }
 
-    public static RenderProjectile<EntityRocket> rocket(RenderManager renderManager) {
+    public static RenderProjectile<EntityProjectile> rocket(RenderManager renderManager) {
         return new RenderProjectile<>(renderManager, rocket -> rocket.getKind().modelName(), true);
     }
 

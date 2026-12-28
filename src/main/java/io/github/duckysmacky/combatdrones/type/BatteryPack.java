@@ -41,7 +41,7 @@ public enum BatteryPack {
         return capacityMultiplier;
     }
 
-    public double capacityFor(DroneType type) {
+    public double capacityFor(VehicleType type) {
         return type.getBatteryOrFuelCapacity() * capacityMultiplier;
     }
 

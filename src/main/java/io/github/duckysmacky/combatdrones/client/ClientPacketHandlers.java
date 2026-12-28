@@ -20,7 +20,7 @@ import io.github.duckysmacky.combatdrones.network.RadarScanPacket;
 import io.github.duckysmacky.combatdrones.network.RemoteSessionPacket;
 import io.github.duckysmacky.combatdrones.network.StingerStatePacket;
 import io.github.duckysmacky.combatdrones.network.TypeSyncPacket;
-import io.github.duckysmacky.combatdrones.type.DroneTypes;
+import io.github.duckysmacky.combatdrones.type.VehicleTypes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.Vec3d;
@@ -33,7 +33,7 @@ public final class ClientPacketHandlers {
     }
 
     public static void onTypeSync(TypeSyncPacket packet) {
-        DroneTypes.applyServerTypes(packet.getTypesJson());
+        VehicleTypes.applyServerTypes(packet.getTypesJson());
         packet.applyEquipment();
     }
 

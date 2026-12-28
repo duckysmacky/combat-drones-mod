@@ -3,7 +3,7 @@ package io.github.duckysmacky.combatdrones.client;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.client.hud.StingerScope;
 import io.github.duckysmacky.combatdrones.entity.EntityHandFlownDrone;
-import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
+import io.github.duckysmacky.combatdrones.entity.EntityAircraft;
 import io.github.duckysmacky.combatdrones.physics.HandFlownFlight;
 import net.minecraftforge.client.event.EntityViewRenderEvent;
 import net.minecraftforge.client.event.RenderHandEvent;
@@ -32,7 +32,7 @@ public final class CameraHandler {
     @SubscribeEvent
     public static void onCameraSetup(EntityViewRenderEvent.CameraSetup event) {
         customView = false;
-        EntityRampUnit remoteUnit = RemoteController.getUnit();
+        EntityAircraft remoteUnit = RemoteController.getUnit();
         if (remoteUnit != null && event.getEntity() == remoteUnit) {
             remoteCamera(event, remoteUnit);
             return;
@@ -83,7 +83,7 @@ public final class CameraHandler {
     /** Zoomed look camera: narrower field of view. */
     @SubscribeEvent
     public static void onFov(EntityViewRenderEvent.FOVModifier event) {
-        EntityRampUnit unit = RemoteController.getUnit();
+        EntityAircraft unit = RemoteController.getUnit();
         if (unit != null && event.getEntity() == unit && RemoteController.getZoom() > 1) {
             event.setFOV(event.getFOV() / RemoteController.getZoom());
         }
@@ -99,7 +99,7 @@ public final class CameraHandler {
      * Ramp unit camera: under stick control it's fixed to the airframe and banks with it; otherwise it's a stabilized
      * gimbal pointing where the mouse aimed it in world terms (it holds on to its target, never rolls).
      */
-    private static void remoteCamera(EntityViewRenderEvent.CameraSetup event, EntityRampUnit unit) {
+    private static void remoteCamera(EntityViewRenderEvent.CameraSetup event, EntityAircraft unit) {
         float partialTicks = (float) event.getRenderPartialTicks();
         RemoteController.updateLook(partialTicks);
         boolean airframeCamera = RemoteController.isStickControl()

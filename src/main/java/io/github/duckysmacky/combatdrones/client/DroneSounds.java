@@ -4,10 +4,10 @@ import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.entity.EntityBomb;
 import io.github.duckysmacky.combatdrones.entity.EntityHandFlownDrone;
-import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
-import io.github.duckysmacky.combatdrones.entity.EntityRocket;
+import io.github.duckysmacky.combatdrones.entity.EntityAircraft;
+import io.github.duckysmacky.combatdrones.entity.EntityProjectile;
 import io.github.duckysmacky.combatdrones.network.EngineSoundPacket;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.ITickableSound;
 import net.minecraft.entity.Entity;
@@ -82,7 +82,7 @@ public final class DroneSounds {
             int id = entity.getEntityId();
             if (entity instanceof EntityHandFlownDrone) {
                 EntityHandFlownDrone drone = (EntityHandFlownDrone) entity;
-                DroneType type = drone.getDroneType();
+                VehicleType type = drone.getVehicleType();
                 if (!drone.areMotorsOn() || type == null) {
                     continue;
                 }
@@ -93,12 +93,12 @@ public final class DroneSounds {
                 } else if (!drone.isLocallyPiloted() && !VOICES.containsKey(id)) {
                     VOICES.put(id, new DroneEngineSound(drone, type));
                 }
-            } else if (entity instanceof EntityRampUnit && UnitEngineSound.isRunning((EntityRampUnit) entity) && !VOICES.containsKey(id)) {
-                DroneType type = ((EntityRampUnit) entity).getDroneType();
+            } else if (entity instanceof EntityAircraft && AircraftEngineSound.isRunning((EntityAircraft) entity) && !VOICES.containsKey(id)) {
+                VehicleType type = ((EntityAircraft) entity).getVehicleType();
                 if (type != null) {
-                    VOICES.put(id, new UnitEngineSound((EntityRampUnit) entity, type));
+                    VOICES.put(id, new AircraftEngineSound((EntityAircraft) entity, type));
                 }
-            } else if ((entity instanceof EntityRocket || entity instanceof EntityBomb) && !entity.isDead && !PROJECTILES.containsKey(id)) {
+            } else if ((entity instanceof EntityProjectile || entity instanceof EntityBomb) && !entity.isDead && !PROJECTILES.containsKey(id)) {
                 ProjectileVoice voice = ProjectileVoice.of(entity);
                 if (voice != null) {
                     PROJECTILES.put(id, voice);

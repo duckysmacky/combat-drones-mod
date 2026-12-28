@@ -8,7 +8,7 @@ import io.github.duckysmacky.combatdrones.config.LockOnSettings;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.item.ItemBattery;
 import io.github.duckysmacky.combatdrones.item.ItemBomb;
-import io.github.duckysmacky.combatdrones.item.ItemDrone;
+import io.github.duckysmacky.combatdrones.item.ItemVehicle;
 import io.github.duckysmacky.combatdrones.item.ItemRemote;
 import io.github.duckysmacky.combatdrones.network.DroneStatePacket;
 import io.github.duckysmacky.combatdrones.network.ModNetwork;
@@ -16,10 +16,10 @@ import io.github.duckysmacky.combatdrones.physics.DroneSystems;
 import io.github.duckysmacky.combatdrones.physics.FiberLine;
 import io.github.duckysmacky.combatdrones.physics.HandFlownFlight;
 import io.github.duckysmacky.combatdrones.type.BatteryPack;
-import io.github.duckysmacky.combatdrones.type.BombType;
+import io.github.duckysmacky.combatdrones.type.DropBombType;
 import io.github.duckysmacky.combatdrones.type.DroneEquipment;
-import io.github.duckysmacky.combatdrones.type.DroneType;
-import io.github.duckysmacky.combatdrones.type.DroneTypes;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
+import io.github.duckysmacky.combatdrones.type.VehicleTypes;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.MoverType;
@@ -55,8 +55,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Shared entity for every HAND_FLOWN drone type (FPV racers, DJI drone); behaviour differences come from
- * its {@link DroneType}. The server owns the flight state; the pilot's client predicts it (see client code).
+ * Shared entity for every DRONE drone type (FPV racers, DJI drone); behaviour differences come from
+ * its {@link VehicleType}. The server owns the flight state; the pilot's client predicts it (see client code).
  */
 public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, LockOnCarrier, Repairable {
     /** Impact speed (blocks/tick) below which a collision is a landing, not a crash. */
@@ -79,7 +79,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     private static final DataParameter<Float> HEALTH_FRACTION = EntityDataManager.createKey(EntityHandFlownDrone.class, DataSerializers.FLOAT);
     /**
      * Loaded payload, synced to every client (HUD and the bombs drawn under the drone): low byte = count, next byte =
-     * {@link BombType} ordinal + 1 for bomb bays (0 for grenades or empty).
+     * {@link DropBombType} ordinal + 1 for bomb bays (0 for grenades or empty).
      */
     private static final DataParameter<Integer> PAYLOAD = EntityDataManager.createKey(EntityHandFlownDrone.class, DataSerializers.VARINT);
     /** Thrust as a fraction of maximum, for motor sound pitch on every client. */
@@ -169,7 +169,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         setSize(0.6F, 0.3F);
     }
 
-    public EntityHandFlownDrone(World world, DroneType type, double x, double y, double z, float yaw) {
+    public EntityHandFlownDrone(World world, VehicleType type, double x, double y, double z, float yaw) {
         this(world);
         dataManager.set(TYPE_ID, type.getId());
         setHealth(type.getMaxHP());
@@ -202,12 +202,12 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
 
     private void setHealth(float value) {
         health = value;
-        DroneType type = getDroneType();
+        VehicleType type = getVehicleType();
         dataManager.set(HEALTH_FRACTION, type == null ? 1.0F : Math.max(0, Math.min(1, value / type.getMaxHP())));
     }
 
     public void setHealthFraction(float fraction) {
-        DroneType type = getDroneType();
+        VehicleType type = getVehicleType();
         if (type != null) {
             setHealth(Math.min(1, fraction) * type.getMaxHP());
         }
@@ -258,7 +258,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
 
     /** Full charge for the installed pack, or 0 without one. */
     private double getCapacity() {
-        DroneType type = getDroneType();
+        VehicleType type = getVehicleType();
         BatteryPack pack = getBatteryPack();
         return type == null || pack == null ? 0 : pack.capacityFor(type);
     }
@@ -290,8 +290,8 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     }
 
     @Nullable
-    public DroneType getDroneType() {
-        return DroneTypes.get(dataManager.get(TYPE_ID));
+    public VehicleType getVehicleType() {
+        return VehicleTypes.get(dataManager.get(TYPE_ID));
     }
 
     public float getRoll() {
@@ -299,7 +299,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     }
 
     /** 0..1 of the fiber left on the spool (fiber-optic types). */
-    public double getFiberLeft(DroneType type) {
+    public double getFiberLeft(VehicleType type) {
         return Math.max(0, 1 - dataManager.get(FIBER_USED) / type.getFiberLength());
     }
 
@@ -309,16 +309,16 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
 
     /** Which bomb size is in the bay, or null (empty bay, or a grenade drone). */
     @Nullable
-    public BombType getPayloadBomb() {
-        return BombType.byIndex((dataManager.get(PAYLOAD) >> 8) - 1);
+    public DropBombType getPayloadBomb() {
+        return DropBombType.byIndex((dataManager.get(PAYLOAD) >> 8) - 1);
     }
 
-    private void setPayload(int count, @Nullable BombType bomb) {
+    private void setPayload(int count, @Nullable DropBombType bomb) {
         dataManager.set(PAYLOAD, count | (count > 0 && bomb != null ? bomb.ordinal() + 1 : 0) << 8);
     }
 
     /** Takes the type's hitbox size, also after a config reload; setSize keeps the min corner, so re-centre. */
-    private void fitHitbox(@Nullable DroneType type) {
+    private void fitHitbox(@Nullable VehicleType type) {
         if (type != null && (width != type.getHitboxWidth() || height != type.getHitboxHeight())) {
             setSize(type.getHitboxWidth(), type.getHitboxHeight());
             setPosition(posX, posY, posZ);
@@ -329,7 +329,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     public void onUpdate() {
         prevRoll = getRoll();
         super.onUpdate();
-        fitHitbox(getDroneType());
+        fitHitbox(getVehicleType());
         if (world.isRemote) {
             if (locallyPiloted) {
                 predictStep();
@@ -346,7 +346,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
             }
             return;
         }
-        DroneType type = getDroneType();
+        VehicleType type = getVehicleType();
         if (type == null) {
             CombatDrones.logger.warn("Removing drone with unknown type '{}'", dataManager.get(TYPE_ID));
             setDead();
@@ -407,7 +407,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         }
     }
 
-    private void payOutFiber(DroneType type) {
+    private void payOutFiber(VehicleType type) {
         FiberServer.track(this, fiber);
         long now = world.getTotalWorldTime();
         Vec3d plug = followOwner();
@@ -470,7 +470,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
      */
     @Nullable
     public String letGoOfFiber(EntityPlayer player) {
-        DroneType type = getDroneType();
+        VehicleType type = getVehicleType();
         if (type == null || !type.isFiberOptic() || !isOwnedBy(player)) {
             return null;
         }
@@ -515,13 +515,13 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     }
 
     private boolean isDjiScheme() {
-        DroneType type = getDroneType();
-        return type != null && type.getControlScheme() == DroneType.ControlScheme.DJI;
+        VehicleType type = getVehicleType();
+        return type != null && type.getControlScheme() == VehicleType.ControlScheme.DJI;
     }
 
     /** Neutral position hold in the drone's own scheme. */
     private HandFlownFlight.Input holdInput() {
-        return isDjiScheme() ? HandFlownFlight.Input.VELOCITY_HOLD : HandFlownFlight.Input.HOLD_POSITION;
+        return isDjiScheme() ? HandFlownFlight.Input.GPS_HOLD : HandFlownFlight.Input.HOLD_POSITION;
     }
 
     /**
@@ -530,10 +530,10 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
      */
     private HandFlownFlight.Input restrictToScheme(HandFlownFlight.Input input) {
         boolean dji = isDjiScheme();
-        if (dji == (input.mode == HandFlownFlight.Mode.VELOCITY)) {
+        if (dji == (input.mode == HandFlownFlight.Mode.GPS)) {
             return input;
         }
-        HandFlownFlight.Mode fallback = dji ? HandFlownFlight.Mode.VELOCITY : HandFlownFlight.Mode.HOVER;
+        HandFlownFlight.Mode fallback = dji ? HandFlownFlight.Mode.GPS : HandFlownFlight.Mode.HOVER;
         return new HandFlownFlight.Input(input.throttle, input.vertical, input.pitch, input.roll, input.yaw, fallback, input.motorsOn);
     }
 
@@ -542,19 +542,19 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
      * grenade loaded detonate on the spot.
      */
     public void onTrigger(EntityPlayerMP sender) {
-        DroneType type = getDroneType();
+        VehicleType type = getVehicleType();
         if (sender != pilot || triggerCooldown > 0 || type == null || isDisabled()) {
             return;
         }
         triggerCooldown = TRIGGER_COOLDOWN_TICKS;
         // FPV racer with a grenade aboard: the trigger is an airburst
-        if (type.isImpactDetonates() && type.getPayload() == DroneType.PayloadKind.GRENADE && getPayloadCount() > 0) {
+        if (type.isImpactDetonates() && type.getPayload() == VehicleType.PayloadKind.GRENADE && getPayloadCount() > 0) {
             detonate(type);
             return;
         }
-        BombType bomb = getPayloadBomb();
+        DropBombType bomb = getPayloadBomb();
         int count = getPayloadCount();
-        if (type.getPayload() != DroneType.PayloadKind.BOMB || bomb == null || count <= 0) {
+        if (type.getPayload() != VehicleType.PayloadKind.BOMB || bomb == null || count <= 0) {
             return;
         }
         setPayload(count - 1, bomb);
@@ -582,7 +582,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
      */
     @Nullable
     public String checkPilot(EntityPlayerMP player) {
-        DroneType type = getDroneType();
+        VehicleType type = getVehicleType();
         if (!player.isEntityAlive() || player.hasDisconnected() || player.world != world || type == null) {
             return "message.combat_drones.cannot_pilot";
         }
@@ -623,7 +623,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
 
     private void setPilot(EntityPlayerMP player) {
         pilot = player;
-        DroneType type = getDroneType();
+        VehicleType type = getVehicleType();
         if (type != null && type.isFiberOptic()) {
             if (fiber == null) {
                 fiber = new FiberLine(player.posX, player.posY + FIBER_PLUG_HEIGHT, player.posZ, world.getTotalWorldTime(), this::groundBelow);
@@ -657,7 +657,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         }
         // However the link ends, the drone carries on with the current motion rather than parking in hover.
         // DJI mouse yaw is a momentary turn, not a held stick: don't let a drifting drone spin forever
-        driftInput = lastInput.mode == HandFlownFlight.Mode.VELOCITY
+        driftInput = lastInput.mode == HandFlownFlight.Mode.GPS
                 ? new HandFlownFlight.Input(lastInput.throttle, lastInput.vertical, lastInput.pitch, lastInput.roll, 0, lastInput.mode, lastInput.motorsOn)
                 : lastInput;
         EntityPlayerMP former = pilot;
@@ -744,10 +744,10 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     }
 
     /** Flight tuning for this drone: its type's stats, slowed down by the weight of the installed pack. */
-    HandFlownFlight.Params flightParams(DroneType type) {
+    HandFlownFlight.Params flightParams(VehicleType type) {
         BatteryPack pack = getBatteryPack();
         double weight = pack == null ? 1.0 : pack.getPerformanceMultiplier();
-        BombType bomb = getPayloadBomb();
+        DropBombType bomb = getPayloadBomb();
         if (bomb != null) {
             // Each bomb carried costs a little speed; capped so a full bay never cripples the drone
             weight *= Math.max(0.5, 1 - bomb.getWeight() * getPayloadCount());
@@ -779,7 +779,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     }
 
     /** Server-side: collide, then copy orientation into the vanilla-synced rotation fields. */
-    private void applyStepToEntity(DroneType type) {
+    private void applyStepToEntity(VehicleType type) {
         double speedBefore = flightState.velocity.length();
         // Swept volume of this tick's move: at racer speeds the drone covers more than a player's width per tick,
         // so checking only where it ends up would let it pass straight through people
@@ -820,7 +820,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
 
     @Override
     public LockOnSettings getLockOnSettings() {
-        return ModConfig.droneSettings(getDroneType()).lockOn;
+        return ModConfig.droneSettings(getVehicleType()).lockOn;
     }
 
     @Override
@@ -873,7 +873,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
 
     private void predictStep() {
         prevOrientation.set(flightState.orientation);
-        DroneType type = getDroneType();
+        VehicleType type = getVehicleType();
         if (pendingPrediction == null || type == null) {
             return;
         }
@@ -897,7 +897,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         while (!predictionHistory.isEmpty() && predictionHistory.peek().sequence <= sequence) {
             predictionHistory.poll();
         }
-        DroneType type = getDroneType();
+        VehicleType type = getVehicleType();
         if (type == null) {
             return;
         }
@@ -916,7 +916,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
      * One tick of flight from {@code input}, or of the uncontrolled fall while EMP-disabled or shot down. Shared by the
      * server and the pilot's prediction (the fall settings are synced). Returns the thrust used.
      */
-    private double stepFlight(HandFlownFlight.Input input, DroneType type) {
+    private double stepFlight(HandFlownFlight.Input input, VehicleType type) {
         VehicleState state = getState();
         if (state == VehicleState.FLYING) {
             return HandFlownFlight.step(flightState, input, flightParams(type));
@@ -953,7 +953,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         return false;
     }
 
-    private void onImpact(DroneType type, double impactSpeed) {
+    private void onImpact(VehicleType type, double impactSpeed) {
         if (isShotDown()) {
             // Going down: whatever it hits ends it, as if flown into the ground
             if (type.isImpactDetonates()) {
@@ -997,8 +997,8 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
      * air goes off; anything else is destroyed.
      */
     void shotDown() {
-        DroneType kind = getDroneType();
-        if (kind != null && !isShotDown() && !onGround && ModConfig.isShotDownEnabled(kind.getKind())) {
+        VehicleType kind = getVehicleType();
+        if (kind != null && !isShotDown() && !onGround && ModConfig.isShotDownEnabled(kind.getCategory())) {
             goDown();
             return;
         }
@@ -1006,7 +1006,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
             empDestroy((float) ModConfig.empedCrashBlastPower);
             return;
         }
-        DroneType type = getDroneType();
+        VehicleType type = getVehicleType();
         if (type != null && type.isImpactDetonates() && !onGround) {
             detonate(type);
         } else {
@@ -1023,15 +1023,15 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
         DamageEffects.goingDown(this);
     }
 
-    protected void detonate(DroneType type) {
-        int grenades = type.getPayload() == DroneType.PayloadKind.GRENADE ? getPayloadCount() : 0;
+    protected void detonate(VehicleType type) {
+        int grenades = type.getPayload() == VehicleType.PayloadKind.GRENADE ? getPayloadCount() : 0;
         DroneSettings settings = ModConfig.droneSettings(type);
         float power = type.getBlastPower() + grenades * (float) settings.grenadeBlastBonus;
         setDead();
         if (power > 0) {
             // Kamikaze racers also throw shrapnel, so a near miss still hurts; each grenade adds more
             float shrapnel = (float) (settings.shrapnelDamage + grenades * settings.grenadeShrapnelDamage);
-            DroneExplosion.detonate((WorldServer) world, this, getBlameTarget(), posX, posY + height / 2, posZ, power,
+            VehicleExplosion.detonate((WorldServer) world, this, getBlameTarget(), posX, posY + height / 2, posZ, power,
                     shrapnel, (float) settings.shrapnelRadius);
         }
     }
@@ -1092,11 +1092,11 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
      */
     protected void destroy() {
         setDead();
-        BombType bomb = getPayloadBomb();
+        DropBombType bomb = getPayloadBomb();
         int count = getPayloadCount();
         if (bomb != null && count > 0) {
             float power = (float) (bomb.getBlastPower() * (1 + 0.25 * (count - 1)));
-            DroneExplosion.detonate((WorldServer) world, this, getBlameTarget(), posX, posY + height / 2, posZ, power);
+            VehicleExplosion.detonate((WorldServer) world, this, getBlameTarget(), posX, posY + height / 2, posZ, power);
             return;
         }
         DamageEffects.wreck(this);
@@ -1190,17 +1190,17 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
      * time; how many fit depends on the size (bay units).
      */
     private void attachPayload(EntityPlayer player, ItemStack stack) {
-        DroneType type = getDroneType();
+        VehicleType type = getVehicleType();
         boolean grenade = stack.getItem() == ModContent.fragGrenade;
-        DroneType.PayloadKind wanted = grenade ? DroneType.PayloadKind.GRENADE : DroneType.PayloadKind.BOMB;
+        VehicleType.PayloadKind wanted = grenade ? VehicleType.PayloadKind.GRENADE : VehicleType.PayloadKind.BOMB;
         if (type == null || type.getPayloadCapacity() == 0 || type.getPayload() != wanted) {
             player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.wrong_payload"), true);
             Feedback.deny(player);
             return;
         }
         int count = getPayloadCount();
-        BombType bomb = grenade ? null : ((ItemBomb) stack.getItem()).getBombType();
-        BombType loaded = getPayloadBomb();
+        DropBombType bomb = grenade ? null : ((ItemBomb) stack.getItem()).getBombType();
+        DropBombType loaded = getPayloadBomb();
         if (!grenade && count > 0 && loaded != bomb) {
             player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.bay_holds_other",
                     new TextComponentTranslation(ModContent.bombItem(loaded).getTranslationKey() + ".name")), true);
@@ -1244,7 +1244,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     }
 
     ItemStack pack(Item item) {
-        ItemStack stack = ItemDrone.withHealth(new ItemStack(item), getHealthFraction());
+        ItemStack stack = ItemVehicle.withHealth(new ItemStack(item), getHealthFraction());
         if (getBatteryPack() != null || getPayloadCount() > 0) {
             writeEquipment(stack.getOrCreateSubCompound(DroneEquipment.ITEM_TAG));
         }
@@ -1252,7 +1252,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     }
 
     public void restoreFromItem(ItemStack stack) {
-        setHealthFraction(ItemDrone.getHealth(stack));
+        setHealthFraction(ItemVehicle.getHealth(stack));
         readEquipment(stack.getSubCompound(DroneEquipment.ITEM_TAG));
     }
 
@@ -1330,7 +1330,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
     }
 
     private void readEquipment(@Nullable NBTTagCompound compound) {
-        DroneEquipment equipment = DroneEquipment.read(compound, getDroneType());
+        DroneEquipment equipment = DroneEquipment.read(compound, getVehicleType());
         setPayload(equipment.payloadCount, equipment.bomb);
         dataManager.set(BATTERY_PACK, equipment.battery == null ? -1 : equipment.battery.ordinal());
         charge = equipment.charge;

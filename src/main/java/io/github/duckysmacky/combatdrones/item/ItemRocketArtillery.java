@@ -49,7 +49,7 @@ public class ItemRocketArtillery extends ItemWithTooltip {
         if (!world.isRemote) {
             ItemStack stack = player.getHeldItem(hand);
             world.spawnEntity(new EntityRocketArtillery(world, pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, player.rotationYaw, player.getUniqueID(),
-                    getRockets(stack), ItemDrone.getHealth(stack)));
+                    getRockets(stack), ItemVehicle.getHealth(stack)));
             world.playSound(null, pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, ModSounds.RAMP_PLACE, SoundCategory.PLAYERS, 1.0F, 0.8F);
             if (!player.capabilities.isCreativeMode) {
                 stack.shrink(1);
@@ -62,7 +62,7 @@ public class ItemRocketArtillery extends ItemWithTooltip {
     @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
         Tooltips.addSummary(getTranslationKey(), tooltip);
-        Tooltips.addHealth(ItemDrone.getHealth(stack), tooltip);
+        Tooltips.addHealth(ItemVehicle.getHealth(stack), tooltip);
         Tooltips.addCount(tooltip, "tooltip.combat_drones.rocket_artillery.rockets", getRockets(stack), ModConfig.artilleryTubes);
         Tooltips.addDetails(getTranslationKey(), tooltip);
     }

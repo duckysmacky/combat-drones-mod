@@ -4,12 +4,12 @@ import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.entity.EntityCruiseMissile;
 import io.github.duckysmacky.combatdrones.entity.EntityLaunchRamp;
 import io.github.duckysmacky.combatdrones.entity.EntityRunway;
-import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
+import io.github.duckysmacky.combatdrones.entity.EntityAircraft;
 import io.github.duckysmacky.combatdrones.entity.Raytrace;
 import io.github.duckysmacky.combatdrones.entity.RemoteSessions;
 import io.github.duckysmacky.combatdrones.physics.Route;
 import io.github.duckysmacky.combatdrones.physics.RouteValidator;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import io.github.duckysmacky.combatdrones.type.Loadout;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
@@ -51,8 +51,8 @@ public final class PlannerServer {
     private PlannerServer() {
     }
 
-    public static Set<Route.TerminalAction> allowedTerminals(DroneType type) {
-        return RouteValidator.allowedTerminals(type.isArmed(), type.getWeaponType() != DroneType.WeaponType.NONE);
+    public static Set<Route.TerminalAction> allowedTerminals(VehicleType type) {
+        return RouteValidator.allowedTerminals(type.isArmed(), type.getWeaponType() != VehicleType.WeaponType.NONE);
     }
 
     /** Right-click a ramp with the planner: the first click links it (owner only), later ones open the planner on it. */
@@ -100,11 +100,11 @@ public final class PlannerServer {
                 }
                 continue;
             }
-            if (!(entity instanceof EntityRampUnit) || entity instanceof EntityCruiseMissile || entity.isDead || !player.getUniqueID().equals(((EntityRampUnit) entity).getOwner())) {
+            if (!(entity instanceof EntityAircraft) || entity instanceof EntityCruiseMissile || entity.isDead || !player.getUniqueID().equals(((EntityAircraft) entity).getOwner())) {
                 continue;
             }
-            EntityRampUnit unit = (EntityRampUnit) entity;
-            DroneType type = unit.getDroneType();
+            EntityAircraft unit = (EntityAircraft) entity;
+            VehicleType type = unit.getVehicleType();
             if (type == null) {
                 continue;
             }
@@ -135,10 +135,10 @@ public final class PlannerServer {
     }
 
     /** Shift+right-click fallback: the first of the player's units in flight that can be flown by hand, or null. */
-    public static EntityRampUnit firstFlyable(EntityPlayerMP player) {
+    public static EntityAircraft firstFlyable(EntityPlayerMP player) {
         for (Entity entity : player.world.loadedEntityList) {
             if (isFlyable(player, entity)) {
-                return (EntityRampUnit) entity;
+                return (EntityAircraft) entity;
             }
         }
         return null;
@@ -146,18 +146,18 @@ public final class PlannerServer {
 
     /** {@code entity} is one of the player's ramp units in flight that can be flown by hand. */
     public static boolean isFlyable(EntityPlayerMP player, Entity entity) {
-        if (!(entity instanceof EntityRampUnit) || entity instanceof EntityCruiseMissile || entity.isDead
-                || !player.getUniqueID().equals(((EntityRampUnit) entity).getOwner())) {
+        if (!(entity instanceof EntityAircraft) || entity instanceof EntityCruiseMissile || entity.isDead
+                || !player.getUniqueID().equals(((EntityAircraft) entity).getOwner())) {
             return false;
         }
-        DroneType type = ((EntityRampUnit) entity).getDroneType();
-        return type != null && type.getCategory() == DroneType.Category.RAMP_AUTOPILOT && type.getControlScheme() != null
+        VehicleType type = ((EntityAircraft) entity).getVehicleType();
+        return type != null && type.getCategory().isRampLaunched() && type.getControlScheme() != null
                 && type.getControlScheme().isFlyable();
     }
 
     /** A linked ramp's unit, still on the ground. */
     private static PlannerOpenPacket.UnitView rampView(EntityLaunchRamp ramp) {
-        DroneType type = ramp.getUnitType();
+        VehicleType type = ramp.getUnitType();
         PlannerOpenPacket.UnitView view = new PlannerOpenPacket.UnitView();
         view.rampId = ramp.getEntityId();
         view.typeId = type.getId();
@@ -175,7 +175,7 @@ public final class PlannerServer {
     }
 
     public static void submit(EntityPlayerMP player, PlannerSubmitPacket packet) {
-        EntityRampUnit activeUnit = RemoteSessions.plannerUnit(player);
+        EntityAircraft activeUnit = RemoteSessions.plannerUnit(player);
         if (activeUnit != null && !packet.allowedDuringSession(RemoteSessions.controllerOf(activeUnit) == player)) {
             return;
         }
@@ -196,7 +196,7 @@ public final class PlannerServer {
             return;
         }
         EntityLaunchRamp ramp = (EntityLaunchRamp) entity;
-        DroneType type = ramp.getUnitType();
+        VehicleType type = ramp.getUnitType();
         if (type == null || !ramp.isOwnedBy(player)) {
             status(player, "message.combat_drones.ramp.not_owner");
             return;
@@ -206,7 +206,7 @@ public final class PlannerServer {
             return;
         }
         boolean fly = packet.launch && packet.fly;
-        if (fly && type.getControlScheme() != DroneType.ControlScheme.STICK && !type.hasDualModes()) {
+        if (fly && type.getControlScheme() != VehicleType.ControlScheme.STICK && !type.hasDualModes()) {
             return; // the GUI never offers it for these
         }
         Route route = prepare(player, type, packet.route);
@@ -233,7 +233,7 @@ public final class PlannerServer {
             refresh(player, ramp.getEntityId());
             return;
         }
-        EntityRampUnit unit = ramp.launch();
+        EntityAircraft unit = ramp.launch();
         if (unit != null && type.hasDualModes()) {
             unit.setInitialMode(!fly && type.defaultSecondaryOnAutoLaunch());
         }
@@ -246,12 +246,12 @@ public final class PlannerServer {
 
     private static void submitToUnit(EntityPlayerMP player, PlannerSubmitPacket packet) {
         Entity entity = player.world.getEntityByID(packet.unitId);
-        if (!(entity instanceof EntityRampUnit) || entity instanceof EntityCruiseMissile || entity.isDead || !player.getUniqueID().equals(((EntityRampUnit) entity).getOwner())) {
+        if (!(entity instanceof EntityAircraft) || entity instanceof EntityCruiseMissile || entity.isDead || !player.getUniqueID().equals(((EntityAircraft) entity).getOwner())) {
             status(player, "message.combat_drones.planner.unit_gone");
             return;
         }
-        EntityRampUnit unit = (EntityRampUnit) entity;
-        DroneType type = unit.getDroneType();
+        EntityAircraft unit = (EntityAircraft) entity;
+        VehicleType type = unit.getVehicleType();
         if (type == null) {
             return;
         }
@@ -280,7 +280,7 @@ public final class PlannerServer {
      * (and the global) minimums, drop points only for a bomb or cargo bay and no longer than the carpet limit, the runway to land on checked.
      * Never a reason to reject.
      */
-    private static Route prepare(EntityPlayer player, DroneType type, Route route) {
+    private static Route prepare(EntityPlayer player, VehicleType type, Route route) {
         return resolveRunway(player, type, resolveTarget(player.world, route))
                 .withLoiterMinimums(type.getMinLoiterAltitude(), Math.max(ModConfig.minLoiterRadius, type.getMinLoiterRadius()))
                 .withDropLimit(type.hasDropBay() ? ModConfig.maxCarpetLength : Route.NO_DROP);
@@ -290,7 +290,7 @@ public final class PlannerServer {
      * The runway a route lands on, as the server knows it: one of the player's that takes this type, with its real
      * position. Anything else is dropped, so the plane lands where it took off.
      */
-    private static Route resolveRunway(EntityPlayer player, DroneType type, Route route) {
+    private static Route resolveRunway(EntityPlayer player, VehicleType type, Route route) {
         Route.Runway picked = route.getRunway();
         if (picked == null || picked.id == null) {
             return route.withRunway(null);
@@ -368,8 +368,8 @@ public final class PlannerServer {
             }
             return true;
         }
-        EntityRampUnit unit = findOwnedUnit(player, mark.unitId);
-        DroneType type = unit == null ? null : unit.getDroneType();
+        EntityAircraft unit = findOwnedUnit(player, mark.unitId);
+        VehicleType type = unit == null ? null : unit.getVehicleType();
         if (unit != null && unit.isDisabled()) {
             status(player, unit.disabledMessage());
         } else if (type != null) {
@@ -385,10 +385,10 @@ public final class PlannerServer {
         return true;
     }
 
-    private static EntityRampUnit findOwnedUnit(EntityPlayer player, int unitId) {
+    private static EntityAircraft findOwnedUnit(EntityPlayer player, int unitId) {
         Entity entity = player.world.getEntityByID(unitId);
-        return entity instanceof EntityRampUnit && !(entity instanceof EntityCruiseMissile) && !entity.isDead && player.getUniqueID().equals(((EntityRampUnit) entity).getOwner())
-                ? (EntityRampUnit) entity : null;
+        return entity instanceof EntityAircraft && !(entity instanceof EntityCruiseMissile) && !entity.isDead && player.getUniqueID().equals(((EntityAircraft) entity).getOwner())
+                ? (EntityAircraft) entity : null;
     }
 
     private static void status(EntityPlayer player, String key) {

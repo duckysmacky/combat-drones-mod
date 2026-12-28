@@ -4,8 +4,8 @@ import io.github.duckysmacky.combatdrones.client.ClientPacketHandlers;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.type.AerialBombType;
 import io.github.duckysmacky.combatdrones.type.BatteryPack;
-import io.github.duckysmacky.combatdrones.type.BombType;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.DropBombType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import io.github.duckysmacky.combatdrones.type.RocketType;
 import io.netty.buffer.ByteBuf;
 import net.minecraftforge.fml.common.FMLCommonHandler;
@@ -26,9 +26,9 @@ public class TypeSyncPacket implements IMessage {
     private final Map<String, String> typesJson = new LinkedHashMap<>();
     private final double[] packCapacity = new double[BatteryPack.values().length];
     private final double[] packPerformance = new double[BatteryPack.values().length];
-    private final int[] bombBayUnits = new int[BombType.values().length];
-    private final double[] bombBlast = new double[BombType.values().length];
-    private final double[] bombWeight = new double[BombType.values().length];
+    private final int[] bombBayUnits = new int[DropBombType.values().length];
+    private final double[] bombBlast = new double[DropBombType.values().length];
+    private final double[] bombWeight = new double[DropBombType.values().length];
     private final int[] rocketBayUnits = new int[RocketType.values().length];
     private final double[] rocketBlast = new double[RocketType.values().length];
     private final int[] aerialBayUnits = new int[AerialBombType.values().length];
@@ -50,8 +50,8 @@ public class TypeSyncPacket implements IMessage {
     public TypeSyncPacket() {
     }
 
-    public TypeSyncPacket(Collection<DroneType> types) {
-        for (DroneType type : types) {
+    public TypeSyncPacket(Collection<VehicleType> types) {
+        for (VehicleType type : types) {
             typesJson.put(type.getId(), type.toJson());
             grenadeBonus.put(type.getId(), ModConfig.droneSettings(type).grenadeBlastBonus);
         }
@@ -59,7 +59,7 @@ public class TypeSyncPacket implements IMessage {
             packCapacity[pack.ordinal()] = pack.getCapacityMultiplier();
             packPerformance[pack.ordinal()] = pack.getPerformanceMultiplier();
         }
-        for (BombType bomb : BombType.values()) {
+        for (DropBombType bomb : DropBombType.values()) {
             bombBayUnits[bomb.ordinal()] = bomb.getBayUnits();
             bombBlast[bomb.ordinal()] = bomb.getBlastPower();
             bombWeight[bomb.ordinal()] = bomb.getWeight();
@@ -83,7 +83,7 @@ public class TypeSyncPacket implements IMessage {
         for (BatteryPack pack : BatteryPack.values()) {
             pack.setMultipliers(packCapacity[pack.ordinal()], packPerformance[pack.ordinal()]);
         }
-        for (BombType bomb : BombType.values()) {
+        for (DropBombType bomb : DropBombType.values()) {
             bomb.set(bombBayUnits[bomb.ordinal()], bombBlast[bomb.ordinal()], bombWeight[bomb.ordinal()]);
         }
         for (RocketType rocket : RocketType.values()) {

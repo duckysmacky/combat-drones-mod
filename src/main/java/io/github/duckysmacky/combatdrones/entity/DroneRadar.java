@@ -6,7 +6,7 @@ import io.github.duckysmacky.combatdrones.network.ModNetwork;
 import io.github.duckysmacky.combatdrones.network.RadarScanPacket;
 import io.github.duckysmacky.combatdrones.network.RadarScanPacket.Affiliation;
 import io.github.duckysmacky.combatdrones.network.RadarScanPacket.Contact;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.math.BlockPos;
@@ -65,8 +65,8 @@ public final class DroneRadar {
     private static Contact contactFor(EntityPlayerMP player, Entity entity, float x, float z) {
         String model;
         float heading = entity.rotationYaw;
-        if (entity instanceof EntityRocket) {
-            EntityRocket.Kind kind = ((EntityRocket) entity).getKind();
+        if (entity instanceof EntityProjectile) {
+            EntityProjectile.Kind kind = ((EntityProjectile) entity).getKind();
             if (!kind.hasRocketMotor()) {
                 return null;
             }
@@ -75,8 +75,8 @@ public final class DroneRadar {
                 heading = (float) Math.toDegrees(Math.atan2(-entity.motionX, entity.motionZ));
             }
         } else if (Emp.isVehicle(entity)) {
-            DroneType type = entity instanceof EntityRampUnit ? ((EntityRampUnit) entity).getDroneType()
-                    : ((EntityHandFlownDrone) entity).getDroneType();
+            VehicleType type = entity instanceof EntityAircraft ? ((EntityAircraft) entity).getVehicleType()
+                    : ((EntityHandFlownDrone) entity).getVehicleType();
             if (type == null || type.hasRadarStealth() || fliesBelowRadar(entity, type)) {
                 return null;
             }
@@ -91,8 +91,8 @@ public final class DroneRadar {
         return new Contact(x, z, heading, model, affiliation);
     }
 
-    private static boolean fliesBelowRadar(Entity entity, DroneType type) {
-        return type.getKind() == DroneType.Kind.PLANE
+    private static boolean fliesBelowRadar(Entity entity, VehicleType type) {
+        return type.getCategory() == VehicleType.Category.PLANE
                 && entity.posY - entity.world.getHeight(new BlockPos(entity)).getY() < ModConfig.radarMinPlaneAltitude;
     }
 

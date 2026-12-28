@@ -7,16 +7,16 @@ import io.github.duckysmacky.combatdrones.ModSounds;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.inventory.CargoHolder;
 import io.github.duckysmacky.combatdrones.inventory.ContainerCargo;
-import io.github.duckysmacky.combatdrones.item.ItemDrone;
+import io.github.duckysmacky.combatdrones.item.ItemVehicle;
 import io.github.duckysmacky.combatdrones.item.ItemFuel;
 import io.github.duckysmacky.combatdrones.network.EffectPacket;
 import io.github.duckysmacky.combatdrones.network.PlannerServer;
 import io.github.duckysmacky.combatdrones.network.RouteCodec;
 import io.github.duckysmacky.combatdrones.physics.Route;
 import io.github.duckysmacky.combatdrones.type.CargoCrate;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import io.github.duckysmacky.combatdrones.type.FuelType;
-import io.github.duckysmacky.combatdrones.type.DroneTypes;
+import io.github.duckysmacky.combatdrones.type.VehicleTypes;
 import io.github.duckysmacky.combatdrones.type.Loadout;
 import io.github.duckysmacky.combatdrones.type.AerialBombType;
 import io.github.duckysmacky.combatdrones.type.RocketType;
@@ -50,7 +50,7 @@ import java.util.UUID;
  * Launch Ramp: a rail placed facing exactly where its placer looks, so loitering munitions can be aimed at any
  * heading. Planes and the recon UAV use runways instead ({@link EntityRunway}), which share all of this.
  * Holds at most one ramp-launched unit (type, owner, fuel) plus the route planned for it; the unit only becomes an
- * {@link EntityRampUnit} when it launches. Destroying the ramp drops only the unit it holds.
+ * {@link EntityAircraft} when it launches. Destroying the ramp drops only the unit it holds.
  * Once its owner links it with a Mission Planner, the unit shows in their planner from anywhere and the ramp keeps
  * its own chunk loaded until the unit leaves, so it can be launched remotely.
  */
@@ -104,12 +104,12 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
         }
 
         /** Munitions go on the Munition Ramp; everything else (planes, recon UAV) on a runway, the big planes a heavy one. */
-        public static Kind forUnit(DroneType type) {
+        public static Kind forUnit(VehicleType type) {
             return type.isImpactDetonates() ? MUNITION : type.isHeavyRunway() ? HEAVY_RUNWAY : LIGHT_RUNWAY;
         }
 
         /** Takes this unit: its own kind, and the Heavy Runway also takes what fits the light one. */
-        public boolean accepts(DroneType type) {
+        public boolean accepts(VehicleType type) {
             Kind needed = forUnit(type);
             return needed == this || (this == HEAVY_RUNWAY && needed == LIGHT_RUNWAY);
         }
@@ -217,9 +217,9 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
     }
 
     @Nullable
-    public DroneType getUnitType() {
+    public VehicleType getUnitType() {
         String id = dataManager.get(UNIT_TYPE);
-        return id.isEmpty() ? null : DroneTypes.get(id);
+        return id.isEmpty() ? null : VehicleTypes.get(id);
     }
 
     public boolean isLoaded() {
@@ -280,7 +280,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
 
     protected void setFuel(double value) {
         fuel = value;
-        DroneType type = getUnitType();
+        VehicleType type = getUnitType();
         dataManager.set(FUEL_FRACTION, type == null ? 0 : (float) Math.min(1, value / type.getBatteryOrFuelCapacity()));
     }
 
@@ -292,14 +292,14 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
         ItemStack stack = player.getHeldItem(hand);
         boolean opensCargo = hand == EnumHand.MAIN_HAND && getCrateCapacity() > 0 && stack.getItem() != ModContent.repairTool;
         if (world.isRemote) {
-            boolean handled = opensCargo || stack.getItem() instanceof ItemDrone || stack.getItem() instanceof ItemFuel || ammoWeapon(stack) != null
+            boolean handled = opensCargo || stack.getItem() instanceof ItemVehicle || stack.getItem() instanceof ItemFuel || ammoWeapon(stack) != null
                     || stack.getItem() == ModContent.missionPlanner || (stack.isEmpty() && player.isSneaking());
             if (handled) {
                 player.swingArm(hand);
             }
             return handled;
         }
-        if (stack.getItem() instanceof ItemDrone) {
+        if (stack.getItem() instanceof ItemVehicle) {
             install(player, stack);
         } else if (stack.getItem() instanceof ItemFuel) {
             refuel(player, stack);
@@ -326,8 +326,8 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
     }
 
     private void install(EntityPlayer player, ItemStack stack) {
-        DroneType type = ((ItemDrone) stack.getItem()).getDroneType();
-        if (type == null || type.getCategory() != DroneType.Category.RAMP_AUTOPILOT) {
+        VehicleType type = ((ItemVehicle) stack.getItem()).getVehicleType();
+        if (type == null || !type.getCategory().isRampLaunched()) {
             refuse(player, "message.combat_drones.ramp.not_ramp_unit");
             return;
         }
@@ -348,9 +348,9 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
         dataManager.set(UNIT_TYPE, type.getId());
         owner = player.getUniqueID(); // claims an ownerless one (placed before ramps were owned)
         linked = true;
-        setFuel(Math.min(ItemDrone.getFuel(stack), type.getBatteryOrFuelCapacity()));
-        setUnitHealth(ItemDrone.getHealth(stack));
-        loadout = ItemDrone.getLoadout(stack).clampTo(type);
+        setFuel(Math.min(ItemVehicle.getFuel(stack), type.getBatteryOrFuelCapacity()));
+        setUnitHealth(ItemVehicle.getHealth(stack));
+        loadout = ItemVehicle.getLoadout(stack).clampTo(type);
         route = Route.empty(Route.TerminalAction.LOITER);
         if (!player.capabilities.isCreativeMode) {
             stack.shrink(1);
@@ -361,7 +361,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
 
     /** One item of the unit's own fuel fills the tank completely. */
     private void refuel(EntityPlayer player, ItemStack stack) {
-        DroneType type = getUnitType();
+        VehicleType type = getUnitType();
         if (type == null) {
             refuse(player, "message.combat_drones.ramp.empty");
             return;
@@ -386,29 +386,29 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
 
     /** The weapon {@code stack} is ammo for, or null if it isn't plane ammo. */
     @Nullable
-    private static DroneType.WeaponType ammoWeapon(ItemStack stack) {
+    private static VehicleType.WeaponType ammoWeapon(ItemStack stack) {
         if (rocketKindOf(stack) != null) {
-            return DroneType.WeaponType.ROCKET_POD;
+            return VehicleType.WeaponType.ROCKET_POD;
         }
         if (bombKindOf(stack) != null) {
-            return DroneType.WeaponType.BOMB_BAY;
+            return VehicleType.WeaponType.BOMB_BAY;
         }
         if (stack.getItem() == ModContent.cannonShell) {
-            return DroneType.WeaponType.CANNON;
+            return VehicleType.WeaponType.CANNON;
         }
         if (stack.getItem() == ModContent.howitzerShell) {
-            return DroneType.WeaponType.HOWITZER;
+            return VehicleType.WeaponType.HOWITZER;
         }
         if (stack.getItem() == ModContent.airMissile) {
-            return DroneType.WeaponType.AIR_MISSILE;
+            return VehicleType.WeaponType.AIR_MISSILE;
         }
         if (stack.getItem() == ModContent.flareCartridge) {
-            return DroneType.WeaponType.FLARE_POD;
+            return VehicleType.WeaponType.FLARE_POD;
         }
         if (stack.getItem() == ModContent.cargoCrate) {
-            return DroneType.WeaponType.CARGO_BAY;
+            return VehicleType.WeaponType.CARGO_BAY;
         }
-        return stack.getItem() == ModContent.rifleRounds ? DroneType.WeaponType.GUN_MOUNT : null;
+        return stack.getItem() == ModContent.rifleRounds ? VehicleType.WeaponType.GUN_MOUNT : null;
     }
 
     @Nullable
@@ -437,7 +437,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
      * bomb bay holds one size at a time, so loading another size hands back what was already in it.
      */
     private void loadAmmo(EntityPlayer player, ItemStack stack) {
-        DroneType type = getUnitType();
+        VehicleType type = getUnitType();
         if (type == null) {
             refuse(player, "message.combat_drones.ramp.empty");
             return;
@@ -494,7 +494,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
     /** Takes the unit off as its item (fuel kept on the item) and each crate it carried as its own, emptying the ramp. */
     @Override
     protected List<ItemStack> takeContents() {
-        DroneType type = getUnitType();
+        VehicleType type = getUnitType();
         if (type == null) {
             return Collections.emptyList();
         }
@@ -505,7 +505,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
         }
         List<ItemStack> contents = new ArrayList<>();
         contents.add(item == null ? ItemStack.EMPTY
-                : ItemDrone.withHealth(ItemDrone.withLoadout(ItemDrone.withFuel(new ItemStack(item), fuel), loadout), getUnitHealth()));
+                : ItemVehicle.withHealth(ItemVehicle.withLoadout(ItemVehicle.withFuel(new ItemStack(item), fuel), loadout), getUnitHealth()));
         crates.forEach(crate -> contents.add(crate.toStack()));
         clearUnit();
         return contents;
@@ -519,7 +519,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
     /** 0 with nothing loaded, or a unit that carries no crates. */
     @Override
     public int getCrateCapacity() {
-        DroneType type = getUnitType();
+        VehicleType type = getUnitType();
         return type == null ? 0 : type.getCrateCapacity();
     }
 
@@ -540,7 +540,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
 
     @Override
     public ITextComponent getCargoTitle() {
-        DroneType type = getUnitType();
+        VehicleType type = getUnitType();
         return type == null ? getDisplayName() : new TextComponentTranslation("item." + CombatDrones.MOD_ID + "." + type.getId() + ".name");
     }
 
@@ -586,7 +586,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
     }
 
     /** Server: puts a unit (back) on it as if installed: a runway taking a plane that just landed. */
-    protected void putUnit(DroneType type, UUID unitOwner, double unitFuel, float health, Loadout unitLoadout, Route unitRoute) {
+    protected void putUnit(VehicleType type, UUID unitOwner, double unitFuel, float health, Loadout unitLoadout, Route unitRoute) {
         dataManager.set(UNIT_TYPE, type.getId());
         owner = unitOwner;
         setFuel(Math.min(unitFuel, type.getBatteryOrFuelCapacity()));
@@ -597,8 +597,8 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
 
     /** Server: launches the unit from the end of the rail along the ramp's heading; returns it, or null if empty. */
     @Nullable
-    public EntityRampUnit launch() {
-        DroneType type = getUnitType();
+    public EntityAircraft launch() {
+        VehicleType type = getUnitType();
         if (type == null) {
             return null;
         }
@@ -607,7 +607,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
         double x = posX - Math.sin(radians) * RAIL_END * scale;
         double z = posZ + Math.cos(radians) * RAIL_END * scale;
         double y = posY + LAUNCH_HEIGHT * scale + LAUNCH_CLEARANCE;
-        EntityRampUnit unit = new EntityRampUnit(world, type, owner, route, fuel, loadout, getUnitHealth(), x, y, z, rotationYaw);
+        EntityAircraft unit = new EntityAircraft(world, type, owner, route, fuel, loadout, getUnitHealth(), x, y, z, rotationYaw);
         world.spawnEntity(unit);
         world.playSound(null, posX, posY, posZ, ModSounds.UNIT_LAUNCH, SoundCategory.NEUTRAL, 3.0F, 1.0F);
         EffectPacket.launch(world, new Vec3d(posX, posY, posZ), Vec3d.fromPitchYaw(0, rotationYaw));
@@ -678,7 +678,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
         }
         compound.setDouble("Fuel", fuel);
         compound.setFloat("UnitHealth", getUnitHealth());
-        ItemDrone.writeLoadout(compound, loadout);
+        ItemVehicle.writeLoadout(compound, loadout);
         CargoCrate.writeList(compound, loadout.getCrates());
         compound.setTag("Route", RouteCodec.toNbt(route));
         compound.setBoolean("Linked", linked);
@@ -693,7 +693,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
         owner = compound.hasUniqueId("Owner") ? compound.getUniqueId("Owner") : null;
         setFuel(compound.getDouble("Fuel"));
         setUnitHealth(compound.hasKey("UnitHealth") ? compound.getFloat("UnitHealth") : 1);
-        loadout = ItemDrone.readLoadout(compound);
+        loadout = ItemVehicle.readLoadout(compound);
         CargoCrate.readList(compound).forEach(loadout::addCrate);
         route = RouteCodec.fromNbt(compound.getCompoundTag("Route"), Route.TerminalAction.LOITER);
         linked = compound.getBoolean("Linked");

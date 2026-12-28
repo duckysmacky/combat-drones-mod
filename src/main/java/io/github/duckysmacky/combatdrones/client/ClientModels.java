@@ -2,7 +2,7 @@ package io.github.duckysmacky.combatdrones.client;
 
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.ModContent;
-import io.github.duckysmacky.combatdrones.item.ItemDrone;
+import io.github.duckysmacky.combatdrones.item.ItemVehicle;
 import io.github.duckysmacky.combatdrones.item.ItemLauncher;
 import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.ModelBakery;
@@ -25,7 +25,7 @@ public final class ClientModels {
     @SubscribeEvent
     public static void registerModels(ModelRegistryEvent event) {
         for (Item item : ModContent.ITEMS) {
-            if (item instanceof ItemDrone || item == ModContent.launchRamp || item == ModContent.lightRunway || item == ModContent.heavyRunway || item == ModContent.missilePad
+            if (item instanceof ItemVehicle || item == ModContent.launchRamp || item == ModContent.lightRunway || item == ModContent.heavyRunway || item == ModContent.missilePad
                     || item == ModContent.rocketArtillery || item == ModContent.samLauncher || item == ModContent.empStation || item == ModContent.cargoCrate
                     || item instanceof ItemLauncher || item == ModContent.repairTool) {
                 item.setTileEntityItemStackRenderer(GeoModels.ItemRenderer.INSTANCE);

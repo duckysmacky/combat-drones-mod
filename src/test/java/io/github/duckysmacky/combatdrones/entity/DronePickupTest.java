@@ -1,10 +1,10 @@
 package io.github.duckysmacky.combatdrones.entity;
 
 import io.github.duckysmacky.combatdrones.type.BatteryPack;
-import io.github.duckysmacky.combatdrones.type.BombType;
+import io.github.duckysmacky.combatdrones.type.DropBombType;
 import io.github.duckysmacky.combatdrones.type.DroneEquipment;
-import io.github.duckysmacky.combatdrones.type.DroneType;
-import io.github.duckysmacky.combatdrones.type.DroneTypes;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
+import io.github.duckysmacky.combatdrones.type.VehicleTypes;
 import net.minecraft.init.Bootstrap;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -25,13 +25,13 @@ class DronePickupTest {
     @Test
     void pickedUpDroneRestoresBatteryBombsAndDamage() throws Exception {
         Bootstrap.register();
-        DroneType type;
+        VehicleType type;
         try (Reader reader = new InputStreamReader(getClass().getResourceAsStream(
-                "/assets/combat_drones/drone_types/dji_drone.json"), StandardCharsets.UTF_8)) {
-            type = DroneType.parse("dji_drone", reader);
+                "/assets/combat_drones/vehicles/dji_drone.json"), StandardCharsets.UTF_8)) {
+            type = VehicleType.parse("dji_drone", reader);
         }
-        Map<String, DroneType> previous = DroneTypes.snapshot();
-        DroneTypes.restore(Collections.singletonMap(type.getId(), type));
+        Map<String, VehicleType> previous = VehicleTypes.snapshot();
+        VehicleTypes.restore(Collections.singletonMap(type.getId(), type));
         try {
             EntityHandFlownDrone drone = new EntityHandFlownDrone(null, type, 0, 0, 0, 0);
             assertFalse(drone.pack(Items.STICK).hasTagCompound());
@@ -41,7 +41,7 @@ class DronePickupTest {
             saved.setInteger("Battery", BatteryPack.HEAVY.ordinal());
             saved.setDouble("Charge", type.getBatteryOrFuelCapacity() * BatteryPack.HEAVY.getCapacityMultiplier() * 0.25);
             saved.setInteger("Payload", 2);
-            saved.setInteger("PayloadBomb", BombType.MEDIUM.ordinal());
+            saved.setInteger("PayloadBomb", DropBombType.MEDIUM.ordinal());
             drone.readEntityFromNBT(saved);
             drone.setHealthFraction(0.5F);
 
@@ -50,7 +50,7 @@ class DronePickupTest {
             assertEquals(BatteryPack.HEAVY, status.battery);
             assertEquals(0.25, status.chargeFraction(type), 1e-6);
             assertEquals(2, status.payloadCount);
-            assertEquals(BombType.MEDIUM, status.bomb);
+            assertEquals(DropBombType.MEDIUM, status.bomb);
 
             EntityHandFlownDrone restored = new EntityHandFlownDrone(null, type, 0, 0, 0, 0);
             restored.restoreFromItem(stored);
@@ -58,7 +58,7 @@ class DronePickupTest {
             assertEquals(BatteryPack.HEAVY, restored.getBatteryPack());
             assertEquals(0.25, restored.getChargeFraction(), 1e-6);
             assertEquals(2, restored.getPayloadCount());
-            assertEquals(BombType.MEDIUM, restored.getPayloadBomb());
+            assertEquals(DropBombType.MEDIUM, restored.getPayloadBomb());
             assertEquals(0.5F, restored.getHealthFraction(), 1e-6);
             assertFalse(restored.areMotorsOn());
 
@@ -67,7 +67,7 @@ class DronePickupTest {
             assertNull(fresh.getBatteryPack());
             assertEquals(0, fresh.getPayloadCount());
         } finally {
-            DroneTypes.restore(previous);
+            VehicleTypes.restore(previous);
         }
     }
 }

@@ -8,9 +8,9 @@ import io.github.duckysmacky.combatdrones.physics.DownedFall;
 import io.github.duckysmacky.combatdrones.physics.RouteValidator;
 import io.github.duckysmacky.combatdrones.type.BatteryPack;
 import io.github.duckysmacky.combatdrones.type.AerialBombType;
-import io.github.duckysmacky.combatdrones.type.BombType;
-import io.github.duckysmacky.combatdrones.type.DroneType;
-import io.github.duckysmacky.combatdrones.type.DroneTypes;
+import io.github.duckysmacky.combatdrones.type.DropBombType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
+import io.github.duckysmacky.combatdrones.type.VehicleTypes;
 import io.github.duckysmacky.combatdrones.type.RocketType;
 
 import javax.annotation.Nullable;
@@ -353,14 +353,14 @@ public final class ModConfig {
             throw new IllegalStateException("Config was never loaded");
         }
         Map<Field, Object> previous = currentValues();
-        Map<String, DroneType> previousTypes = DroneTypes.snapshot();
+        Map<String, VehicleType> previousTypes = VehicleTypes.snapshot();
         try {
             restore(COMPILED_DEFAULTS);
-            DroneTypes.resetToBundled();
+            VehicleTypes.resetToBundled();
             load(configDirectory);
         } catch (RuntimeException e) {
             restore(previous);
-            DroneTypes.restore(previousTypes);
+            VehicleTypes.restore(previousTypes);
             throw e;
         }
         List<String> changes = new ArrayList<>();
@@ -390,9 +390,9 @@ public final class ModConfig {
         }
     }
 
-    /** Whether a vehicle of this kind shot to 0 HP goes down burning ({@code [state.shot_down]}) instead of exploding at once. */
-    public static boolean isShotDownEnabled(DroneType.Kind kind) {
-        switch (kind) {
+    /** Whether a vehicle of this category shot to 0 HP goes down burning ({@code [state.shot_down]}) instead of exploding at once. */
+    public static boolean isShotDownEnabled(VehicleType.Category category) {
+        switch (category) {
             case PLANE:
                 return shotDownPlanes;
             case DRONE:
@@ -404,9 +404,9 @@ public final class ModConfig {
         }
     }
 
-    /** Whether a vehicle of this kind is EMP-disabled by a disable-mode field ({@code [state.emped]}) rather than destroyed. */
-    public static boolean isEmpedEnabled(DroneType.Kind kind) {
-        switch (kind) {
+    /** Whether a vehicle of this category is EMP-disabled by a disable-mode field ({@code [state.emped]}) rather than destroyed. */
+    public static boolean isEmpedEnabled(VehicleType.Category category) {
+        switch (category) {
             case PLANE:
                 return empedPlanes;
             case DRONE:
@@ -465,7 +465,7 @@ public final class ModConfig {
     }
 
     /** A hand-flown drone type's own table; compiled defaults for a type without one. */
-    public static DroneSettings droneSettings(@Nullable DroneType type) {
+    public static DroneSettings droneSettings(@Nullable VehicleType type) {
         DroneSettings settings = type == null ? null : droneTables.get(type.getId());
         return settings != null ? settings : DEFAULT_DRONE_TABLE;
     }
@@ -500,7 +500,7 @@ public final class ModConfig {
         return new RouteValidator.Limits(maxWaypointsPerRoute, minRouteAltitude, maxRouteAltitude, maxRouteLength, minLoiterRadius, maxLoiterRadius);
     }
 
-    /** Must run after {@link DroneTypes#load}, since the drone tables default to the bundled types. */
+    /** Must run after {@link VehicleTypes#load}, since the drone tables default to the bundled types. */
     public static void load(File configDir) {
         configDirectory = configDir;
         File file = new File(configDir, FILE_NAME);
@@ -589,8 +589,8 @@ public final class ModConfig {
             uavLockOn = loadLockOn(defaults, "uav", "UAV", uavLockOn);
 
             Map<String, DroneSettings> tables = new LinkedHashMap<>();
-            for (DroneType type : DroneTypes.all()) {
-                if (type.getCategory() == DroneType.Category.HAND_FLOWN && (type.isImpactDetonates() || type.isSensor() || type.isFiberOptic())) {
+            for (VehicleType type : VehicleTypes.all()) {
+                if (type.getCategory() == VehicleType.Category.DRONE && (type.isImpactDetonates() || type.isSensor() || type.isFiberOptic())) {
                     tables.put(type.getId(), loadDroneTable(defaults, type));
                 }
             }
@@ -889,7 +889,7 @@ public final class ModConfig {
 
             gunshipModeSwitchSeconds = defaults.number("gunship.modeSwitchSeconds", gunshipModeSwitchSeconds, 0, 30,
                     "Seconds it takes a Gunship to switch between Flight mode and Gunner mode.");
-            gunshipGunnerSpeed = defaults.number("gunship.gunnerSpeed", gunshipGunnerSpeed, 0.2, 2.0,
+            gunshipGunnerSpeed = defaults.number("weapon.gunnerSpeed", gunshipGunnerSpeed, 0.2, 2.0,
                     "Fixed airspeed (blocks/tick) a Gunship flies at while in Gunner mode.");
 
             bomberModeSwitchSeconds = defaults.number("bomber.modeSwitchSeconds", bomberModeSwitchSeconds, 0, 30,
@@ -944,7 +944,7 @@ public final class ModConfig {
                         defaults.number(table + ".performanceMultiplier", pack.getDefaultPerformanceMultiplier(), 0.1, 2, null));
             }
 
-            for (BombType bomb : BombType.values()) {
+            for (DropBombType bomb : DropBombType.values()) {
                 String table = "bombs." + bomb.key();
                 bomb.set((int) defaults.number(table + ".bayUnits", bomb.getDefaultBayUnits(), 1, 16, null),
                         defaults.number(table + ".blastPower", bomb.getDefaultBlastPower(), 0, 20, null),
@@ -965,7 +965,7 @@ public final class ModConfig {
                         defaults.number(table + ".carpetIntervalTicks", bomb.getDefaultCarpetIntervalTicks(), 1, 1200, null));
             }
 
-            for (DroneType type : DroneTypes.all()) {
+            for (VehicleType type : VehicleTypes.all()) {
                 applyDroneTable(defaults, type);
             }
             warnUnknownDrones(config);
@@ -1095,7 +1095,7 @@ public final class ModConfig {
     }
 
     /** A hand-flown type's own table: only the keys that apply to it are read and written. */
-    private static DroneSettings loadDroneTable(Defaults defaults, DroneType type) {
+    private static DroneSettings loadDroneTable(Defaults defaults, VehicleType type) {
         String table = type.getId();
         DroneSettings fallback = new DroneSettings();
         DroneSettings settings = new DroneSettings();
@@ -1107,7 +1107,7 @@ public final class ModConfig {
             settings.shrapnelRadius = defaults.number(table + ".shrapnelRadius", fallback.shrapnelRadius, 0, 20,
                     "Reach of its shrapnel, in blocks.");
         }
-        if (type.getPayload() == DroneType.PayloadKind.GRENADE) {
+        if (type.getPayload() == VehicleType.PayloadKind.GRENADE) {
             parts.add("Fragmentation Grenade extras");
             settings.grenadeBlastBonus = defaults.number(table + ".grenadeBlastBonus", fallback.grenadeBlastBonus, 0, 20,
                     "Extra blast power per Fragmentation Grenade attached (vanilla TNT = 4).");
@@ -1134,14 +1134,14 @@ public final class ModConfig {
         return settings;
     }
 
-    private static void applyDroneTable(Defaults defaults, DroneType type) {
+    private static void applyDroneTable(Defaults defaults, VehicleType type) {
         String table = "drones." + type.getId();
         Map<String, Number> overrides = new LinkedHashMap<>();
         for (Map.Entry<String, Number> stat : type.numericStats().entrySet()) {
             overrides.put(stat.getKey(), defaults.stat(table + "." + stat.getKey(), stat.getValue()));
         }
         try {
-            DroneTypes.override(type.getId(), overrides);
+            VehicleTypes.override(type.getId(), overrides);
         } catch (IllegalArgumentException e) {
             CombatDrones.logger.error("Invalid stats in [{}] of {}, using bundled values: {}", table, FILE_NAME, e.getMessage());
         }
@@ -1153,7 +1153,7 @@ public final class ModConfig {
             return;
         }
         for (String id : drones.valueMap().keySet()) {
-            if (DroneTypes.get(id) == null) {
+            if (VehicleTypes.get(id) == null) {
                 CombatDrones.logger.warn("Ignoring [drones.{}] in {}: no drone type with that ID", id, FILE_NAME);
             }
         }

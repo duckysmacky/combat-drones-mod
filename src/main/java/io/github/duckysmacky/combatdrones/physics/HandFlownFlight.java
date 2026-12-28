@@ -14,10 +14,10 @@ import javax.vecmath.Vector3d;
  */
 public final class HandFlownFlight {
     /**
-     * ACRO/ANGLE/HOVER: FPV quad modes, cycled by the pilot. VELOCITY: DJI-style "GPS" flight, where sticks command
+     * ACRO/ANGLE/HOVER: FPV quad modes, cycled by the pilot. GPS: DJI-style stabilized flight, where sticks command
      * a horizontal velocity relative to the heading and releasing them holds position.
      */
-    public enum Mode { ACRO, ANGLE, HOVER, VELOCITY }
+    public enum Mode { ACRO, ANGLE, HOVER, GPS }
 
     /** Matches vanilla entity gravity, so drones fall like everything else. */
     public static final double GRAVITY = 0.08;
@@ -31,12 +31,12 @@ public final class HandFlownFlight {
     static final double HOVER_CLIMB_GAIN = 0.5;
     /** Fraction of horizontal velocity removed per tick in HOVER ("position hold"). */
     static final double HOVER_BRAKE = 0.1;
-    /** VELOCITY: how far the airframe visibly leans into its acceleration. Cosmetic; the physics is GPS-assisted. */
-    static final double VELOCITY_MAX_TILT_DEG = 25.0;
-    /** VELOCITY: yaw rate at full input. High because the mouse maps 1:1 onto it (like vanilla mouse look). */
-    static final double VELOCITY_YAW_RATE_DEG = 30.0;
-    /** VELOCITY: speeding up uses this share of the type's acceleration; braking uses all of it (quick stops). */
-    static final double VELOCITY_ACCEL_FRACTION = 0.35;
+    /** GPS: how far the airframe visibly leans into its acceleration. Cosmetic; the physics is GPS-assisted. */
+    static final double GPS_MAX_TILT_DEG = 25.0;
+    /** GPS: yaw rate at full input. High because the mouse maps 1:1 onto it (like vanilla mouse look). */
+    static final double GPS_YAW_RATE_DEG = 30.0;
+    /** GPS: speeding up uses this share of the type's acceleration; braking uses all of it (quick stops). */
+    static final double GPS_ACCEL_FRACTION = 0.35;
 
     private static final Vector3d FORWARD = new Vector3d(0, 0, 1);
     private static final Vector3d UP = new Vector3d(0, 1, 0);
@@ -67,8 +67,8 @@ public final class HandFlownFlight {
         public static final Input MOTORS_OFF = new Input(0, 0, 0, 0, 0, Mode.ANGLE, false);
         /** Neutral sticks in HOVER: what an unattended drone with running motors flies (position/altitude hold). */
         public static final Input HOLD_POSITION = new Input(0, 0, 0, 0, 0, Mode.HOVER, true);
-        /** Neutral sticks in VELOCITY: an unattended DJI-style drone brakes and holds position. */
-        public static final Input VELOCITY_HOLD = new Input(0, 0, 0, 0, 0, Mode.VELOCITY, true);
+        /** Neutral sticks in GPS: an unattended DJI-style drone brakes and holds position. */
+        public static final Input GPS_HOLD = new Input(0, 0, 0, 0, 0, Mode.GPS, true);
 
         /** 0..1, held level (ACRO/ANGLE). */
         public final double throttle;
@@ -118,7 +118,7 @@ public final class HandFlownFlight {
      * @return thrust used this tick as a fraction of maximum (0..1), which drives battery drain and motor sound
      */
     public static double step(State state, Input input, Params params) {
-        if (input.motorsOn && input.mode == Mode.VELOCITY) {
+        if (input.motorsOn && input.mode == Mode.GPS) {
             return stepVelocity(state, input, params);
         }
         if (input.motorsOn) {
@@ -191,7 +191,7 @@ public final class HandFlownFlight {
         Quat4d heading = headingTwist(state.orientation);
         if (input.yaw != 0) {
             Quat4d yaw = new Quat4d();
-            yaw.set(new AxisAngle4d(UP, Math.toRadians(-input.yaw * VELOCITY_YAW_RATE_DEG)));
+            yaw.set(new AxisAngle4d(UP, Math.toRadians(-input.yaw * GPS_YAW_RATE_DEG)));
             yaw.mul(heading);
             heading = yaw;
             heading.normalize();
@@ -221,7 +221,7 @@ public final class HandFlownFlight {
         double parallel = rawDeltaX * alongX + rawDeltaZ * alongZ;
         double perpendicularX = rawDeltaX - parallel * alongX;
         double perpendicularZ = rawDeltaZ - parallel * alongZ;
-        double gain = params.acceleration * VELOCITY_ACCEL_FRACTION;
+        double gain = params.acceleration * GPS_ACCEL_FRACTION;
         parallel = parallel < 0 ? Math.max(parallel, -params.acceleration) : Math.min(parallel, gain);
         double perpendicularLength = Math.hypot(perpendicularX, perpendicularZ);
         if (perpendicularLength > gain) {
@@ -248,7 +248,7 @@ public final class HandFlownFlight {
         Quat4d targetSwing = new Quat4d(0, 0, 0, 1);
         if (deltaLength > 1e-9) {
             Vector3d axis = new Vector3d(deltaZ / deltaLength, 0, -deltaX / deltaLength); // UP x direction
-            targetSwing.set(new AxisAngle4d(axis, Math.toRadians(effort * VELOCITY_MAX_TILT_DEG)));
+            targetSwing.set(new AxisAngle4d(axis, Math.toRadians(effort * GPS_MAX_TILT_DEG)));
         }
         Quat4d currentSwing = new Quat4d(state.orientation);
         Quat4d inverseTwist = headingTwist(state.orientation);

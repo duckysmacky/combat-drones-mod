@@ -2,7 +2,7 @@ package io.github.duckysmacky.combatdrones.inventory;
 
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.type.CargoCrate;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
@@ -93,7 +93,7 @@ public class ContainerCargo extends Container {
 
     /** Server: opens {@code holder}'s crates for {@code player}. */
     public static <T extends Entity & CargoHolder> void open(EntityPlayer player, T holder) {
-        int capacity = Math.min(DroneType.MAX_CRATES, Math.max(holder.getCrateCapacity(), holder.getCrates().size()));
+        int capacity = Math.min(VehicleType.MAX_CRATES, Math.max(holder.getCrateCapacity(), holder.getCrates().size()));
         player.openGui(CombatDrones.instance, holder.getCargoAccess().ordinal(), holder.world, holder.getEntityId(), capacity, 0);
     }
 

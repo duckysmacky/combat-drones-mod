@@ -82,8 +82,8 @@ public final class Loadout {
     }
 
     /** Rounds or rockets {@code station} holds when full, with the rocket size currently loaded. */
-    public int capacity(DroneType type, int station) {
-        DroneType.WeaponType weapon = type.getWeapon(station);
+    public int capacity(VehicleType type, int station) {
+        VehicleType.WeaponType weapon = type.getWeapon(station);
         int units = type.getStationCapacity(station);
         switch (weapon) {
             case NONE:
@@ -98,9 +98,9 @@ public final class Loadout {
     }
 
     /** Trims every station to what fits (after a config change or a type switch). Crates stay aboard, even past the limit. */
-    public Loadout clampTo(DroneType type) {
+    public Loadout clampTo(VehicleType type) {
         for (int station = 0; station < STATIONS; station++) {
-            ammo[station] = type.getWeapon(station) == DroneType.WeaponType.CARGO_BAY ? crates.size()
+            ammo[station] = type.getWeapon(station) == VehicleType.WeaponType.CARGO_BAY ? crates.size()
                     : Math.min(ammo[station], capacity(type, station));
         }
         return this;

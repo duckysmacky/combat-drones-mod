@@ -1,16 +1,16 @@
 package io.github.duckysmacky.combatdrones.client;
 
-import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
+import io.github.duckysmacky.combatdrones.entity.EntityAircraft;
 import io.github.duckysmacky.combatdrones.network.EngineSoundPacket;
 import io.github.duckysmacky.combatdrones.physics.SoundBands;
-import io.github.duckysmacky.combatdrones.type.DroneType;
-import io.github.duckysmacky.combatdrones.type.DroneTypes;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
+import io.github.duckysmacky.combatdrones.type.VehicleTypes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.math.Vec3d;
 
 /**
  * Engine of a plane this client doesn't track (too far for the server to stream it), placed from the server's
- * {@link EngineSoundPacket} updates and dead-reckoned in between. Same bands and pitch as {@link UnitEngineSound};
+ * {@link EngineSoundPacket} updates and dead-reckoned in between. Same bands and pitch as {@link AircraftEngineSound};
  * it hands over as soon as the plane itself is tracked, and falls silent if updates stop.
  */
 class FarEngineSound extends EngineVoice {
@@ -21,7 +21,7 @@ class FarEngineSound extends EngineVoice {
     private static final int STALE_TICKS = 14;
 
     private final int entityId;
-    private final DroneType type;
+    private final VehicleType type;
     private double x;
     private double y;
     private double z;
@@ -32,7 +32,7 @@ class FarEngineSound extends EngineVoice {
     private int ticksSinceUpdate;
     private int diveTicks;
 
-    private FarEngineSound(EngineSoundPacket.Entry entry, DroneType type) {
+    private FarEngineSound(EngineSoundPacket.Entry entry, VehicleType type) {
         super(type);
         this.entityId = entry.entityId;
         this.type = type;
@@ -41,7 +41,7 @@ class FarEngineSound extends EngineVoice {
 
     /** Null if the type is unknown on this client. */
     static FarEngineSound of(EngineSoundPacket.Entry entry) {
-        DroneType type = DroneTypes.get(entry.typeId);
+        VehicleType type = VehicleTypes.get(entry.typeId);
         return type == null ? null : new FarEngineSound(entry, type);
     }
 
@@ -60,7 +60,7 @@ class FarEngineSound extends EngineVoice {
     boolean isRunning() {
         Minecraft minecraft = Minecraft.getMinecraft();
         // Gone quiet, or close enough now for the entity's own engine sound
-        return minecraft.world != null && ticksSinceUpdate <= STALE_TICKS && !(minecraft.world.getEntityByID(entityId) instanceof EntityRampUnit);
+        return minecraft.world != null && ticksSinceUpdate <= STALE_TICKS && !(minecraft.world.getEntityByID(entityId) instanceof EntityAircraft);
     }
 
     @Override
@@ -75,7 +75,7 @@ class FarEngineSound extends EngineVoice {
 
     @Override
     double enginePitch() {
-        return UnitEngineSound.speedPitch(type, speed(), boosting);
+        return AircraftEngineSound.speedPitch(type, speed(), boosting);
     }
 
     private double speed() {
@@ -84,7 +84,7 @@ class FarEngineSound extends EngineVoice {
 
     @Override
     double diveAmount() {
-        if (type.getCategory() != DroneType.Category.VERTICAL_STRIKE) {
+        if (type.getCategory() != VehicleType.Category.MISSILE) {
             double pitchDown = Math.toDegrees(Math.atan2(-motionY, Math.sqrt(motionX * motionX + motionZ * motionZ)));
             return SoundBands.diveAmount(pitchDown, type.getMaxSpeed() <= 0 ? 0 : speed() / type.getMaxSpeed());
         }
@@ -95,9 +95,9 @@ class FarEngineSound extends EngineVoice {
 
     @Override
     double divePitch() {
-        if (type.getCategory() != DroneType.Category.VERTICAL_STRIKE) {
+        if (type.getCategory() != VehicleType.Category.MISSILE) {
             return 0.85 + 0.3 * Math.min(1, type.getMaxSpeed() <= 0 ? 0 : speed() / type.getMaxSpeed()) + (boosting ? 0.1 : 0);
         }
-        return UnitEngineSound.screamPitch(diveTicks, boosting);
+        return AircraftEngineSound.screamPitch(diveTicks, boosting);
     }
 }

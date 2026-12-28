@@ -14,14 +14,14 @@ import io.github.duckysmacky.combatdrones.entity.EntityLaunchRamp;
 import io.github.duckysmacky.combatdrones.entity.EntityMissilePad;
 import io.github.duckysmacky.combatdrones.entity.EntityPilotBody;
 import io.github.duckysmacky.combatdrones.entity.EntityPlaneWreck;
-import io.github.duckysmacky.combatdrones.entity.EntityRampUnit;
+import io.github.duckysmacky.combatdrones.entity.EntityAircraft;
 import io.github.duckysmacky.combatdrones.entity.EntityRunway;
-import io.github.duckysmacky.combatdrones.entity.EntityRocket;
+import io.github.duckysmacky.combatdrones.entity.EntityProjectile;
 import io.github.duckysmacky.combatdrones.entity.EntityRocketArtillery;
 import io.github.duckysmacky.combatdrones.item.ItemBattery;
 import io.github.duckysmacky.combatdrones.item.ItemBomb;
 import io.github.duckysmacky.combatdrones.item.ItemCargoCrate;
-import io.github.duckysmacky.combatdrones.item.ItemDrone;
+import io.github.duckysmacky.combatdrones.item.ItemVehicle;
 import io.github.duckysmacky.combatdrones.item.ItemDroneRadar;
 import io.github.duckysmacky.combatdrones.item.ItemEmpBlast;
 import io.github.duckysmacky.combatdrones.item.ItemEmpGun;
@@ -42,9 +42,9 @@ import io.github.duckysmacky.combatdrones.item.ItemMissileTablet;
 import io.github.duckysmacky.combatdrones.item.ItemWithTooltip;
 import io.github.duckysmacky.combatdrones.type.AerialBombType;
 import io.github.duckysmacky.combatdrones.type.BatteryPack;
-import io.github.duckysmacky.combatdrones.type.BombType;
-import io.github.duckysmacky.combatdrones.type.DroneType;
-import io.github.duckysmacky.combatdrones.type.DroneTypes;
+import io.github.duckysmacky.combatdrones.type.DropBombType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
+import io.github.duckysmacky.combatdrones.type.VehicleTypes;
 import io.github.duckysmacky.combatdrones.type.FuelType;
 import io.github.duckysmacky.combatdrones.type.RocketType;
 import net.minecraft.creativetab.CreativeTabs;
@@ -91,7 +91,7 @@ public final class ModContent {
 
     /** Hand-flown, then ramp-launched drones in this order; types not listed go last in their group. */
     private static final List<String> DRONE_TAB_ORDER = Arrays.asList("racer_drone", "standard_drone", "recon_drone", "fiber_drone", "dji_drone",
-            "loitering_light", "loitering_heavy", "rocket_plane", "bullet_plane", "fighter_jet", "gunship", "stealth_bomber", "cargo_plane", "recon_uav", "cruise_missile");
+            "loitering_light", "loitering_heavy", "striker", "spitfire", "viper", "gunship", "stealth_bomber", "cargo_plane", "recon_uav", "cruise_missile");
 
     /**
      * Creative tab position: FPV gear (0+), hand-flown drones (100+), batteries and payloads (200+), ramp gear (400+),
@@ -108,16 +108,16 @@ public final class ModContent {
 
     private static int tabRank(ItemStack stack) {
         Item item = stack.getItem();
-        if (item instanceof ItemDrone) {
-            DroneType type = ((ItemDrone) item).getDroneType();
+        if (item instanceof ItemVehicle) {
+            VehicleType type = ((ItemVehicle) item).getVehicleType();
             int index = type == null ? -1 : DRONE_TAB_ORDER.indexOf(type.getId());
-            boolean handFlown = type != null && type.getCategory() == DroneType.Category.HAND_FLOWN;
+            boolean handFlown = type != null && type.getCategory() == VehicleType.Category.DRONE;
             return (handFlown ? 100 : 500) + (index < 0 ? 99 : index);
         }
         int[] bases = {0, 200, 400, 600, 650, 700};
         List<List<Item>> groups = Arrays.asList(
                 Arrays.asList(fpvRemote, fpvGoggles),
-                Arrays.asList(lightBattery, standardBattery, heavyBattery, fragGrenade, bombLight, bomb, bombHeavy),
+                Arrays.asList(lightBattery, standardBattery, heavyBattery, fragGrenade, bombLight, bombMedium, bombHeavy),
                 concat(Arrays.asList(launchRamp, lightRunway, heavyRunway, missionPlanner), fuels.values(), Arrays.asList(cargoCrate, missilePad, missileTablet, rocketArtillery)),
                 Arrays.asList(samLauncher),
                 Arrays.asList(rocket, rocketHeavy, rifleRounds, airMissile, flareCartridge, cannonShell, howitzerShell,
@@ -157,7 +157,7 @@ public final class ModContent {
     public static Item missionPlanner;
     public static Item fragGrenade;
     public static Item bombLight;
-    public static Item bomb;
+    public static Item bombMedium;
     public static Item bombHeavy;
     public static Item rocket;
     public static Item rocketHeavy;
@@ -205,9 +205,9 @@ public final class ModContent {
             fuels.put(fuel, register(event, named(new ItemFuel(fuel), fuel.itemName())));
         }
         fragGrenade = register(event, named(new ItemGrenade(), "frag_grenade").setMaxStackSize(16));
-        bombLight = register(event, named(new ItemBomb(BombType.LIGHT, 64), BombType.LIGHT.itemName()));
-        bomb = register(event, named(new ItemBomb(BombType.MEDIUM, 32), BombType.MEDIUM.itemName()));
-        bombHeavy = register(event, named(new ItemBomb(BombType.HEAVY, 16), BombType.HEAVY.itemName()));
+        bombLight = register(event, named(new ItemBomb(DropBombType.LIGHT, 64), DropBombType.LIGHT.itemName()));
+        bombMedium = register(event, named(new ItemBomb(DropBombType.MEDIUM, 32), DropBombType.MEDIUM.itemName()));
+        bombHeavy = register(event, named(new ItemBomb(DropBombType.HEAVY, 16), DropBombType.HEAVY.itemName()));
         rocket = register(event, named(new ItemWithTooltip("tooltip.combat_drones.drone.blast",
                 RocketType.LIGHT::getBlastPower), RocketType.LIGHT.itemName()));
         rocketHeavy = register(event, named(new ItemWithTooltip("tooltip.combat_drones.drone.blast",
@@ -233,8 +233,8 @@ public final class ModContent {
         samLauncher = register(event, named(new ItemSamLauncher(), "sam_launcher"));
         interceptorMissile = register(event, simpleItem("interceptor_missile").setMaxStackSize(16));
         // One placeable item per data-defined type; the registry name is the type ID
-        for (DroneType type : DroneTypes.all()) {
-            register(event, named(new ItemDrone(type.getId()), type.getId()));
+        for (VehicleType type : VehicleTypes.all()) {
+            register(event, named(new ItemVehicle(type.getId()), type.getId()));
         }
     }
 
@@ -254,9 +254,9 @@ public final class ModContent {
                 .tracker(160, 1, true)
                 .build());
         event.getRegistry().register(EntityEntryBuilder.create()
-                .entity(EntityRampUnit.class)
-                .id(new ResourceLocation(CombatDrones.MOD_ID, "ramp_unit"), 2)
-                .name(CombatDrones.MOD_ID + ".ramp_unit")
+                .entity(EntityAircraft.class)
+                .id(new ResourceLocation(CombatDrones.MOD_ID, "aircraft"), 2)
+                .name(CombatDrones.MOD_ID + ".aircraft")
                 .tracker(160, 1, false)
                 .build());
         // Static: the yaw it was placed with arrives in the spawn packet, nothing to stream afterwards
@@ -280,9 +280,9 @@ public final class ModContent {
                 .tracker(128, 3, false)
                 .build());
         event.getRegistry().register(EntityEntryBuilder.create()
-                .entity(EntityRocket.class)
-                .id(new ResourceLocation(CombatDrones.MOD_ID, "rocket"), 5)
-                .name(CombatDrones.MOD_ID + ".rocket")
+                .entity(EntityProjectile.class)
+                .id(new ResourceLocation(CombatDrones.MOD_ID, "projectile"), 5)
+                .name(CombatDrones.MOD_ID + ".projectile")
                 .tracker(160, 1, true)
                 .build());
         event.getRegistry().register(EntityEntryBuilder.create()
@@ -354,14 +354,14 @@ public final class ModContent {
                 .build());
     }
 
-    public static Item bombItem(BombType type) {
+    public static Item bombItem(DropBombType type) {
         switch (type) {
             case LIGHT:
                 return bombLight;
             case HEAVY:
                 return bombHeavy;
             default:
-                return bomb;
+                return bombMedium;
         }
     }
 

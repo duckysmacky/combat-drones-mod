@@ -1,7 +1,7 @@
 package io.github.duckysmacky.combatdrones.client;
 
 import io.github.duckysmacky.combatdrones.physics.SoundBands;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.SoundHandler;
 import net.minecraft.util.math.Vec3d;
@@ -28,7 +28,7 @@ abstract class EngineVoice {
     /** The terminal sound starts when a diving munition is this many ticks from impact. */
     private static final int TERMINAL_TICKS = 50;
 
-    private final DroneType.Sound sound;
+    private final VehicleType.Sound sound;
     private final String[] events;
     private final double[] untils;
     private final double range;
@@ -44,11 +44,11 @@ abstract class EngineVoice {
     private int ticks;
     private boolean done;
 
-    EngineVoice(DroneType type) {
+    EngineVoice(VehicleType type) {
         this(type.getSound(), type.getMotorSoundRange());
     }
 
-    EngineVoice(@Nullable DroneType.Sound sound, double range) {
+    EngineVoice(@Nullable VehicleType.Sound sound, double range) {
         this.sound = sound;
         events = sound == null ? new String[0] : sound.getEvents();
         untils = sound == null ? new double[0] : sound.getUntils();

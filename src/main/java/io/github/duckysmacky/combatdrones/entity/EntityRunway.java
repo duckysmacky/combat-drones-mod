@@ -3,7 +3,7 @@ package io.github.duckysmacky.combatdrones.entity;
 import io.github.duckysmacky.combatdrones.ModSounds;
 import io.github.duckysmacky.combatdrones.physics.Route;
 import io.github.duckysmacky.combatdrones.physics.RunwayOps;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.util.EnumFacing;
@@ -84,8 +84,8 @@ public class EntityRunway extends EntityLaunchRamp {
     /** Server: the plane rolls out from the tail and takes off; returns it, or null if empty. */
     @Nullable
     @Override
-    public EntityRampUnit launch() {
-        DroneType type = getUnitType();
+    public EntityAircraft launch() {
+        VehicleType type = getUnitType();
         if (type == null) {
             return null;
         }
@@ -93,7 +93,7 @@ public class EntityRunway extends EntityLaunchRamp {
         double seat = RunwayOps.seat(runway);
         double x = runway.pointX(seat, 0);
         double z = runway.pointZ(seat, 0);
-        EntityRampUnit unit = new EntityRampUnit(world, type, owner, getRoute(), getFuel(), getLoadout(), getUnitHealth(), x, runway.y, z, rotationYaw);
+        EntityAircraft unit = new EntityAircraft(world, type, owner, getRoute(), getFuel(), getLoadout(), getUnitHealth(), x, runway.y, z, rotationYaw);
         unit.startTakeoff(runway);
         world.spawnEntity(unit);
         clearUnit();
@@ -101,12 +101,12 @@ public class EntityRunway extends EntityLaunchRamp {
     }
 
     /** Takes {@code type} from {@code unitOwner}: free, theirs, and the right size. */
-    public boolean canTake(DroneType type, @Nullable UUID unitOwner) {
+    public boolean canTake(VehicleType type, @Nullable UUID unitOwner) {
         return !isDead && !isLoaded() && owner != null && owner.equals(unitOwner) && getKind().accepts(type);
     }
 
     /** Server: a plane that just stopped on it goes back on it, unlaunched, with what it had left. */
-    public void dock(DroneType type, EntityRampUnit unit) {
+    public void dock(VehicleType type, EntityAircraft unit) {
         putUnit(type, unit.getOwner(), unit.fuel, unit.getHealthFraction(), unit.getLoadout(), unit.getRoute());
         world.setEntityState(this, DOCKED_STATUS);
         world.playSound(null, posX, posY, posZ, ModSounds.UNIT_INSTALL, SoundCategory.NEUTRAL, 1.0F, 0.8F);

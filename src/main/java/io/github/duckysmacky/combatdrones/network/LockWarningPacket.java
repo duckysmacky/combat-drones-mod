@@ -2,7 +2,7 @@ package io.github.duckysmacky.combatdrones.network;
 
 import io.github.duckysmacky.combatdrones.client.ClientPacketHandlers;
 import io.github.duckysmacky.combatdrones.entity.LockOnCarrier;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.Entity;
 import net.minecraftforge.fml.common.FMLCommonHandler;
@@ -50,7 +50,7 @@ public class LockWarningPacket implements IMessage {
         this(locked, value, source);
         this.vehicleId = vehicle.getEntityId();
         this.launcherId = launcherId;
-        DroneType type = vehicle instanceof LockOnCarrier ? ((LockOnCarrier) vehicle).getDroneType() : null;
+        VehicleType type = vehicle instanceof LockOnCarrier ? ((LockOnCarrier) vehicle).getVehicleType() : null;
         this.vehicleType = type == null ? "" : type.getId();
     }
 

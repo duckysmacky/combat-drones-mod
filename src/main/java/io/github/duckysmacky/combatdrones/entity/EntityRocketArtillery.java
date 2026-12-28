@@ -3,7 +3,7 @@ package io.github.duckysmacky.combatdrones.entity;
 import io.github.duckysmacky.combatdrones.ModContent;
 import io.github.duckysmacky.combatdrones.ModSounds;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
-import io.github.duckysmacky.combatdrones.item.ItemDrone;
+import io.github.duckysmacky.combatdrones.item.ItemVehicle;
 import io.github.duckysmacky.combatdrones.item.ItemMissileTablet;
 import io.github.duckysmacky.combatdrones.item.ItemRocketArtillery;
 import io.github.duckysmacky.combatdrones.network.EffectPacket;
@@ -183,7 +183,7 @@ public class EntityRocketArtillery extends Entity implements ChunkAnchor.Holder,
             Feedback.done(this, ModSounds.DRONE_LINK, 0.8F);
             status(player, "message.combat_drones.artillery.linked");
         } else {
-            ItemHandlerHelper.giveItemToPlayer(player, ItemDrone.withHealth(ItemRocketArtillery.withRockets(new ItemStack(ModContent.rocketArtillery), getRockets()), getHealthFraction()));
+            ItemHandlerHelper.giveItemToPlayer(player, ItemVehicle.withHealth(ItemRocketArtillery.withRockets(new ItemStack(ModContent.rocketArtillery), getRockets()), getHealthFraction()));
             world.playSound(null, posX, posY, posZ, ModSounds.UNIT_REMOVE, SoundCategory.PLAYERS, 1.0F, 0.7F);
             setDead();
         }
@@ -306,11 +306,11 @@ public class EntityRocketArtillery extends Entity implements ChunkAnchor.Holder,
             return;
         }
         Vec3d velocity = new Vec3d(shot.x, shot.y, shot.z);
-        world.spawnEntity(new EntityRocket(world, this, owner, muzzle, velocity, EntityRocket.Kind.ARTILLERY, (float) ModConfig.artilleryBlastPower, 0)
+        world.spawnEntity(new EntityProjectile(world, this, owner, muzzle, velocity, EntityProjectile.Kind.ARTILLERY, (float) ModConfig.artilleryBlastPower, 0)
                 .home(null, 0, (int) shot.ticks + 200));
         splashTick = Math.max(splashTick, world.getTotalWorldTime() + (long) Math.ceil(shot.ticks));
         EffectPacket.stingerLaunch(world, muzzle, velocity.normalize());
-        world.playSound(null, muzzle.x, muzzle.y, muzzle.z, ModSounds.GUNSHIP_ROCKET, SoundCategory.PLAYERS, 6.0F, 0.6F + rand.nextFloat() * 0.15F);
+        world.playSound(null, muzzle.x, muzzle.y, muzzle.z, ModSounds.WEAPON_ROCKET, SoundCategory.PLAYERS, 6.0F, 0.6F + rand.nextFloat() * 0.15F);
     }
 
     /** What the linked tablet shows. */
@@ -376,7 +376,7 @@ public class EntityRocketArtillery extends Entity implements ChunkAnchor.Holder,
         setDead();
         EntityLivingBase blame = source.getTrueSource() instanceof EntityLivingBase ? (EntityLivingBase) source.getTrueSource() : null;
         float power = (float) Math.min(8, 2 + getRockets() * ModConfig.artilleryBlastPower * 0.25);
-        DroneExplosion.detonate((WorldServer) world, this, blame, posX, posY + 1, posZ, power);
+        VehicleExplosion.detonate((WorldServer) world, this, blame, posX, posY + 1, posZ, power);
         return true;
     }
 

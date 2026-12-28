@@ -5,12 +5,12 @@ import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.ModContent;
 import io.github.duckysmacky.combatdrones.ModSounds;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
-import io.github.duckysmacky.combatdrones.item.ItemDrone;
+import io.github.duckysmacky.combatdrones.item.ItemVehicle;
 import io.github.duckysmacky.combatdrones.item.ItemFuel;
 import io.github.duckysmacky.combatdrones.item.ItemMissileTablet;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import io.github.duckysmacky.combatdrones.type.FuelType;
-import io.github.duckysmacky.combatdrones.type.DroneTypes;
+import io.github.duckysmacky.combatdrones.type.VehicleTypes;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -69,9 +69,9 @@ public class EntityMissilePad extends EntityDamageablePlaceable {
     }
 
     @Nullable
-    public DroneType getMissileType() {
+    public VehicleType getMissileType() {
         String id = dataManager.get(MISSILE_TYPE);
-        return id.isEmpty() ? null : DroneTypes.get(id);
+        return id.isEmpty() ? null : VehicleTypes.get(id);
     }
 
     public boolean isLoaded() {
@@ -102,7 +102,7 @@ public class EntityMissilePad extends EntityDamageablePlaceable {
 
     private void setFuel(double value) {
         fuel = value;
-        DroneType type = getMissileType();
+        VehicleType type = getMissileType();
         dataManager.set(FUEL_FRACTION, type == null ? 0 : (float) Math.min(1, value / type.getBatteryOrFuelCapacity()));
     }
 
@@ -113,7 +113,7 @@ public class EntityMissilePad extends EntityDamageablePlaceable {
         }
         ItemStack stack = player.getHeldItem(hand);
         Item item = stack.getItem();
-        boolean handled = item instanceof ItemDrone || item instanceof ItemFuel || item == ModContent.missileTablet
+        boolean handled = item instanceof ItemVehicle || item instanceof ItemFuel || item == ModContent.missileTablet
                 || (stack.isEmpty() && player.isSneaking());
         if (!handled) {
             return false;
@@ -124,7 +124,7 @@ public class EntityMissilePad extends EntityDamageablePlaceable {
         }
         if (!isOwnedBy(player)) {
             refuse(player, "message.combat_drones.pad.not_owner");
-        } else if (item instanceof ItemDrone) {
+        } else if (item instanceof ItemVehicle) {
             load(player, stack);
         } else if (item instanceof ItemFuel) {
             refuel(player, stack);
@@ -142,8 +142,8 @@ public class EntityMissilePad extends EntityDamageablePlaceable {
     }
 
     private void load(EntityPlayer player, ItemStack stack) {
-        DroneType type = ((ItemDrone) stack.getItem()).getDroneType();
-        if (type == null || type.getCategory() != DroneType.Category.VERTICAL_STRIKE) {
+        VehicleType type = ((ItemVehicle) stack.getItem()).getVehicleType();
+        if (type == null || type.getCategory() != VehicleType.Category.MISSILE) {
             refuse(player, "message.combat_drones.pad.not_missile");
             return;
         }
@@ -152,7 +152,7 @@ public class EntityMissilePad extends EntityDamageablePlaceable {
             return;
         }
         dataManager.set(MISSILE_TYPE, type.getId());
-        setFuel(Math.min(ItemDrone.getFuel(stack), type.getBatteryOrFuelCapacity()));
+        setFuel(Math.min(ItemVehicle.getFuel(stack), type.getBatteryOrFuelCapacity()));
         if (!player.capabilities.isCreativeMode) {
             stack.shrink(1);
         }
@@ -162,7 +162,7 @@ public class EntityMissilePad extends EntityDamageablePlaceable {
 
     /** One item of the unit's own fuel fills the tank completely. */
     private void refuel(EntityPlayer player, ItemStack stack) {
-        DroneType type = getMissileType();
+        VehicleType type = getMissileType();
         if (type == null) {
             refuse(player, "message.combat_drones.pad.empty");
             return;
@@ -188,19 +188,19 @@ public class EntityMissilePad extends EntityDamageablePlaceable {
     /** Takes the missile off as its item (fuel kept on the item), emptying the pad. */
     @Override
     protected List<ItemStack> takeContents() {
-        DroneType type = getMissileType();
+        VehicleType type = getMissileType();
         if (type == null) {
             return Collections.emptyList();
         }
         Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(CombatDrones.MOD_ID, type.getId()));
-        ItemStack stack = item == null ? ItemStack.EMPTY : ItemDrone.withFuel(new ItemStack(item), fuel);
+        ItemStack stack = item == null ? ItemStack.EMPTY : ItemVehicle.withFuel(new ItemStack(item), fuel);
         clearMissile();
         return Collections.singletonList(stack);
     }
 
     /** Server: lights the missile up on the deck. The caller has checked owner, fuel, sky and the missile store. */
     public EntityCruiseMissile launch() {
-        DroneType type = getMissileType();
+        VehicleType type = getMissileType();
         EntityCruiseMissile missile = new EntityCruiseMissile(world, type, owner, getUniqueID(), fuel, posX, posY + DECK_HEIGHT, posZ, rotationYaw);
         world.spawnEntity(missile);
         clearMissile();

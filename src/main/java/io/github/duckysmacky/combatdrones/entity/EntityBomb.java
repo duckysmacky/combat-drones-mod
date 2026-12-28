@@ -2,7 +2,7 @@ package io.github.duckysmacky.combatdrones.entity;
 
 import io.github.duckysmacky.combatdrones.physics.BombBallistics;
 import io.github.duckysmacky.combatdrones.type.AerialBombType;
-import io.github.duckysmacky.combatdrones.type.BombType;
+import io.github.duckysmacky.combatdrones.type.DropBombType;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.MoverType;
@@ -22,7 +22,7 @@ import java.util.UUID;
  * A fuse makes sure it can never sit live on the ground forever.
  */
 public class EntityBomb extends Entity implements ChunkAnchor.Holder {
-    /** {@link BombType} ordinal, synced so clients render the right bomb. */
+    /** {@link DropBombType} ordinal, synced so clients render the right bomb. */
     private static final DataParameter<Integer> BOMB_TYPE = EntityDataManager.createKey(EntityBomb.class, DataSerializers.VARINT);
     /** {@link AerialBombType} ordinal for a bomber's bomb, -1 for a drone's. */
     private static final DataParameter<Integer> AERIAL_TYPE = EntityDataManager.createKey(EntityBomb.class, DataSerializers.VARINT);
@@ -46,7 +46,7 @@ public class EntityBomb extends Entity implements ChunkAnchor.Holder {
         setSize(0.3F, 0.3F);
     }
 
-    public EntityBomb(World world, BombType type, double x, double y, double z, double motionX, double motionY, double motionZ, @Nullable UUID owner,
+    public EntityBomb(World world, DropBombType type, double x, double y, double z, double motionX, double motionY, double motionZ, @Nullable UUID owner,
                       @Nullable Entity dropper) {
         this(world);
         this.dropper = dropper;
@@ -61,13 +61,13 @@ public class EntityBomb extends Entity implements ChunkAnchor.Holder {
     /** A bomber's bomb. */
     public EntityBomb(World world, AerialBombType type, double x, double y, double z, double motionX, double motionY, double motionZ,
                       @Nullable UUID owner, @Nullable Entity dropper) {
-        this(world, BombType.HEAVY, x, y, z, motionX, motionY, motionZ, owner, dropper);
+        this(world, DropBombType.HEAVY, x, y, z, motionX, motionY, motionZ, owner, dropper);
         dataManager.set(AERIAL_TYPE, type.ordinal());
     }
 
     @Override
     protected void entityInit() {
-        dataManager.register(BOMB_TYPE, BombType.MEDIUM.ordinal());
+        dataManager.register(BOMB_TYPE, DropBombType.MEDIUM.ordinal());
         dataManager.register(AERIAL_TYPE, -1);
     }
 
@@ -84,9 +84,9 @@ public class EntityBomb extends Entity implements ChunkAnchor.Holder {
         return aerial != null ? aerial.itemName() : getBombType().itemName();
     }
 
-    public BombType getBombType() {
-        BombType type = BombType.byIndex(dataManager.get(BOMB_TYPE));
-        return type != null ? type : BombType.MEDIUM;
+    public DropBombType getBombType() {
+        DropBombType type = DropBombType.byIndex(dataManager.get(BOMB_TYPE));
+        return type != null ? type : DropBombType.MEDIUM;
     }
 
     @Override
@@ -137,7 +137,7 @@ public class EntityBomb extends Entity implements ChunkAnchor.Holder {
         setDead();
         EntityLivingBase blame = owner != null ? world.getPlayerEntityByUUID(owner) : null;
         AerialBombType aerial = getAerialType();
-        DroneExplosion.detonate((WorldServer) world, this, blame, posX, posY, posZ,
+        VehicleExplosion.detonate((WorldServer) world, this, blame, posX, posY, posZ,
                 (float) (aerial != null ? aerial.getBlastPower() : getBombType().getBlastPower()));
     }
 
@@ -147,7 +147,7 @@ public class EntityBomb extends Entity implements ChunkAnchor.Holder {
             compound.setUniqueId("Owner", owner);
         }
         compound.setInteger("Age", age);
-        compound.setInteger("BombType", getBombType().ordinal());
+        compound.setInteger("DropBombType", getBombType().ordinal());
         compound.setInteger("AerialType", dataManager.get(AERIAL_TYPE));
     }
 
@@ -155,8 +155,8 @@ public class EntityBomb extends Entity implements ChunkAnchor.Holder {
     protected void readEntityFromNBT(NBTTagCompound compound) {
         owner = compound.hasUniqueId("Owner") ? compound.getUniqueId("Owner") : null;
         age = compound.getInteger("Age");
-        BombType type = compound.hasKey("BombType") ? BombType.byIndex(compound.getInteger("BombType")) : null;
-        dataManager.set(BOMB_TYPE, (type != null ? type : BombType.MEDIUM).ordinal());
+        DropBombType type = compound.hasKey("DropBombType") ? DropBombType.byIndex(compound.getInteger("DropBombType")) : null;
+        dataManager.set(BOMB_TYPE, (type != null ? type : DropBombType.MEDIUM).ordinal());
         dataManager.set(AERIAL_TYPE, compound.hasKey("AerialType") ? compound.getInteger("AerialType") : -1);
     }
 }

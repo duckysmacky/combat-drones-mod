@@ -80,7 +80,7 @@ public final class FiberServer {
         }
 
         DroneSettings settings() {
-            return ModConfig.droneSettings(drone.getDroneType());
+            return ModConfig.droneSettings(drone.getVehicleType());
         }
 
         /** Whether the fiber's {@code fiberSpares} protect it from this player. */

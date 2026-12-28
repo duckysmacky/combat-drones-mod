@@ -50,7 +50,7 @@ public class ItemSamLauncher extends ItemWithTooltip {
         if (!world.isRemote) {
             ItemStack stack = player.getHeldItem(hand);
             world.spawnEntity(new EntitySamLauncher(world, pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, player.rotationYaw, player.getUniqueID(),
-                    getMissiles(stack), ItemDrone.getHealth(stack)));
+                    getMissiles(stack), ItemVehicle.getHealth(stack)));
             world.playSound(null, pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, ModSounds.RAMP_PLACE, SoundCategory.PLAYERS, 0.8F, 0.9F);
             if (!player.capabilities.isCreativeMode) {
                 stack.shrink(1);
@@ -63,7 +63,7 @@ public class ItemSamLauncher extends ItemWithTooltip {
     @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
         Tooltips.addSummary(getTranslationKey(), tooltip);
-        Tooltips.addHealth(ItemDrone.getHealth(stack), tooltip);
+        Tooltips.addHealth(ItemVehicle.getHealth(stack), tooltip);
         Tooltips.addCount(tooltip, "tooltip.combat_drones.sam_launcher.missiles", getMissiles(stack), ModConfig.samCapacity);
         Tooltips.addDetails(getTranslationKey(), tooltip);
     }

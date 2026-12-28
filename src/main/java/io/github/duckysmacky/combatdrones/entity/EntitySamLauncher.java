@@ -3,7 +3,7 @@ package io.github.duckysmacky.combatdrones.entity;
 import io.github.duckysmacky.combatdrones.ModContent;
 import io.github.duckysmacky.combatdrones.ModSounds;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
-import io.github.duckysmacky.combatdrones.item.ItemDrone;
+import io.github.duckysmacky.combatdrones.item.ItemVehicle;
 import io.github.duckysmacky.combatdrones.item.ItemSamLauncher;
 import io.github.duckysmacky.combatdrones.network.EffectPacket;
 import io.github.duckysmacky.combatdrones.network.LockWarningPacket;
@@ -38,7 +38,7 @@ import java.util.UUID;
 
 /**
  * SAM Launcher: a placed launcher whose radar picks up flying vehicles in range and in sight, slews onto the nearest
- * one not already engaged, holds it for lockSeconds and fires a homing Interceptor Missile ({@link EntityRocket}).
+ * one not already engaged, holds it for lockSeconds and fires a homing Interceptor Missile ({@link EntityProjectile}).
  * Never targets players. Ground clutter hides anything flying lower than minAltitude above the ground under it, so
  * terrain-hugging is the counter. The placer owns it, for {@code [sam] spares}.
  *
@@ -76,7 +76,7 @@ public class EntitySamLauncher extends Entity implements Repairable {
     private int lockTicks;
     private int cooldown;
     private int empTicks;
-    private final List<EntityRocket> inFlight = new ArrayList<>();
+    private final List<EntityProjectile> inFlight = new ArrayList<>();
     @Nullable
     private EntityPlayerMP warned;
     private boolean warnedLocked;
@@ -210,7 +210,7 @@ public class EntitySamLauncher extends Entity implements Repairable {
     /** A flying vehicle the radar sees and the launcher may engage. */
     private boolean trackable(Entity entity) {
         if (!entity.isEntityAlive() || entity.world != world || !Emp.isVehicle(entity) || entity.onGround || isGoingDown(entity)
-                || EntityRampUnit.hasRadarStealth(entity) || Emp.spared(owner, Emp.ownerOf(entity), ModConfig.samSpares)) {
+                || EntityAircraft.hasRadarStealth(entity) || Emp.spared(owner, Emp.ownerOf(entity), ModConfig.samSpares)) {
             return false;
         }
         double distanceSq = entity.getDistanceSq(posX, posY + RADAR_HEIGHT, posZ);
@@ -227,13 +227,13 @@ public class EntitySamLauncher extends Entity implements Repairable {
     }
 
     private static boolean isGoingDown(Entity entity) {
-        return entity instanceof EntityRampUnit ? ((EntityRampUnit) entity).isShotDown()
+        return entity instanceof EntityAircraft ? ((EntityAircraft) entity).isShotDown()
                 : entity instanceof EntityHandFlownDrone && ((EntityHandFlownDrone) entity).isShotDown();
     }
 
     /** Something one of this launcher's missiles is already after. */
     private boolean engaged(Entity entity) {
-        for (EntityRocket missile : inFlight) {
+        for (EntityProjectile missile : inFlight) {
             if (missile.getTarget() == entity) {
                 return true;
             }
@@ -279,7 +279,7 @@ public class EntitySamLauncher extends Entity implements Repairable {
         double elevation = Math.toRadians(dataManager.get(ELEVATION));
         Vec3d direction = new Vec3d(-Math.sin(yaw) * Math.cos(elevation), Math.sin(elevation), Math.cos(yaw) * Math.cos(elevation));
         Vec3d muzzle = new Vec3d(posX, posY + POD_HEIGHT, posZ).add(direction.scale(1.2));
-        EntityRocket missile = new EntityRocket(world, this, owner, muzzle, direction.scale(ModConfig.samMissileSpeed), EntityRocket.Kind.INTERCEPTOR,
+        EntityProjectile missile = new EntityProjectile(world, this, owner, muzzle, direction.scale(ModConfig.samMissileSpeed), EntityProjectile.Kind.INTERCEPTOR,
                 (float) ModConfig.samBlastPower, (float) ModConfig.samDamage)
                 .home(target, ModConfig.samTurnDegreesPerTick, (int) Math.round(ModConfig.samFuelSeconds * 20));
         world.spawnEntity(missile);
@@ -349,7 +349,7 @@ public class EntitySamLauncher extends Entity implements Repairable {
                 player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.sam.loaded", getMissiles(), ModConfig.samCapacity), true);
             }
         } else if (player.isSneaking()) {
-            ItemHandlerHelper.giveItemToPlayer(player, ItemDrone.withHealth(ItemSamLauncher.withMissiles(new ItemStack(ModContent.samLauncher), getMissiles()), getHealth()));
+            ItemHandlerHelper.giveItemToPlayer(player, ItemVehicle.withHealth(ItemSamLauncher.withMissiles(new ItemStack(ModContent.samLauncher), getMissiles()), getHealth()));
             world.playSound(null, posX, posY, posZ, ModSounds.UNIT_REMOVE, SoundCategory.PLAYERS, 1.0F, 1.0F);
             setDead();
         } else {
@@ -386,7 +386,7 @@ public class EntitySamLauncher extends Entity implements Repairable {
         setDead();
         Entity blame = source.getTrueSource();
         // The missiles still in the pod cook off with it
-        DroneExplosion.detonate((WorldServer) world, this, blame instanceof EntityLivingBase ? (EntityLivingBase) blame : null,
+        VehicleExplosion.detonate((WorldServer) world, this, blame instanceof EntityLivingBase ? (EntityLivingBase) blame : null,
                 posX, posY + 1, posZ, 1.5F + 0.5F * getMissiles());
         return true;
     }

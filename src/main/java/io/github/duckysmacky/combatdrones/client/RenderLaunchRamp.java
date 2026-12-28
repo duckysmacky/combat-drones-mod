@@ -4,7 +4,7 @@ import io.github.duckysmacky.combatdrones.entity.Feedback;
 import io.github.duckysmacky.combatdrones.entity.EntityLaunchRamp;
 import io.github.duckysmacky.combatdrones.entity.EntityRunway;
 import io.github.duckysmacky.combatdrones.physics.RunwayOps;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.client.renderer.entity.RenderManager;
@@ -55,7 +55,7 @@ public class RenderLaunchRamp extends Render<EntityLaunchRamp> {
         float settle = Feedback.settle(ramp, ramp.handledAt, partialTicks); // just loaded, fuelled or armed
         GlStateManager.scale(1 + settle * 0.02F, 1 - settle * 0.05F, 1 + settle * 0.02F);
         EntityLaunchRamp.Kind kind = ramp.getKind();
-        DroneType unit = ramp.getUnitType();
+        VehicleType unit = ramp.getUnitType();
         if (ramp instanceof EntityRunway) {
             renderRunway((EntityRunway) ramp, kind, unit, partialTicks);
             GlStateManager.popMatrix();
@@ -74,7 +74,7 @@ public class RenderLaunchRamp extends Render<EntityLaunchRamp> {
             GlStateManager.rotate(-RAIL_ANGLE, 1, 0, 0); // nose up
             // Sit the model's belly on the carriage, whatever its size
             GlStateManager.translate(0, CARRIAGE_HEIGHT * PIXEL - GeoModels.bounds(GeoModels.nameFor(unit))[1], 0);
-            RenderRampUnit.renderStill(unit);
+            RenderAircraft.renderStill(unit);
         }
         GlStateManager.popMatrix();
         super.doRender(ramp, x, y, z, entityYaw, partialTicks);
@@ -84,7 +84,7 @@ public class RenderLaunchRamp extends Render<EntityLaunchRamp> {
      * The strip, lamps lit, and the parked plane on its seat. Just after a landing the plane taxis back to the seat
      * from where its roll-out stopped.
      */
-    private static void renderRunway(EntityRunway runway, EntityLaunchRamp.Kind kind, @Nullable DroneType unit, float partialTicks) {
+    private static void renderRunway(EntityRunway runway, EntityLaunchRamp.Kind kind, @Nullable VehicleType unit, float partialTicks) {
         GeoModels.reset(kind.getName());
         // Knocked out by an EMP: lamps and terminal dark until it comes back
         boolean powered = !runway.isEmpDisabled();
@@ -101,7 +101,7 @@ public class RenderLaunchRamp extends Render<EntityLaunchRamp> {
         double eased = taxi * taxi * (3 - 2 * taxi);
         double along = (length - 1) + (seat - (length - 1)) * eased;
         GlStateManager.translate(0, EntityRunway.DECK_HEIGHT - GeoModels.bounds(GeoModels.nameFor(unit))[1], -length / 2 + along);
-        RenderRampUnit.renderStill(unit);
+        RenderAircraft.renderStill(unit);
     }
 
     /** Ticks a landed plane takes to taxi back from the far end to its seat. */

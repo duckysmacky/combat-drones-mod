@@ -1,6 +1,6 @@
 package io.github.duckysmacky.combatdrones.client.hud;
 
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 
 /**
  * What a vehicle's camera feed looks like to whoever is flying or watching it: the OSD layout and the picture grade.
@@ -40,10 +40,10 @@ public enum Feed {
         this.shader = shader;
     }
 
-    public static Feed of(DroneType type) {
-        DroneType.ControlScheme scheme = type.getControlScheme();
+    public static Feed of(VehicleType type) {
+        VehicleType.ControlScheme scheme = type.getControlScheme();
         if (scheme == null) {
-            return type.getCategory() == DroneType.Category.HAND_FLOWN ? ANALOG : FLIGHT;
+            return type.getCategory() == VehicleType.Category.DRONE ? ANALOG : FLIGHT;
         }
         switch (scheme) {
             case FPV:
@@ -60,7 +60,7 @@ public enum Feed {
                 return MISSILE;
             default:
                 return type.isImpactDetonates() ? NOSECAM
-                        : type.stationOf(DroneType.WeaponType.AIR_MISSILE) >= 0 ? FIGHTER
+                        : type.stationOf(VehicleType.WeaponType.AIR_MISSILE) >= 0 ? FIGHTER
                         : type.hasDropBay() ? BOMBER : FLIGHT;
         }
     }

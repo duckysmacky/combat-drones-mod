@@ -1,9 +1,9 @@
 package io.github.duckysmacky.combatdrones.client;
 
 import io.github.duckysmacky.combatdrones.entity.EntityBomb;
-import io.github.duckysmacky.combatdrones.entity.EntityRocket;
+import io.github.duckysmacky.combatdrones.entity.EntityProjectile;
 import io.github.duckysmacky.combatdrones.type.AerialBombType;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.Vec3d;
 
@@ -21,7 +21,7 @@ final class ProjectileVoice extends EngineVoice {
     private final boolean falling;
 
     private ProjectileVoice(Entity projectile, String event, double range, double basePitch, boolean falling) {
-        super(DroneType.Sound.single(event), range);
+        super(VehicleType.Sound.single(event), range);
         this.projectile = projectile;
         this.basePitch = basePitch;
         this.falling = falling;
@@ -30,8 +30,8 @@ final class ProjectileVoice extends EngineVoice {
     /** The voice for a projectile, or null if it isn't one that makes a sound in flight. */
     @Nullable
     static ProjectileVoice of(Entity entity) {
-        if (entity instanceof EntityRocket) {
-            switch (((EntityRocket) entity).getKind()) {
+        if (entity instanceof EntityProjectile) {
+            switch (((EntityProjectile) entity).getKind()) {
                 case ROCKET:
                     return new ProjectileVoice(entity, "projectile.rocket", 96, 1.0, false);
                 case HEAVY_ROCKET:
@@ -73,7 +73,7 @@ final class ProjectileVoice extends EngineVoice {
     @Override
     boolean isRunning() {
         // A Stinger missile knocked out by an EMP has lost its motor
-        return !projectile.isDead && !(projectile instanceof EntityRocket && ((EntityRocket) projectile).isEmpDisabled());
+        return !projectile.isDead && !(projectile instanceof EntityProjectile && ((EntityProjectile) projectile).isEmpDisabled());
     }
 
     @Override

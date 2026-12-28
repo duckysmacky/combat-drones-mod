@@ -5,7 +5,7 @@ import io.github.duckysmacky.combatdrones.Fx;
 import io.github.duckysmacky.combatdrones.config.ModConfig;
 import io.github.duckysmacky.combatdrones.network.EffectPacket;
 import io.github.duckysmacky.combatdrones.physics.FieldContact;
-import io.github.duckysmacky.combatdrones.type.DroneType;
+import io.github.duckysmacky.combatdrones.type.VehicleType;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
@@ -76,8 +76,8 @@ public final class Emp {
                 shooters.add(entity.getUniqueID());
                 continue;
             }
-            if (entity instanceof EntityRocket) {
-                zapMissile((EntityRocket) entity, rules);
+            if (entity instanceof EntityProjectile) {
+                zapMissile((EntityProjectile) entity, rules);
                 continue;
             }
             if (entity instanceof EntitySamLauncher) {
@@ -98,15 +98,15 @@ public final class Emp {
                 launcher.empDisable(rules.disableTicks);
                 continue;
             }
-            boolean ramp = entity instanceof EntityRampUnit;
-            boolean fresh = !(ramp ? ((EntityRampUnit) entity).isEmpDisabled() : ((EntityHandFlownDrone) entity).isEmpDisabled());
-            DroneType type = ramp ? ((EntityRampUnit) entity).getDroneType() : ((EntityHandFlownDrone) entity).getDroneType();
-            boolean disable = rules.disable && type != null && ModConfig.isEmpedEnabled(type.getKind());
+            boolean ramp = entity instanceof EntityAircraft;
+            boolean fresh = !(ramp ? ((EntityAircraft) entity).isEmpDisabled() : ((EntityHandFlownDrone) entity).isEmpDisabled());
+            VehicleType type = ramp ? ((EntityAircraft) entity).getVehicleType() : ((EntityHandFlownDrone) entity).getVehicleType();
+            boolean disable = rules.disable && type != null && ModConfig.isEmpedEnabled(type.getCategory());
             if (!disable || fresh) {
                 EffectPacket.empZap(world, new Vec3d(entity.posX, entity.posY + entity.height / 2, entity.posZ), Math.max(entity.width, entity.height));
             }
-            if (entity instanceof EntityRampUnit) {
-                EntityRampUnit unit = (EntityRampUnit) entity;
+            if (entity instanceof EntityAircraft) {
+                EntityAircraft unit = (EntityAircraft) entity;
                 if (disable) {
                     unit.empDisable(rules.disableTicks);
                 } else {
@@ -123,15 +123,15 @@ public final class Emp {
         }
         // A shooter in the field: their Stinger missiles in flight go with them, wherever they are
         if (!shooters.isEmpty()) {
-            for (EntityRocket missile : world.getEntities(EntityRocket.class, entity -> ((EntityRocket) entity).getKind() == EntityRocket.Kind.STINGER && !entity.isDead
-                    && shooters.contains(((EntityRocket) entity).getOwner()))) {
+            for (EntityProjectile missile : world.getEntities(EntityProjectile.class, entity -> ((EntityProjectile) entity).getKind() == EntityProjectile.Kind.STINGER && !entity.isDead
+                    && shooters.contains(((EntityProjectile) entity).getOwner()))) {
                 zapMissile(missile, rules);
             }
         }
     }
 
     /** A Stinger missile the field (or its shooter's) reached: set off where it is, or knocked out for good. */
-    private static void zapMissile(EntityRocket missile, Rules rules) {
+    private static void zapMissile(EntityProjectile missile, Rules rules) {
         if (!rules.disable || !missile.isEmpDisabled()) {
             EffectPacket.empZap(missile.world, missile.getPositionVector(), 1.0F);
         }
@@ -143,13 +143,13 @@ public final class Emp {
     }
 
     private static boolean isAntiAirMissile(@Nullable Entity entity) {
-        return entity instanceof EntityRocket && ((EntityRocket) entity).getKind().isEmpVulnerable();
+        return entity instanceof EntityProjectile && ((EntityProjectile) entity).getKind().isEmpVulnerable();
     }
 
     /** Server: a vehicle gone to an EMP, already removed: a small blast, or with none, a wreck. */
     static void fizzle(Entity vehicle, @Nullable EntityLivingBase blame, float power) {
         if (power > 0) {
-            DroneExplosion.detonate((WorldServer) vehicle.world, vehicle, blame, vehicle.posX, vehicle.posY + vehicle.height / 2, vehicle.posZ, power);
+            VehicleExplosion.detonate((WorldServer) vehicle.world, vehicle, blame, vehicle.posX, vehicle.posY + vehicle.height / 2, vehicle.posZ, power);
         } else {
             DamageEffects.wreck(vehicle);
         }
@@ -168,7 +168,7 @@ public final class Emp {
 
     /** Something flying: a ramp unit or missile, or a hand-flown drone off the ground. */
     static boolean isVehicle(Entity entity) {
-        return entity instanceof EntityRampUnit || (entity instanceof EntityHandFlownDrone && !entity.onGround);
+        return entity instanceof EntityAircraft || (entity instanceof EntityHandFlownDrone && !entity.onGround);
     }
 
     @Nullable
@@ -176,8 +176,8 @@ public final class Emp {
         if (entity instanceof EntityLaunchRamp) {
             return ((EntityLaunchRamp) entity).getOwner();
         }
-        if (entity instanceof EntityRocket) {
-            return ((EntityRocket) entity).getOwner();
+        if (entity instanceof EntityProjectile) {
+            return ((EntityProjectile) entity).getOwner();
         }
         if (entity instanceof EntitySamLauncher) {
             return ((EntitySamLauncher) entity).getOwner();
@@ -188,7 +188,7 @@ public final class Emp {
         if (entity instanceof EntityPlayer) {
             return entity.getUniqueID();
         }
-        return entity instanceof EntityRampUnit ? ((EntityRampUnit) entity).getOwner() : ((EntityHandFlownDrone) entity).getOwner();
+        return entity instanceof EntityAircraft ? ((EntityAircraft) entity).getOwner() : ((EntityHandFlownDrone) entity).getOwner();
     }
 
     static boolean spared(@Nullable UUID fieldOwner, @Nullable UUID vehicleOwner, String spares) {

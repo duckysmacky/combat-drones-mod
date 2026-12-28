@@ -1,7 +1,7 @@
 package io.github.duckysmacky.combatdrones.network;
 
 import io.github.duckysmacky.combatdrones.CombatDrones;
-import io.github.duckysmacky.combatdrones.type.DroneTypes;
+import io.github.duckysmacky.combatdrones.type.VehicleTypes;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
@@ -48,7 +48,7 @@ public final class ModNetwork {
         CHANNEL.registerMessage(TabletActionPacket.Handler.class, TabletActionPacket.class, id++, Side.SERVER);
         CHANNEL.registerMessage(TabletStatusPacket.Handler.class, TabletStatusPacket.class, id++, Side.CLIENT);
         CHANNEL.registerMessage(GunnerInputPacket.Handler.class, GunnerInputPacket.class, id++, Side.SERVER);
-        CHANNEL.registerMessage(UnitModePacket.Handler.class, UnitModePacket.class, id++, Side.SERVER);
+        CHANNEL.registerMessage(AircraftModePacket.Handler.class, AircraftModePacket.class, id++, Side.SERVER);
         CHANNEL.registerMessage(LockWarningPacket.Handler.class, LockWarningPacket.class, id++, Side.CLIENT);
         CHANNEL.registerMessage(DetectorPacket.Handler.class, DetectorPacket.class, id++, Side.CLIENT);
         CHANNEL.registerMessage(LauncherInputPacket.Handler.class, LauncherInputPacket.class, id++, Side.SERVER);
@@ -61,14 +61,14 @@ public final class ModNetwork {
 
     /** After a config reload: everyone gets the new stats right away. */
     public static void syncTypesToAll() {
-        CHANNEL.sendToAll(new TypeSyncPacket(DroneTypes.all()));
+        CHANNEL.sendToAll(new TypeSyncPacket(VehicleTypes.all()));
     }
 
     /** Clients predict flight locally, so they need the server's (possibly overridden) stats, not their own files. */
     @SubscribeEvent
     public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.player instanceof EntityPlayerMP) {
-            CHANNEL.sendTo(new TypeSyncPacket(DroneTypes.all()), (EntityPlayerMP) event.player);
+            CHANNEL.sendTo(new TypeSyncPacket(VehicleTypes.all()), (EntityPlayerMP) event.player);
         }
     }
 }
