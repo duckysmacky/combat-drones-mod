@@ -542,13 +542,19 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
      * Clients choose the flight mode, so a modified client could ask for any of them; only the modes of this
      * drone's scheme are allowed (a DJI can't be flown in acro, an FPV quad can't use GPS velocity hold).
      */
+    public static HandFlownFlight.Mode clampMode(boolean dji, HandFlownFlight.Mode requested) {
+        if (dji == (requested == HandFlownFlight.Mode.GPS)) {
+            return requested;
+        }
+        return dji ? HandFlownFlight.Mode.GPS : HandFlownFlight.Mode.HOVER;
+    }
+
     private HandFlownFlight.Input restrictToScheme(HandFlownFlight.Input input) {
-        boolean dji = isDjiScheme();
-        if (dji == (input.mode == HandFlownFlight.Mode.GPS)) {
+        HandFlownFlight.Mode allowed = clampMode(isDjiScheme(), input.mode);
+        if (allowed == input.mode) {
             return input;
         }
-        HandFlownFlight.Mode fallback = dji ? HandFlownFlight.Mode.GPS : HandFlownFlight.Mode.HOVER;
-        return new HandFlownFlight.Input(input.throttle, input.vertical, input.pitch, input.roll, input.yaw, fallback, input.motorsOn);
+        return new HandFlownFlight.Input(input.throttle, input.vertical, input.pitch, input.roll, input.yaw, allowed, input.motorsOn);
     }
 
     /**
