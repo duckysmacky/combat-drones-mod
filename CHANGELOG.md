@@ -1,6 +1,20 @@
-# Changelog
+## v0.7.0
 
-All notable changes to Combat Drones, newest first.
+#### Added
+
+- **Viper**: a twin-engine strike fighter with a nose gun, lock-on air-to-air and SEAD missiles, an afterburner and countermeasure flares.
+- **Cargo Plane**: an unarmed freighter that carries Cargo Crates between Heavy Runways or drops them by parachute, by hand or along a route. A shot-down Cargo Plane leaves a wreck anyone can loot.
+- **Cargo Crates**: chest-sized containers you can fill, pick up with their contents and place elsewhere.
+- **Drone Radar**: a handheld map that scans for nearby aircraft and missiles. It shows vehicle headings and team colors; scroll to zoom and drag to pan. Low-flying planes and the Stealth Bomber stay off the map.
+- Planes can carry flares to distract homing missiles. Flares can also be deployed remotely from the Mission Planner.
+- Gunship and Recon UAV can switch between manual flight and their gunner or recon stations.
+
+#### Changed
+
+- The Mission Planner can be opened while flying.
+- Lock-on warnings stack when multiple threats target a vehicle.
+- Vehicle ammo can be loaded in bulk.
+- The Stealth Bomber is hidden from radar and homing missiles. It has a thruster boost and improved mode switching.
 
 ## v0.6.0
 
