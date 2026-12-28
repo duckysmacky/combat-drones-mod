@@ -102,7 +102,7 @@ public class ItemDrone extends Item {
         loadout.setAmmo(1, tag.getInteger(TAG_AMMO_SECONDARY));
         loadout.setAmmo(2, tag.getInteger(TAG_AMMO_TERTIARY));
         loadout.setAmmo(Loadout.FLARES, tag.getInteger(TAG_FLARES));
-        // Missing (older saves, from before rocket sizes) reads as 0: light rockets
+        // Missing reads as 0: light rockets
         loadout.setRocketKind(RocketType.byIndex(tag.getInteger(TAG_ROCKET_KIND)));
         loadout.setBombKind(AerialBombType.byIndex(tag.getInteger(TAG_BOMB_KIND)));
         return loadout;
@@ -221,7 +221,6 @@ public class ItemDrone extends Item {
     @Override
     public EnumActionResult onItemUse(EntityPlayer player, World world, BlockPos pos, EnumHand hand, EnumFacing facing, float hitX, float hitY, float hitZ) {
         DroneType type = getDroneType();
-        // Ramp-launched types are installed on a Launch Ramp instead (M5)
         if (type == null || type.getCategory() != DroneType.Category.HAND_FLOWN) {
             return EnumActionResult.PASS;
         }

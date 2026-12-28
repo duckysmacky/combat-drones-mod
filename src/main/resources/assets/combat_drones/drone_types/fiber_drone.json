@@ -27,7 +27,6 @@
       {"event": "engine.quad.far", "until": 1.0}
     ]
   },
-  "defaultBattery": "STANDARD",
   "controlScheme": "FPV",
   "payload": "GRENADE"
 }

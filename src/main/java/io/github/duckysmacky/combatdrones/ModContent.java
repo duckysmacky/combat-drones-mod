@@ -47,7 +47,6 @@ import io.github.duckysmacky.combatdrones.type.DroneType;
 import io.github.duckysmacky.combatdrones.type.DroneTypes;
 import io.github.duckysmacky.combatdrones.type.FuelType;
 import io.github.duckysmacky.combatdrones.type.RocketType;
-import net.minecraft.block.Block;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.init.SoundEvents;
 import net.minecraft.item.Item;
@@ -61,7 +60,6 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.registry.EntityEntry;
 import net.minecraftforge.fml.common.registry.EntityEntryBuilder;
-import net.minecraftforge.fml.common.registry.ForgeRegistries;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 
@@ -237,49 +235,6 @@ public final class ModContent {
         // One placeable item per data-defined type; the registry name is the type ID
         for (DroneType type : DroneTypes.all()) {
             register(event, named(new ItemDrone(type.getId()), type.getId()));
-        }
-    }
-
-    /**
-     * Retired blocks just disappear from old worlds: the Launch Ramp (now an entity) and the never functional Rearm
-     * Station.
-     */
-    @SubscribeEvent
-    public static void dropRetiredBlocks(RegistryEvent.MissingMappings<Block> event) {
-        for (RegistryEvent.MissingMappings.Mapping<Block> mapping : event.getAllMappings()) {
-            if (mapping.key.equals(new ResourceLocation(CombatDrones.MOD_ID, "launch_ramp"))
-                    || mapping.key.equals(new ResourceLocation(CombatDrones.MOD_ID, "rearm_station"))) {
-                mapping.ignore();
-            }
-        }
-    }
-
-    /**
-     * Renamed items carry over: the Missile Control Tablet was briefly the Strike Laptop (link and all), the Striker
-     * and Spitfire were the Strike and Attack Planes and before that the two Gunship Planes (fuel and ammo kept), the
-     * FPV drones were the three racers.
-     * Retired items (the Rearm Station, the Plane Ramp, the universal Fuel Can) just disappear.
-     */
-    private static final List<String> RETIRED_ITEMS = Arrays.asList("rearm_station", "plane_ramp", "fuel_can");
-
-    @SubscribeEvent
-    public static void remapRenamedItems(RegistryEvent.MissingMappings<Item> event) {
-        for (RegistryEvent.MissingMappings.Mapping<Item> mapping : event.getAllMappings()) {
-            if (RETIRED_ITEMS.contains(mapping.key.getPath()) && mapping.key.getNamespace().equals(CombatDrones.MOD_ID)) {
-                mapping.ignore();
-                continue;
-            }
-            if (mapping.key.equals(new ResourceLocation(CombatDrones.MOD_ID, "strike_laptop"))) {
-                mapping.remap(missileTablet);
-                continue;
-            }
-            String renamed = DroneTypes.migrateId(mapping.key.getPath());
-            if (mapping.key.getNamespace().equals(CombatDrones.MOD_ID) && !renamed.equals(mapping.key.getPath())) {
-                Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(CombatDrones.MOD_ID, renamed));
-                if (item != null) {
-                    mapping.remap(item);
-                }
-            }
         }
     }
 

@@ -43,10 +43,6 @@ public final class ModeSwitch {
         return ticksRemaining;
     }
 
-    public int getTotalTicks() {
-        return totalTicks;
-    }
-
     public double getSavedPrimarySpeed() {
         return savedPrimarySpeed;
     }

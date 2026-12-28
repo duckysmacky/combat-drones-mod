@@ -53,48 +53,6 @@ import java.util.Map;
  */
 public final class ModConfig {
     public static final String FILE_NAME = CombatDrones.MOD_ID + ".toml";
-    /** Keys from older versions, removed from existing files so they don't look like live settings. */
-    private static final String[] RETIRED_KEYS = {"general.bombBlastPower", "missiles.missilePreparingSeconds", "missiles.inboundDelaySeconds",
-            "drones.gunship_rocket", "drones.gunship_gun", "drones.strike_plane", "drones.attack_plane", "weapons.rocketBlastPower",
-            // The racers were renamed and retuned: old tables are dropped, not carried over
-            "drones.racer_micro", "drones.racer_standard", "drones.racer_longrange",
-            // Recon settings moved to [uav]
-            "general.detectionSweepRadius", "general.detectionDecaySeconds", "general.activeLockRange", "general.lockConeDegrees",
-            "general.activeLockHoldTicks", "general.activeLockDurationSeconds", "general.reconIntelForAllies", "general.activeLockForAllies",
-            "general.alwaysShowActiveLock",
-            // Moved back to [general] (value carried over, see MOVED_KEYS)
-            "uav.ignoredTeams",
-            // Moved to the drones' own tables: shrapnel values carried over; the grenade bonus default changed (2.5 -> 3), so
-            // not that one
-            "general.grenadeBlastBonus", "general.racerShrapnelDamage", "general.grenadeShrapnelDamage", "general.shrapnelRadius",
-            // Short-lived during the drone rework: a shared [drone] table and lock-on stats in [drones.<id>]
-            "drone", "drones.recon_uav.lockOnHoldSeconds", "drones.recon_uav.lockOnDurationSeconds",
-            "drones.recon_drone.lockOnHoldSeconds", "drones.recon_drone.lockOnDurationSeconds",
-            // Renamed (values carried over, see MOVED_KEYS)
-            "missiles.missileIgnitionSeconds", "missiles.missileLiftoffSeconds", "missiles.missileSlowClimbSeconds",
-            "missiles.missileFastClimbSeconds", "missiles.missileLiftoffSpeed", "missiles.missileSlowClimbSpeed", "missiles.missileFastClimbSpeed",
-            "missiles.missileSteerRateDegrees", "missiles.missileBoostMultiplier", "missiles.missileShrapnelDamage",
-            "missiles.missileShrapnelRadius", "emp_station.fizzlePower", "emp_blast.fizzlePower"};
-    /** Keys moved to another table: {old, new}. An old value is carried over unless the new key is already set. */
-    private static final String[][] MOVED_KEYS = {{"uav.ignoredTeams", "general.ignoredTeams"},
-            {"general.racerShrapnelDamage", "racer_drone.shrapnelDamage"}, {"general.racerShrapnelDamage", "standard_drone.shrapnelDamage"},
-            {"general.racerShrapnelDamage", "recon_drone.shrapnelDamage"}, {"general.shrapnelRadius", "racer_drone.shrapnelRadius"},
-            {"general.shrapnelRadius", "standard_drone.shrapnelRadius"}, {"general.shrapnelRadius", "recon_drone.shrapnelRadius"},
-            {"general.grenadeShrapnelDamage", "standard_drone.grenadeShrapnelDamage"},
-            // Renamed: [missiles] lost its redundant prefix, the EMP blast keys say what they are
-            {"missiles.missileIgnitionSeconds", "missiles.ignitionSeconds"},
-            {"missiles.missileLiftoffSeconds", "missiles.liftoffSeconds"},
-            {"missiles.missileSlowClimbSeconds", "missiles.slowClimbSeconds"},
-            {"missiles.missileFastClimbSeconds", "missiles.fastClimbSeconds"},
-            {"missiles.missileLiftoffSpeed", "missiles.liftoffSpeed"},
-            {"missiles.missileSlowClimbSpeed", "missiles.slowClimbSpeed"},
-            {"missiles.missileFastClimbSpeed", "missiles.fastClimbSpeed"},
-            {"missiles.missileSteerRateDegrees", "missiles.steerRateDegrees"},
-            {"missiles.missileBoostMultiplier", "missiles.boostMultiplier"},
-            {"missiles.missileShrapnelDamage", "missiles.shrapnelDamage"},
-            {"missiles.missileShrapnelRadius", "missiles.shrapnelRadius"},
-            {"emp_station.fizzlePower", "emp_station.destroyBlastPower"}, {"emp_station.fizzlePower", "state.emped.crashBlastPower"},
-            {"emp_blast.fizzlePower", "emp_blast.destroyBlastPower"}};
 
     // [general]
     public static boolean blockDamageEnabled = true;
@@ -549,20 +507,6 @@ public final class ModConfig {
         try (CommentedFileConfig config = open(file)) {
             config.load();
             Defaults defaults = new Defaults(config);
-            for (String[] moved : MOVED_KEYS) {
-                if (config.contains(moved[0]) && !config.contains(moved[1])) {
-                    config.set(moved[1], config.get(moved[0]));
-                    config.setComment(moved[1], config.getComment(moved[0]));
-                    defaults.changed = true;
-                }
-            }
-            // First, so retired drone tables aren't reported as unknown types
-            for (String retired : RETIRED_KEYS) {
-                if (config.contains(retired)) {
-                    config.remove(retired);
-                    defaults.changed = true;
-                }
-            }
 
             blockDamageEnabled = defaults.get("general.blockDamageEnabled", blockDamageEnabled, "Whether drone and munition explosions break blocks.");
             maxWaypointsPerRoute = (int) defaults.number("general.maxWaypointsPerRoute", maxWaypointsPerRoute, 1, 64,
@@ -1227,14 +1171,10 @@ public final class ModConfig {
 
     /**
      * Whether a stored value should follow the (possibly new) default: yes if it still equals the default recorded
-     * when it was written, i.e. nobody edited it. Files written before defaults were recorded have no record; for
-     * those, {@code legacyFollows} decides (generated stat tables yes, hand-set options no).
+     * when it was written, i.e. nobody edited it.
      */
-    static boolean followsDefault(Object stored, @Nullable String recordedDefault, boolean legacyFollows) {
-        if (recordedDefault == null) {
-            return legacyFollows;
-        }
-        return sameValue(stored, recordedDefault);
+    static boolean followsDefault(Object stored, @Nullable String recordedDefault) {
+        return recordedDefault != null && sameValue(stored, recordedDefault);
     }
 
     static boolean sameValue(Object stored, String text) {
@@ -1278,13 +1218,13 @@ public final class ModConfig {
         }
 
         boolean get(String path, boolean fallback, String description) {
-            return (Boolean) track(path, fallback, description, Boolean.class, false);
+            return (Boolean) track(path, fallback, description, Boolean.class);
         }
 
         /** A list of strings, kept unmodifiable; anything else in the list resets it to the default. */
         @SuppressWarnings("unchecked")
         List<String> list(String path, List<String> fallback, String description) {
-            List<Object> value = (List<Object>) track(path, fallback, description, List.class, false);
+            List<Object> value = (List<Object>) track(path, fallback, description, List.class);
             for (Object element : value) {
                 if (!(element instanceof String)) {
                     CombatDrones.logger.error("{} in {} must list only strings, using {}", path, FILE_NAME, fallback);
@@ -1296,7 +1236,7 @@ public final class ModConfig {
 
         /** One of {@code allowed} (case-insensitive, returned lower case); anything else falls back. */
         String choice(String path, String fallback, String[] allowed, String description) {
-            String value = (String) track(path, fallback, description, String.class, false);
+            String value = (String) track(path, fallback, description, String.class);
             for (String option : allowed) {
                 if (option.equalsIgnoreCase(value)) {
                     return option;
@@ -1307,8 +1247,7 @@ public final class ModConfig {
         }
 
         double number(String path, double fallback, double min, double max, @Nullable String description) {
-            // Option knobs carry a description; tables of generated numbers (batteries, bombs) don't
-            double number = ((Number) track(path, fallback, description, Number.class, description == null)).doubleValue();
+            double number = ((Number) track(path, fallback, description, Number.class)).doubleValue();
             if (number >= min && number <= max) {
                 return number;
             }
@@ -1319,15 +1258,15 @@ public final class ModConfig {
         Number stat(String path, Number fallback) {
             // Float fields would otherwise be written as e.g. 1.600000023841858
             Number clean = fallback instanceof Float ? Double.valueOf(fallback.toString()) : fallback;
-            return (Number) track(path, clean, null, Number.class, true);
+            return (Number) track(path, clean, null, Number.class);
         }
 
-        private Object track(String path, Object fallback, @Nullable String description, Class<?> type, boolean legacyFollows) {
+        private Object track(String path, Object fallback, @Nullable String description, Class<?> type) {
             Object value = config.get(path);
             boolean valid = type.isInstance(value);
             String recorded = recordedDefault(config.getComment(path));
             String comment = (description == null ? "" : description + " ") + DEFAULT_MARK + fallback;
-            if (valid && !followsDefault(value, recorded, legacyFollows)) {
+            if (valid && !followsDefault(value, recorded)) {
                 setComment(path, comment);
                 return value;
             }

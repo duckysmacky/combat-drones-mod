@@ -23,21 +23,20 @@ class ModConfigTest {
     @Test
     void untouchedValuesFollowNewDefaults() {
         // Stored 0.9 was written when the default was 0.9: follow the new default
-        assertTrue(ModConfig.followsDefault(0.9, "0.9", false));
+        assertTrue(ModConfig.followsDefault(0.9, "0.9"));
         // Integer vs double formatting doesn't matter
-        assertTrue(ModConfig.followsDefault(4, "4.0", false));
+        assertTrue(ModConfig.followsDefault(4, "4.0"));
     }
 
     @Test
     void editedValuesAreKept() {
-        assertFalse(ModConfig.followsDefault(1.2, "0.9", true));
-        assertFalse(ModConfig.followsDefault(true, "false", true));
+        assertFalse(ModConfig.followsDefault(1.2, "0.9"));
+        assertFalse(ModConfig.followsDefault(true, "false"));
     }
 
     @Test
-    void legacyEntriesDependOnTheirKind() {
-        assertTrue(ModConfig.followsDefault(1, null, true));
-        assertFalse(ModConfig.followsDefault(1, null, false));
+    void entriesWithoutRecordedDefaultAreKept() {
+        assertFalse(ModConfig.followsDefault(1, null));
     }
 
     @Test

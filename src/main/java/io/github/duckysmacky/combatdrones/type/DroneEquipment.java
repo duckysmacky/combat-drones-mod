@@ -37,11 +37,8 @@ public final class DroneEquipment {
             return new DroneEquipment(null, 0, 0, null);
         }
         BatteryPack battery = tag.hasKey("Battery") ? BatteryPack.byIndex(tag.getInteger("Battery")) : null;
-        // "Grenades" was the M2/M3 key, before bombs shared the slot
-        int count = tag.hasKey("Payload") ? tag.getInteger("Payload") : tag.getInteger("Grenades");
-        // Bombs loaded before bomb sizes existed were the medium ones
-        BombType bomb = tag.hasKey("PayloadBomb") ? BombType.byIndex(tag.getInteger("PayloadBomb")) : BombType.MEDIUM;
-        // A type can lose its slot (the Long-Range Racer became the payload-free Recon Drone)
+        int count = tag.getInteger("Payload");
+        BombType bomb = tag.hasKey("PayloadBomb") ? BombType.byIndex(tag.getInteger("PayloadBomb")) : null;
         int capacity = type == null ? 0xFF : payloadCapacity(type, bomb);
         return new DroneEquipment(battery, tag.getDouble("Charge"), Math.max(0, Math.min(count, capacity)), bomb);
     }

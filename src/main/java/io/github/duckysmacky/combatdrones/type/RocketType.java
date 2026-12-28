@@ -62,7 +62,7 @@ public enum RocketType {
         return bayCapacity / Math.max(1, bayUnits);
     }
 
-    /** Safe decode for synced/saved ordinals; LIGHT for anything unknown (also what older saves without a kind held). */
+    /** Safe decode for synced/saved ordinals; LIGHT for anything unknown. */
     public static RocketType byIndex(int index) {
         RocketType[] types = values();
         return index >= 0 && index < types.length ? types[index] : LIGHT;

@@ -57,7 +57,6 @@ import java.util.UUID;
 public class EntityLaunchRamp extends EntityDamageablePlaceable implements ChunkAnchor.Holder, CargoHolder {
     /** Which ramp it is. The rail geometry scales with the length (the 4-block original is scale 1). */
     public enum Kind {
-        // Ramps placed before the split default to MUNITION (ordinal 0); ordinal 1 was the retired Plane Ramp
         MUNITION("launch_ramp", 3, 1, 1.6F, 1.7F),
         LIGHT_RUNWAY("light_runway", 6, 2, 2.0F, 1.0F),
         HEAVY_RUNWAY("heavy_runway", 10, 3, 3.0F, 1.0F);
@@ -690,7 +689,7 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
     protected void readEntityFromNBT(NBTTagCompound compound) {
         super.readEntityFromNBT(compound);
         dataManager.set(KIND, compound.getInteger("Kind"));
-        dataManager.set(UNIT_TYPE, DroneTypes.migrateId(compound.getString("Unit")));
+        dataManager.set(UNIT_TYPE, compound.getString("Unit"));
         owner = compound.hasUniqueId("Owner") ? compound.getUniqueId("Owner") : null;
         setFuel(compound.getDouble("Fuel"));
         setUnitHealth(compound.hasKey("UnitHealth") ? compound.getFloat("UnitHealth") : 1);
@@ -700,8 +699,5 @@ public class EntityLaunchRamp extends EntityDamageablePlaceable implements Chunk
         linked = compound.getBoolean("Linked");
         empTicks = compound.getInteger("EmpTicks");
         dataManager.set(EMP_DISABLED, empTicks > 0);
-        if (getClass() == EntityLaunchRamp.class && getKind() != Kind.MUNITION) {
-            setDead(); // a retired Plane Ramp: gone, unit and all
-        }
     }
 }

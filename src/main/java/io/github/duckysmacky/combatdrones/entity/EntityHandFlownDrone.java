@@ -1304,7 +1304,7 @@ public class EntityHandFlownDrone extends Entity implements ChunkAnchor.Holder, 
 
     @Override
     protected void readEntityFromNBT(NBTTagCompound compound) {
-        dataManager.set(TYPE_ID, DroneTypes.migrateId(compound.getString("Type")));
+        dataManager.set(TYPE_ID, compound.getString("Type"));
         lockCharges.read(compound);
         empTicks = compound.getInteger("EmpTicks");
         setState(compound.getBoolean("ShotDown") ? VehicleState.SHOT_DOWN : empTicks > 0 ? VehicleState.EMPED : VehicleState.FLYING);

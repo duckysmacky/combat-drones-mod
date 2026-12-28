@@ -400,11 +400,6 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
         return isModeSwitching() && dataManager.get(MODE_SWITCH_TARGET);
     }
 
-    /** Gunship alias for {@link #isSwitchingToSecondary()}. */
-    public boolean isSwitchingToGunnery() {
-        return isSwitchingToSecondary();
-    }
-
     /** Dual-mode aircraft: 0..1 progress of the current mode switch (0 when idle). */
     public float getModeSwitchProgress(float partialTicks) {
         return ModeSwitch.progress(dataManager.get(MODE_SWITCH_READY_TICK), dataManager.get(MODE_SWITCH_LENGTH),
@@ -767,11 +762,6 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
             takingOff = false;
             climbingOut = true;
         }
-    }
-
-    /** On the ground at the start of its takeoff run. */
-    public boolean isTakingOff() {
-        return takingOff;
     }
 
     /** Where Return lands: the runway the route names, else the one it took off from. Null if it has neither. */
@@ -1823,7 +1813,7 @@ public class EntityRampUnit extends Entity implements ChunkAnchor.Holder, LockOn
 
     @Override
     protected void readEntityFromNBT(NBTTagCompound compound) {
-        dataManager.set(TYPE_ID, DroneTypes.migrateId(compound.getString("Type")));
+        dataManager.set(TYPE_ID, compound.getString("Type"));
         empTicks = compound.getInteger("EmpTicks");
         setState(compound.getBoolean("ShotDown") ? VehicleState.SHOT_DOWN : empTicks > 0 ? VehicleState.EMPED : VehicleState.FLYING);
         flight.velocity.set(compound.getDouble("VelocityX"), compound.getDouble("VelocityY"), compound.getDouble("VelocityZ"));

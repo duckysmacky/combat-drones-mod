@@ -86,8 +86,6 @@ public final class DroneType {
     private double signalRange;
     /** Hand-flown only: blocks of glass fiber on the spool. Above 0 it flies over the fiber instead of a radio link. */
     private double fiberLength;
-    /** Hand-flown only: the pack size this airframe is designed around (shown in its tooltip). */
-    private BatteryPack defaultBattery;
     /** Blocks from which the motor can be heard. Drones are meant to be loud: hearing one is the counterplay. */
     private double motorSoundRange = 64;
     /** Collision box (blocks): the fuselage core, not the wingtips. What gets hit, so it's a balance stat too. */
@@ -233,7 +231,6 @@ public final class DroneType {
         require(hitboxHeight >= 0.1 && hitboxHeight <= 8, "'hitboxHeight' must be in 0.1..8");
         if (category == Category.HAND_FLOWN) {
             require(signalRange > 0 || fiberLength > 0, "hand-flown types need 'signalRange' or 'fiberLength' > 0");
-            require(defaultBattery != null, "hand-flown types need a valid 'defaultBattery' (LIGHT, STANDARD or HEAVY)");
             require(controlScheme != null && controlScheme.isHandFlown(), "hand-flown types need 'controlScheme' FPV or DJI");
             require(payloadCapacity == 0 || payload != null, "hand-flown types with payload slots need 'payload' GRENADE or BOMB");
         } else if (category == Category.RAMP_AUTOPILOT) {
@@ -320,10 +317,6 @@ public final class DroneType {
 
     public boolean isFiberOptic() {
         return fiberLength > 0;
-    }
-
-    public BatteryPack getDefaultBattery() {
-        return defaultBattery;
     }
 
     public double getMotorSoundRange() {

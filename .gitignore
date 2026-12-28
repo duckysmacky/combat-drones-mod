@@ -17,6 +17,7 @@ wiki/
 .gradle/
 build/
 run/
+logs/
 !gradle/wrapper/gradle-wrapper.jar
 
 # IDE

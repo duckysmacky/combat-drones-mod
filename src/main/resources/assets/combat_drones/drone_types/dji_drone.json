@@ -27,7 +27,6 @@
       {"event": "engine.dji.far", "until": 1.0}
     ]
   },
-  "defaultBattery": "STANDARD",
   "controlScheme": "DJI",
   "payload": "BOMB"
 }

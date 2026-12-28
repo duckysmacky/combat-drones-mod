@@ -27,6 +27,5 @@
       {"event": "engine.micro.far", "until": 1.0}
     ]
   },
-  "defaultBattery": "LIGHT",
   "controlScheme": "FPV"
 }

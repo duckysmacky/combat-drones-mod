@@ -211,11 +211,6 @@ public final class RemoteController {
         return isGunship() && unit != null && !unit.isSecondaryMode() && !unit.isModeSwitching();
     }
 
-    /** Switching between Flight mode and Gunner mode on a Gunship. */
-    public static boolean isGunshipSwitching() {
-        return isGunship() && unit != null && unit.isModeSwitching();
-    }
-
     /** In a gunship's Gunner mode: the autopilot orbits, the camera aims the weapons. */
     public static boolean isGunner() {
         return isGunship() && unit != null && unit.isSecondaryMode() && !unit.isModeSwitching();

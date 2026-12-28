@@ -4,8 +4,8 @@ import javax.vecmath.Vector3d;
 
 /**
  * Kinematic fixed-wing model for ramp-launched units (loitering munitions, gunship planes, recon UAV), in Minecraft
- * units (blocks, ticks) with no Minecraft dependency. Controlled through target bank/pitch and throttle, which the
- * route autopilot sets now and a manual pilot will set in M6. Angles use Minecraft conventions: heading is vanilla
+ * units (blocks, ticks) with no Minecraft dependency. Controlled through target bank/pitch and throttle, set by either
+ * the route autopilot or a manual pilot. Angles use Minecraft conventions: heading is vanilla
  * yaw (0 = +Z, grows clockwise), pitch is positive nose-down, bank is positive right-wing-down.
  */
 public final class FixedWingFlight {
