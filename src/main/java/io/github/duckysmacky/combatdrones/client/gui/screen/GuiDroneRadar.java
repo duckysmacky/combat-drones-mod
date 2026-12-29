@@ -3,6 +3,7 @@ package io.github.duckysmacky.combatdrones.client.gui.screen;
 
 import io.github.duckysmacky.combatdrones.client.gui.map.PlannerTerrainMap;
 import io.github.duckysmacky.combatdrones.client.gui.map.MapViewport;
+import io.github.duckysmacky.combatdrones.client.gui.map.MapIcons;
 import io.github.duckysmacky.combatdrones.client.render.model.GeoModels;
 import io.github.duckysmacky.combatdrones.client.gui.hud.Ui;
 import io.github.duckysmacky.combatdrones.client.gui.hud.UiSounds;
@@ -94,7 +95,7 @@ public final class GuiDroneRadar extends GuiScreen {
                     drawContact(contact, x, y);
                 }
             }
-            Ui.brackets(viewport.screenX(scan.x, midX, scale), viewport.screenY(scan.z, midY, scale), 4, 4, 2, Ui.TEXT);
+            MapIcons.playerHead(mc.player, viewport.screenX(scan.x, midX, scale), viewport.screenY(scan.z, midY, scale));
         } finally {
             Ui.endClip();
         }
@@ -123,8 +124,7 @@ public final class GuiDroneRadar extends GuiScreen {
     private void drawContact(Contact contact, int x, int y) {
         VehicleType type = VehicleTypes.get(contact.model);
         String model = type == null ? contact.model : GeoModels.nameFor(type);
-        Ui.brackets(x, y, 11, 11, 4, color(contact.affiliation));
-        GeoModels.renderTopDown(model, x, y, contact.heading, ICON_SIZE);
+        MapIcons.vehicle(model, x, y, contact.heading, ICON_SIZE, contact.affiliation);
     }
 
     private void drawLegend(int left, int y, int width) {
@@ -133,16 +133,8 @@ public final class GuiDroneRadar extends GuiScreen {
             String label = I18n.format("gui.combat_drones.radar." + affiliation.name().toLowerCase(Locale.ROOT));
             int center = left + width * (2 * affiliation.ordinal() + 1) / (2 * affiliations.length);
             int x = center - (fontRenderer.getStringWidth(label) + 10) / 2;
-            Ui.block(x, y + 2, x + 5, y + 7, color(affiliation));
+            Ui.block(x, y + 2, x + 5, y + 7, MapIcons.color(affiliation));
             fontRenderer.drawStringWithShadow(label, x + 10, y, Ui.TEXT);
-        }
-    }
-
-    private static int color(Affiliation affiliation) {
-        switch (affiliation) {
-            case OWN: return Ui.FRIENDLY;
-            case TEAM: return Ui.OK;
-            default: return Ui.DANGER;
         }
     }
 

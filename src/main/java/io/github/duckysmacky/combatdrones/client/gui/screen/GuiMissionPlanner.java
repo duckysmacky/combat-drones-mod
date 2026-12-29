@@ -3,6 +3,7 @@ package io.github.duckysmacky.combatdrones.client.gui.screen;
 
 import io.github.duckysmacky.combatdrones.client.cache.ClientIntel;
 import io.github.duckysmacky.combatdrones.client.gui.map.LineClip;
+import io.github.duckysmacky.combatdrones.client.gui.map.MapIcons;
 import io.github.duckysmacky.combatdrones.client.gui.map.MapViewport;
 import io.github.duckysmacky.combatdrones.client.gui.map.PlannerTerrainMap;
 import io.github.duckysmacky.combatdrones.client.input.RemoteController;
@@ -22,6 +23,7 @@ import io.github.duckysmacky.combatdrones.common.network.toclient.IntelPacket;
 import io.github.duckysmacky.combatdrones.common.network.ModNetwork;
 import io.github.duckysmacky.combatdrones.common.network.toserver.PlannerMarkPacket;
 import io.github.duckysmacky.combatdrones.common.network.toclient.PlannerOpenPacket;
+import io.github.duckysmacky.combatdrones.common.network.toclient.RadarScanPacket.Affiliation;
 import io.github.duckysmacky.combatdrones.common.network.toserver.PlannerRequestPacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.PlannerSubmitPacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.RemoteRequestPacket;
@@ -81,7 +83,10 @@ public class GuiMissionPlanner extends GuiScreen {
     private static final int SCALE_BAR_PIXELS = 60;
     private static final int[] SCALE_BAR_BLOCKS = {5, 10, 20, 50, 100, 200, 500, 1000, 2000};
     /** Map icon size of an airborne unit, GUI pixels along its longest side. */
-    private static final float UNIT_ICON_SIZE = 18;
+    private static final int UNIT_ICON_SIZE = 18;
+    /** Smaller for a grounded unit, so its ramp or runway shows round it. */
+    private static final int PARKED_ICON_SIZE = 12;
+    private static final int RUNWAY_PICK_SLACK_PX = 2;
     private static final int WARNING = Ui.DANGER;
     private static final double MIN_SCALE = 0.1;
     private static final double MAX_SCALE = 8;
@@ -597,6 +602,7 @@ public class GuiMissionPlanner extends GuiScreen {
         terrain.update(mc.world, viewport.centerX, viewport.centerZ, (mapRight - mapLeft) / scale);
         terrain.draw(mapLeft, mapTop, mapRight, mapBottom, viewport.centerX, viewport.centerZ, scale);
         PlannerOpenPacket.UnitView unit = currentUnit();
+        drawRunways(unit);
 
         GlStateManager.disableTexture2D();
         GlStateManager.enableBlend();
@@ -607,7 +613,6 @@ public class GuiMissionPlanner extends GuiScreen {
         buffer.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION_COLOR);
         drawGrid(buffer);
         drawWorldBorder(buffer);
-        drawRunways(buffer, unit);
         if (unit != null) {
             drawRoute(buffer, unit);
             drawDrops(buffer, unit);
@@ -623,10 +628,8 @@ public class GuiMissionPlanner extends GuiScreen {
         drawUnitIcons();
 
         // Markers and labels
-        for (PlannerOpenPacket.UnitView other : view.units) {
-            if (other.isGrounded()) {
-                drawMarker(other.x, other.z, other == unit ? Ui.SELECT : Ui.FRIENDLY, 3);
-            }
+        if (mc.player != null && insideMap(toScreenX(mc.player.posX), toScreenY(mc.player.posZ))) {
+            MapIcons.playerHead(mc.player, toScreenX(mc.player.posX), toScreenY(mc.player.posZ));
         }
         for (int index = 0; index < waypoints.size(); index++) {
             Route.Waypoint waypoint = waypoints.get(index);
@@ -636,9 +639,6 @@ public class GuiMissionPlanner extends GuiScreen {
                 drawMarker(waypoint.x, waypoint.z, index == selectedWaypoint ? Ui.SELECT : waypoint.isDrop() ? TARGET_COLOR : ROUTE_COLOR, 3);
                 fontRenderer.drawStringWithShadow(String.valueOf(index + 1), screenX + 5, screenY - 4, Ui.TEXT);
             }
-        }
-        if (mc.player != null) {
-            drawMarker(mc.player.posX, mc.player.posZ, Ui.TEXT, 2);
         }
         drawIntel();
         int bay = unit == null || currentType() == null ? -1 : currentType().dropBayStation();
@@ -880,24 +880,15 @@ public class GuiMissionPlanner extends GuiScreen {
      * that ends in Return a faint leg from the last waypoint (or the unit, when recalled) out to the runway's approach
      * and down the final.
      */
-    private void drawRunways(BufferBuilder buffer, PlannerOpenPacket.UnitView unit) {
+    private void drawRunways(PlannerOpenPacket.UnitView unit) {
         Route.Runway landing = unit == null ? null : landingRunway(unit);
+        Ui.clip(mapLeft, mapTop, mapRight, mapBottom);
         for (PlannerOpenPacket.RunwayView view : this.view.runways) {
-            Route.Runway strip = view.runway;
-            boolean target = landing != null && strip.id.equals(landing.id) && terminal == Route.TerminalAction.RETURN;
-            int color = target ? Ui.SELECT : view.free ? RUNWAY_COLOR : RUNWAY_TAKEN;
-            // At least a few pixels wide, so a runway still shows zoomed out
-            double scale = viewport.getScale();
-            double half = Math.max(strip.width / 2, 2 / scale);
-            double length = Math.max(strip.length, 6 / scale);
-            double[][] corners = {{0, -half}, {length, -half}, {length, half}, {0, half}};
-            for (int corner = 0; corner < 4; corner++) {
-                double[] from = corners[corner];
-                double[] to = corners[(corner + 1) % 4];
-                clippedLine(buffer, strip.pointX(from[0], from[1]), strip.pointZ(from[0], from[1]), strip.pointX(to[0], to[1]),
-                        strip.pointZ(to[0], to[1]), color);
-            }
+            boolean picked = landing != null && view.runway.id.equals(landing.id) && terminal == Route.TerminalAction.RETURN;
+            int color = picked ? Ui.SELECT : view.free ? RUNWAY_COLOR : RUNWAY_TAKEN;
+            MapIcons.runway(view.runway, runwayRect(view.runway), color, view.free, picked);
         }
+        Ui.endClip();
         if (landing == null || terminal != Route.TerminalAction.RETURN && !unit.recalling) {
             return;
         }
@@ -909,18 +900,22 @@ public class GuiMissionPlanner extends GuiScreen {
         }
         double fixX = landing.pointX(-40, 0);
         double fixZ = landing.pointZ(-40, 0);
+        BufferBuilder buffer = Ui.beginLines(1.0F);
         clippedLine(buffer, fromX, fromZ, fixX, fixZ, ROUTE_FAINT);
         clippedLine(buffer, fixX, fixZ, landing.x, landing.z, ROUTE_FAINT);
+        Ui.endLines();
+    }
+
+    private int[] runwayRect(Route.Runway strip) {
+        return MapIcons.runwayRect(strip, viewport, (mapLeft + mapRight) / 2.0, (mapTop + mapBottom) / 2.0);
     }
 
     /** The runway under the cursor, or null. */
     private PlannerOpenPacket.RunwayView runwayAt(int screenX, int screenY) {
-        double worldX = toWorldX(screenX);
-        double worldZ = toWorldZ(screenY);
-        double slack = PICK_RADIUS_PX / viewport.getScale();
         for (PlannerOpenPacket.RunwayView view : this.view.runways) {
-            double along = view.runway.along(worldX, worldZ);
-            if (along > -slack && along < view.runway.length + slack && Math.abs(view.runway.cross(worldX, worldZ)) < view.runway.width / 2 + slack) {
+            int[] rect = runwayRect(view.runway);
+            if (screenX >= rect[0] - RUNWAY_PICK_SLACK_PX && screenX < rect[2] + RUNWAY_PICK_SLACK_PX
+                    && screenY >= rect[1] - RUNWAY_PICK_SLACK_PX && screenY < rect[3] + RUNWAY_PICK_SLACK_PX) {
                 return view;
             }
         }
@@ -959,14 +954,25 @@ public class GuiMissionPlanner extends GuiScreen {
         }
     }
 
-    /** Each unit seen from above, turned to its heading, so different unit types can be told apart. */
+    /**
+     * Each unit seen from above, turned to its heading, so different unit types can be told apart. A grounded one sits
+     * on its ramp or runway. The server only sends the player's own.
+     */
     private void drawUnitIcons() {
         for (PlannerOpenPacket.UnitView unit : view.units) {
             VehicleType type = VehicleTypes.get(unit.typeId);
             int screenX = toScreenX(unit.x);
             int screenY = toScreenY(unit.z);
-            if (type != null && insideMap(screenX, screenY)) {
-                GeoModels.renderTopDown(GeoModels.nameFor(type), screenX, screenY, unit.heading, UNIT_ICON_SIZE);
+            if (!insideMap(screenX, screenY)) {
+                continue;
+            }
+            if (unit.isGrounded() && type != null && !EntityLaunchRamp.Kind.forUnit(type).isRunway()) {
+                MapIcons.ramp(screenX, screenY, unit.heading);
+            }
+            MapIcons.vehicle(type == null ? null : GeoModels.nameFor(type), screenX, screenY, unit.heading,
+                    unit.isGrounded() ? PARKED_ICON_SIZE : UNIT_ICON_SIZE, Affiliation.OWN);
+            if (unit.isGrounded() && unit == currentUnit()) {
+                Ui.outline(screenX - 10, screenY - 10, 21, 21, Ui.SELECT);
             }
         }
     }

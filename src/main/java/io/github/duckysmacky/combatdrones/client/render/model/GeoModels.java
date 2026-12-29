@@ -380,6 +380,7 @@ public final class GeoModels implements IGeoRenderer<Object> {
         GlStateManager.enableDepth();
         spinProps(name, 0, 0); // blades, not blur discs, whatever the last world frame left
         render(name, 1.0F, 1.0F, 1.0F);
+        GlStateManager.clear(GL11.GL_DEPTH_BUFFER_BIT); // or the model hides whatever the map draws over it next
         GlStateManager.popMatrix();
     }
 

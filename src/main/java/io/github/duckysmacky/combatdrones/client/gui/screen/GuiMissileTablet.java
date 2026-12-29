@@ -1,6 +1,7 @@
 package io.github.duckysmacky.combatdrones.client.gui.screen;
 
 
+import io.github.duckysmacky.combatdrones.client.gui.map.MapIcons;
 import io.github.duckysmacky.combatdrones.client.gui.map.MapViewport;
 import io.github.duckysmacky.combatdrones.client.gui.map.PlannerTerrainMap;
 import io.github.duckysmacky.combatdrones.client.gui.hud.UiSounds;
@@ -62,7 +63,6 @@ public class GuiMissileTablet extends GuiScreen {
     private static final int RANGE_COLOR = 0xC0F2CC3C;
     private static final int HITMARKER = Ui.DANGER;
     private static final int HITMARKER_INVALID = Ui.DIM;
-    private static final int PAD_COLOR = Ui.FRIENDLY;
     /** Launch stages shown as a row of lamps while the missile climbs. */
     private static final int STAGE_LAMPS = 4;
 
@@ -409,9 +409,21 @@ public class GuiMissileTablet extends GuiScreen {
         }
         tessellator.draw();
         endLines();
-        marker(status.padX + 0.5, status.padZ + 0.5, PAD_COLOR, 3);
+        int padX = (int) Math.round(toScreenX(status.padX + 0.5));
+        int padY = (int) Math.round(toScreenY(status.padZ + 0.5));
+        if (insideMap(padX, padY)) {
+            if (status.artillery) {
+                MapIcons.launcher(padX, padY);
+            } else {
+                MapIcons.missilePad(padX, padY);
+            }
+        }
         if (mc.player != null) {
-            marker(mc.player.posX, mc.player.posZ, Ui.TEXT, 2);
+            int playerX = (int) Math.round(toScreenX(mc.player.posX));
+            int playerY = (int) Math.round(toScreenY(mc.player.posZ));
+            if (insideMap(playerX, playerY)) {
+                MapIcons.playerHead(mc.player, playerX, playerY);
+            }
         }
         Ui.endClip();
         Ui.textCentered(I18n.format("hud.combat_drones.compass.n"), width / 2.0F + 1, mapTop + 4, Ui.TEXT);
@@ -470,14 +482,6 @@ public class GuiMissileTablet extends GuiScreen {
         int blue = color & 0xFF;
         buffer.pos(fromX, fromY, 0).color(red, green, blue, alpha).endVertex();
         buffer.pos(toX, toY, 0).color(red, green, blue, alpha).endVertex();
-    }
-
-    private void marker(double worldX, double worldZ, int color, int size) {
-        int x = (int) Math.round(toScreenX(worldX));
-        int y = (int) Math.round(toScreenY(worldZ));
-        if (insideMap(x, y)) {
-            Gui.drawRect(x - size, y - size, x + size + 1, y + size + 1, color);
-        }
     }
 
     private double distanceFromPad(double x, double z) {
