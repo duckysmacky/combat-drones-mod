@@ -7,6 +7,10 @@ import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.world.ChunkAnchor;
 import io.github.duckysmacky.combatdrones.common.network.ModNetwork;
 import io.github.duckysmacky.combatdrones.common.data.VehicleTypes;
+import io.github.duckysmacky.combatdrones.common.item.ItemPilotDetector;
+import io.github.duckysmacky.combatdrones.server.system.PlannerServer;
+import io.github.duckysmacky.combatdrones.server.system.ReconIntel;
+import io.github.duckysmacky.combatdrones.server.system.RemoteSessions;
 import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.fml.common.Mod;
@@ -14,6 +18,7 @@ import net.minecraftforge.fml.common.SidedProxy;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
+import net.minecraftforge.fml.common.event.FMLServerStoppedEvent;
 import net.minecraftforge.fml.common.network.NetworkRegistry;
 import org.apache.logging.log4j.Logger;
 
@@ -60,6 +65,15 @@ public class CombatDrones {
     @Mod.EventHandler
     public void serverStarting(FMLServerStartingEvent event) {
         event.registerServerCommand(new CommandCombatDrones());
+    }
+
+    /** Singleplayer starts its next server in the same JVM, with the tick count back at 0. */
+    @Mod.EventHandler
+    public void serverStopped(FMLServerStoppedEvent event) {
+        ReconIntel.clear();
+        RemoteSessions.clearRetracks();
+        PlannerServer.clearPendingMarks();
+        ItemPilotDetector.clearScans();
     }
 
     @Mod.EventHandler

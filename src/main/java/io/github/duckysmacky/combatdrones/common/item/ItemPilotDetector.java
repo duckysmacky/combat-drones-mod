@@ -51,6 +51,10 @@ import java.util.UUID;
 public class ItemPilotDetector extends ItemCharged {
     private static final List<Scan> SCANS = new ArrayList<>();
 
+    public static void clearScans() {
+        SCANS.clear();
+    }
+
     @Override
     protected int maxCharges() {
         return ItemsConfig.detectorCharges;

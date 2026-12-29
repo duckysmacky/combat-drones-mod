@@ -142,6 +142,13 @@ public final class ReconIntel {
     private ReconIntel() {
     }
 
+    public static void clear() {
+        DOTS.clear();
+        LOCK_ONS.clear();
+        WARNED_UNTIL.clear();
+        SHOWING.clear();
+    }
+
     /** Server, from a flying unit's tick: a sensor unit updates its tracking dots. */
     public static void sweep(EntityAircraft unit, VehicleType type) {
         UUID owner = unit.getOwner();

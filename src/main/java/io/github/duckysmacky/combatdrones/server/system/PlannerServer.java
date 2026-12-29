@@ -56,6 +56,10 @@ public final class PlannerServer {
     private PlannerServer() {
     }
 
+    public static void clearPendingMarks() {
+        PENDING_MARKS.clear();
+    }
+
     public static Set<Route.TerminalAction> allowedTerminals(VehicleType type) {
         return RouteValidator.allowedTerminals(type.isArmed(), type.getWeaponType() != VehicleType.WeaponType.NONE);
     }

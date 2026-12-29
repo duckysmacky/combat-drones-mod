@@ -139,6 +139,12 @@ public final class RemoteSessions {
     private RemoteSessions() {
     }
 
+    /** Sessions themselves end at logout, which also starts a retrack window. */
+    public static void clearRetracks() {
+        RETRACK_UNTIL.clear();
+        RETRACK_NOW.clear();
+    }
+
     /**
      * Starts viewing (or, with {@code control}, flying) {@code unit}. Returns why it can't, as a translation key, or
      * null on success. Ownership and the held planner are checked here; the caller only finds the unit.
