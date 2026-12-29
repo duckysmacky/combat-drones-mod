@@ -48,7 +48,7 @@ This mod was inspired by the [FPV Drones](https://www.curseforge.com/minecraft/m
 | Racer Drone | FPV drone | The fastest, most agile and most fragile drone. Explodes on impact |
 | Standard Drone | FPV drone | Balanced kamikaze drone with a grenade slot |
 | Recon Drone | FPV drone | Quiet, black long-range scout that locks on to enemies. Small blast, no payload |
-| Fiber-Optic Drone | FPV drone | Sturdy kamikaze with a grenade slot that flies over a glass fiber: no static, no radio to detect. The fiber can be cut, or followed back to you |
+| Fiber-Optic Drone | FPV drone | Sturdy kamikaze with a grenade slot that flies over a glass fiber: no static, no radio to detect, immune to EMPs. The fiber can be cut, or followed back to you |
 | DJI Drone | Camera quadcopter | Stable and easy to fly. Drops bombs from above |
 | Light Loitering Munition | Ramp-launched munition | Fast guided rocket: click a point on its camera and it strikes there |
 | Heavy Loitering Munition | Ramp-launched munition | Slower, bigger warhead, flown by hand |

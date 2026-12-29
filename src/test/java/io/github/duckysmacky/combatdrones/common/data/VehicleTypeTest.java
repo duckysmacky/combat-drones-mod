@@ -67,6 +67,7 @@ class VehicleTypeTest {
             try (Reader reader = Files.newBufferedReader(file)) {
                 VehicleType type = VehicleType.parse(id, reader);
                 assertTrue(type.getHitboxWidth() > 0, id);
+                assertEquals(!"fiber_drone".equals(id), type.isAffectedByEmp(), id);
                 assertEquals("stealth_bomber".equals(id), type.hasRadarStealth(), id);
                 assertEquals(type.hasRadarStealth(), VehicleType.parse(id, new StringReader(type.toJson())).hasRadarStealth(), id);
                 assertTrue(type.getSound() != null, id + " has no engine sound");

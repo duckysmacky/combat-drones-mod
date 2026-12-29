@@ -47,6 +47,7 @@
     "fiberLingerSeconds": 60.0,
     "fiberViewRange": 64.0,
     "fiberSpares": "team",
+    "affectedByEmp": false,
     "shrapnelDamage": 6.0,
     "shrapnelRadius": 7.0,
     "grenadeBlastBonus": 3.0,
