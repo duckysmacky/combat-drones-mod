@@ -1,6 +1,5 @@
 package io.github.duckysmacky.combatdrones.common.entity.vehicle;
 
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.data.AerialBombType;
 import io.github.duckysmacky.combatdrones.common.data.Loadout;
 import io.github.duckysmacky.combatdrones.common.data.VehicleType;
@@ -88,7 +87,7 @@ class AircraftBehaviourTest {
         assertEquals(20.0, EntityAircraft.carpetIntervalTicks(bomber, large), 1e-9);
 
         VehicleType cargo = load("cargo_plane");
-        assertEquals(ModConfig.crateDropIntervalTicks, EntityAircraft.carpetIntervalTicks(cargo, new Loadout()), 1e-9);
+        assertEquals(20.0, EntityAircraft.carpetIntervalTicks(cargo, new Loadout()), 1e-9);
     }
 
     @Test

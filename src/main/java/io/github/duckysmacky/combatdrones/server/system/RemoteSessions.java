@@ -9,7 +9,6 @@ import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityPilotBody;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.registry.ModItems;
 import io.github.duckysmacky.combatdrones.common.config.LockOnSettings;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.item.ItemMissileTablet;
 import io.github.duckysmacky.combatdrones.common.network.toclient.LockProgressPacket;
 import io.github.duckysmacky.combatdrones.common.network.toclient.LockWarningPacket;
@@ -102,7 +101,7 @@ public final class RemoteSessions {
             this.control = control;
             this.body = body;
             this.wasInvisible = wasInvisible;
-            LockOnSettings settings = vehicle instanceof LockOnCarrier ? ((LockOnCarrier) vehicle).getLockOnSettings() : ModConfig.uavLockOn;
+            LockOnSettings settings = vehicle instanceof LockOnCarrier ? ((LockOnCarrier) vehicle).getLockOnSettings() : new LockOnSettings(5.0, 60.0);
             lockOn = new LockOnAttempt(settings.holdTicks(), LOCK_ON_GRACE_TICKS);
         }
     }

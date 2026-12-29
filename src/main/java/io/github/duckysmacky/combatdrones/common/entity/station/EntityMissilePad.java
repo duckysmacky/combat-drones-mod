@@ -1,5 +1,6 @@
 package io.github.duckysmacky.combatdrones.common.entity.station;
 
+import io.github.duckysmacky.combatdrones.common.config.StationsConfig;
 
 import io.github.duckysmacky.combatdrones.common.entity.base.LaunchStationEntity;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityCruiseMissile;
@@ -8,7 +9,6 @@ import net.minecraft.init.SoundEvents;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.registry.ModItems;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.item.ItemVehicle;
 import io.github.duckysmacky.combatdrones.common.item.ItemFuel;
 import io.github.duckysmacky.combatdrones.common.item.ItemMissileTablet;
@@ -175,7 +175,7 @@ public class EntityMissilePad extends LaunchStationEntity {
 
     @Override
     public double maxHealth() {
-        return ModConfig.missilePadHealth;
+        return StationsConfig.missilePadHealth;
     }
 
     @Override

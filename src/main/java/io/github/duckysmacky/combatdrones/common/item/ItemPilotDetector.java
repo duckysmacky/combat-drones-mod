@@ -1,8 +1,8 @@
 package io.github.duckysmacky.combatdrones.common.item;
 
+import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityPilotBody;
 import io.github.duckysmacky.combatdrones.server.system.ReconIntel;
 import io.github.duckysmacky.combatdrones.server.system.RemoteSessions;
@@ -53,12 +53,12 @@ public class ItemPilotDetector extends ItemCharged {
 
     @Override
     protected int maxCharges() {
-        return ModConfig.detectorCharges;
+        return ItemsConfig.detectorCharges;
     }
 
     @Override
     protected int reloadTicks() {
-        return (int) Math.round(ModConfig.detectorReloadSeconds * 20);
+        return (int) Math.round(ItemsConfig.detectorReloadSeconds * 20);
     }
 
     @Override
@@ -72,14 +72,14 @@ public class ItemPilotDetector extends ItemCharged {
 
     private static void scan(EntityPlayerMP player) {
         World world = player.world;
-        double range = ModConfig.detectorRange;
+        double range = ItemsConfig.detectorRange;
         UUID scanner = player.getUniqueID();
         List<EntityPilotBody> bodies = world.getEntitiesWithinAABB(EntityPilotBody.class, player.getEntityBoundingBox().grow(range),
                 body -> body != null && body.isEntityAlive() && body.getOwner() != null && body.getDistanceSq(player) <= range * range
                         && !Teams.isTeammate(scanner, body.getOwner()) && !RemoteSessions.isRadioSilent(body));
         boolean live = pingTicks() <= 0;
         List<IntelPacket.Entry> found = entries(bodies, live);
-        int ticks = (int) Math.round(ModConfig.detectorDotSeconds * 20);
+        int ticks = (int) Math.round(ItemsConfig.detectorDotSeconds * 20);
         if (!found.isEmpty()) {
             List<UUID> viewers = new ArrayList<>();
             viewers.add(scanner);
@@ -91,7 +91,7 @@ public class ItemPilotDetector extends ItemCharged {
                 }
             }
             ModNetwork.CHANNEL.sendTo(new DetectorPacket(found, ticks, true, live), player);
-            if (ModConfig.detectorDotsForAllies) {
+            if (ItemsConfig.detectorDotsForAllies) {
                 for (EntityPlayer other : world.playerEntities) {
                     if (other != player && other instanceof EntityPlayerMP && Teams.isTeammate(scanner, other)) {
                         ModNetwork.CHANNEL.sendTo(new DetectorPacket(found, ticks, false, live), (EntityPlayerMP) other);
@@ -114,7 +114,7 @@ public class ItemPilotDetector extends ItemCharged {
 
     /** Ticks between pings of a scan's dots; 0 = live (dots follow the bodies on the client, no pings). */
     private static int pingTicks() {
-        return ModConfig.detectorPingIntervalSeconds <= 0 ? 0 : Math.max(1, (int) Math.round(ModConfig.detectorPingIntervalSeconds * 20));
+        return ItemsConfig.detectorPingIntervalSeconds <= 0 ? 0 : Math.max(1, (int) Math.round(ItemsConfig.detectorPingIntervalSeconds * 20));
     }
 
     private static List<IntelPacket.Entry> entries(List<EntityPilotBody> bodies, boolean live) {

@@ -1,5 +1,7 @@
 package io.github.duckysmacky.combatdrones.common.entity.station;
 
+import io.github.duckysmacky.combatdrones.common.config.AmmunitionConfig;
+import io.github.duckysmacky.combatdrones.common.config.StationsConfig;
 
 import io.github.duckysmacky.combatdrones.common.entity.base.StationEntity;
 import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityProjectile;
@@ -10,7 +12,6 @@ import io.github.duckysmacky.combatdrones.common.util.VehicleExplosion;
 import io.github.duckysmacky.combatdrones.common.world.ChunkAnchor;
 import io.github.duckysmacky.combatdrones.common.registry.ModItems;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.item.ItemVehicle;
 import io.github.duckysmacky.combatdrones.common.item.ItemMissileTablet;
 import io.github.duckysmacky.combatdrones.common.item.ItemRocketArtillery;
@@ -119,7 +120,7 @@ public class EntityRocketArtillery extends StationEntity implements ChunkAnchor.
 
     @Override
     public double maxHealth() {
-        return ModConfig.artilleryHealth;
+        return StationsConfig.artilleryHealth;
     }
 
     private void setPhase(Phase phase, int ticks) {
@@ -132,7 +133,7 @@ public class EntityRocketArtillery extends StationEntity implements ChunkAnchor.
     }
 
     private static double reach() {
-        return ArtilleryBallistics.maxRange(ModConfig.artilleryRocketSpeed, ArtilleryBallistics.GRAVITY);
+        return ArtilleryBallistics.maxRange(AmmunitionConfig.artilleryRocketSpeed, ArtilleryBallistics.GRAVITY);
     }
 
     // ---- handling -----------------------------------------------------------------------------------------------
@@ -155,7 +156,7 @@ public class EntityRocketArtillery extends StationEntity implements ChunkAnchor.
             return true;
         }
         if (!rocket && !tablet && !pickUp) {
-            status(player, "message.combat_drones.artillery.status", getRockets(), ModConfig.artilleryTubes, Math.round(getHealthFraction() * ModConfig.artilleryHealth));
+            status(player, "message.combat_drones.artillery.status", getRockets(), StationsConfig.artilleryTubes, Math.round(getHealthFraction() * StationsConfig.artilleryHealth));
         } else if (!isOwnedBy(player)) {
             refuse(player, "message.combat_drones.artillery.not_owner");
         } else if (getPhase() != Phase.IDLE && !tablet) {
@@ -176,15 +177,15 @@ public class EntityRocketArtillery extends StationEntity implements ChunkAnchor.
 
     /** One rocket per click; sneaking fills every empty tube the stack can. */
     private void load(EntityPlayer player, ItemStack stack) {
-        int room = ModConfig.artilleryTubes - getRockets();
+        int room = StationsConfig.artilleryTubes - getRockets();
         if (room <= 0) {
             refuse(player, "message.combat_drones.artillery.full");
             return;
         }
         int count = AmmoLoading.load(player, stack, room, 1);
         dataManager.set(ROCKETS, getRockets() + count);
-        Feedback.done(this, ModSounds.UNIT_AMMO, 0.8F + 0.2F * getRockets() / ModConfig.artilleryTubes);
-        status(player, "message.combat_drones.artillery.loaded", getRockets(), ModConfig.artilleryTubes);
+        Feedback.done(this, ModSounds.UNIT_AMMO, 0.8F + 0.2F * getRockets() / StationsConfig.artilleryTubes);
+        status(player, "message.combat_drones.artillery.loaded", getRockets(), StationsConfig.artilleryTubes);
     }
 
     // ---- fire control (from the tablet, see MissileServer) ------------------------------------------------------
@@ -200,7 +201,7 @@ public class EntityRocketArtillery extends StationEntity implements ChunkAnchor.
             return null; // the status reply shows why
         }
         double distance = Math.hypot(x - posX, z - posZ);
-        if (distance < ModConfig.artilleryMinRange || distance > reach() || !world.getWorldBorder().contains(new BlockPos(x, 0, z))) {
+        if (distance < StationsConfig.artilleryMinRange || distance > reach() || !world.getWorldBorder().contains(new BlockPos(x, 0, z))) {
             return "message.combat_drones.artillery.out_of_range";
         }
         BlockPos column = new BlockPos(x, 0, z);
@@ -221,14 +222,14 @@ public class EntityRocketArtillery extends StationEntity implements ChunkAnchor.
         targetZ = z;
         dataManager.set(AIM_YAW, yaw);
         dataManager.set(AIM_PITCH, (float) elevation);
-        setPhase(Phase.LAYING, (int) Math.round(ModConfig.artilleryLayingSeconds * 20));
+        setPhase(Phase.LAYING, (int) Math.round(StationsConfig.artilleryLayingSeconds * 20));
         world.playSound(null, posX, posY, posZ, ModSounds.UNIT_INSTALL, SoundCategory.PLAYERS, 1.0F, 0.6F);
         return null;
     }
 
     @Nullable
     private static ArtilleryBallistics.Solution solveFrom(Vec3d muzzle, double x, double y, double z) {
-        return ArtilleryBallistics.solve(x - muzzle.x, y - muzzle.y, z - muzzle.z, ModConfig.artilleryRocketSpeed, ArtilleryBallistics.GRAVITY);
+        return ArtilleryBallistics.solve(x - muzzle.x, y - muzzle.y, z - muzzle.z, AmmunitionConfig.artilleryRocketSpeed, ArtilleryBallistics.GRAVITY);
     }
 
     /** Where a rocket leaves the pod: the muzzle face, offset to tube {@code tube} of the grid (-1: the middle). */
@@ -272,7 +273,7 @@ public class EntityRocketArtillery extends StationEntity implements ChunkAnchor.
             return;
         }
         fireOne();
-        setPhase(Phase.FIRING, ModConfig.artilleryRippleTicks);
+        setPhase(Phase.FIRING, StationsConfig.artilleryRippleTicks);
     }
 
     private void fireOne() {
@@ -281,7 +282,7 @@ public class EntityRocketArtillery extends StationEntity implements ChunkAnchor.
         float yaw = getAimYaw();
         Vec3d muzzle = muzzle(yaw, getAimPitch(), tube);
         double angle = rand.nextDouble() * Math.PI * 2;
-        double radius = ModConfig.artillerySpread * Math.sqrt(rand.nextDouble());
+        double radius = StationsConfig.artillerySpread * Math.sqrt(rand.nextDouble());
         ArtilleryBallistics.Solution shot = solveFrom(muzzle, targetX + Math.cos(angle) * radius, targetY, targetZ + Math.sin(angle) * radius);
         if (shot == null) {
             shot = solveFrom(muzzle, targetX, targetY, targetZ);
@@ -290,7 +291,7 @@ public class EntityRocketArtillery extends StationEntity implements ChunkAnchor.
             return;
         }
         Vec3d velocity = new Vec3d(shot.x, shot.y, shot.z);
-        world.spawnEntity(new EntityProjectile(world, this, owner, muzzle, velocity, EntityProjectile.Kind.ARTILLERY, (float) ModConfig.artilleryBlastPower, 0)
+        world.spawnEntity(new EntityProjectile(world, this, owner, muzzle, velocity, EntityProjectile.Kind.ARTILLERY, (float) AmmunitionConfig.artilleryBlastPower, 0)
                 .home(null, 0, (int) shot.ticks + 200));
         splashTick = Math.max(splashTick, world.getTotalWorldTime() + (long) Math.ceil(shot.ticks));
         EffectPacket.stingerLaunch(world, muzzle, velocity.normalize());
@@ -323,10 +324,10 @@ public class EntityRocketArtillery extends StationEntity implements ChunkAnchor.
         status.padY = (int) Math.floor(posY);
         status.padZ = (int) Math.floor(posZ);
         status.rockets = getRockets();
-        status.tubes = ModConfig.artilleryTubes;
+        status.tubes = StationsConfig.artilleryTubes;
         status.strikeRange = (float) reach();
-        status.minRange = (float) ModConfig.artilleryMinRange;
-        status.steerReach = (float) ModConfig.artillerySpread;
+        status.minRange = (float) StationsConfig.artilleryMinRange;
+        status.steerReach = (float) StationsConfig.artillerySpread;
         long now = world.getTotalWorldTime();
         status.ticksLeft = getPhase() == Phase.LAYING ? phaseTicks : (int) Math.max(0, splashTick - now);
     }
@@ -338,7 +339,7 @@ public class EntityRocketArtillery extends StationEntity implements ChunkAnchor.
     protected void onDestroyed(DamageSource source) {
         setDead();
         EntityLivingBase blame = source.getTrueSource() instanceof EntityLivingBase ? (EntityLivingBase) source.getTrueSource() : null;
-        float power = (float) Math.min(8, 2 + getRockets() * ModConfig.artilleryBlastPower * 0.25);
+        float power = (float) Math.min(8, 2 + getRockets() * AmmunitionConfig.artilleryBlastPower * 0.25);
         VehicleExplosion.detonate((WorldServer) world, this, blame, posX, posY + 1, posZ, power);
     }
 

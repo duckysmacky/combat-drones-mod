@@ -1,5 +1,6 @@
 package io.github.duckysmacky.combatdrones.client.input;
 
+import io.github.duckysmacky.combatdrones.common.config.ClientConfig;
 
 import io.github.duckysmacky.combatdrones.client.cache.ClientIntel;
 import io.github.duckysmacky.combatdrones.client.render.overlay.Tooltips;
@@ -9,7 +10,6 @@ import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityHandFlownDrone;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
 import io.github.duckysmacky.combatdrones.common.util.Raytrace;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.network.toserver.DesignatePacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.FlarePacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.GunnerInputPacket;
@@ -497,9 +497,9 @@ public final class RemoteController {
         }
         boolean flare = consumeFlareTrigger();
         double[] mouse = takeMouseMovement();
-        double mouseRight = mouse[0] * ModConfig.planeMouseSensitivity;
+        double mouseRight = mouse[0] * ClientConfig.planeMouseSensitivity;
         // Mouse forward (view pitch goes down) pushes the nose down, like a flight stick
-        double mouseForward = (ModConfig.invertMousePitch ? mouse[1] : -mouse[1]) * ModConfig.planeMouseSensitivity;
+        double mouseForward = (ClientConfig.invertMousePitch ? mouse[1] : -mouse[1]) * ClientConfig.planeMouseSensitivity;
         if (freeMode) {
             stickRoll = clamp(mouseRight / FREE_MOUSE_FULL_STICK);
             stickPitch = clamp(mouseForward / FREE_MOUSE_FULL_STICK);
@@ -529,9 +529,9 @@ public final class RemoteController {
      */
     private static void sendMissileSteer(Minecraft minecraft) {
         double[] mouse = takeMouseMovement();
-        double right = mouse[0] * ModConfig.planeMouseSensitivity / FREE_MOUSE_FULL_STICK;
+        double right = mouse[0] * ClientConfig.planeMouseSensitivity / FREE_MOUSE_FULL_STICK;
         // Mouse forward (view pitch goes up, i.e. negative) points the nose up the screen
-        double forward = (ModConfig.invertMousePitch ? mouse[1] : -mouse[1]) * ModConfig.planeMouseSensitivity / FREE_MOUSE_FULL_STICK;
+        double forward = (ClientConfig.invertMousePitch ? mouse[1] : -mouse[1]) * ClientConfig.planeMouseSensitivity / FREE_MOUSE_FULL_STICK;
         boolean keysRight = DroneKeys.ROLL_RIGHT.isKeyDown() || minecraft.gameSettings.keyBindRight.isKeyDown();
         boolean keysLeft = DroneKeys.ROLL_LEFT.isKeyDown() || minecraft.gameSettings.keyBindLeft.isKeyDown();
         boolean keysForward = DroneKeys.PITCH_FORWARD.isKeyDown() || minecraft.gameSettings.keyBindForward.isKeyDown();

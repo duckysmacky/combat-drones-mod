@@ -1,11 +1,11 @@
 package io.github.duckysmacky.combatdrones.common.entity.vehicle;
 
+import io.github.duckysmacky.combatdrones.common.config.GeneralConfig;
 
 import io.github.duckysmacky.combatdrones.server.system.RemoteSessions;
 import com.google.common.base.Optional;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
@@ -92,7 +92,7 @@ public class EntityPilotBody extends EntityLivingBase {
                 ForgeChunkManager.forceChunk(chunkTicket, new ChunkPos(MathHelper.floor(posX) >> 4, MathHelper.floor(posZ) >> 4));
             }
         }
-        if (ModConfig.pilotHintEnabled && !RemoteSessions.isRadioSilent(this)) {
+        if (GeneralConfig.pilotHintEnabled && !RemoteSessions.isRadioSilent(this)) {
             giveAwayPilot();
         }
     }
@@ -108,7 +108,7 @@ public class EntityPilotBody extends EntityLivingBase {
             // Skip the pilot themselves: they fly from first person at this spot and shouldn't hear their own leak
             UUID owner = getOwner();
             world.playSound(owner == null ? null : world.getPlayerEntityByUUID(owner), posX, posY + getEyeHeight(), posZ, ModSounds.DRONE_PILOT_STATIC, SoundCategory.PLAYERS,
-                    (float) (ModConfig.pilotHintRange / 16), 0.9F + rand.nextFloat() * 0.2F);
+                    (float) (GeneralConfig.pilotHintRange / 16), 0.9F + rand.nextFloat() * 0.2F);
         }
         if (phase % 20 == 0) {
             Vec3d look = getLookVec();

@@ -1,5 +1,7 @@
 package io.github.duckysmacky.combatdrones.common.entity.station;
 
+import io.github.duckysmacky.combatdrones.common.config.AmmunitionConfig;
+import io.github.duckysmacky.combatdrones.common.config.StationsConfig;
 
 import io.github.duckysmacky.combatdrones.common.entity.base.EmpTarget;
 import io.github.duckysmacky.combatdrones.common.entity.base.LaunchStationEntity;
@@ -12,7 +14,6 @@ import net.minecraft.init.SoundEvents;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.registry.ModItems;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.inventory.CargoHolder;
 import io.github.duckysmacky.combatdrones.common.inventory.ContainerCargo;
 import io.github.duckysmacky.combatdrones.common.item.ItemVehicle;
@@ -435,7 +436,7 @@ public class EntityLaunchRamp extends LaunchStationEntity implements ChunkAnchor
             loadout.setAmmo(station, 0);
             loadout.setBombKind(bombKind);
         }
-        int perItem = stack.getItem() == ModItems.rifleRounds ? ModConfig.roundsPerRifleItem : 1;
+        int perItem = stack.getItem() == ModItems.rifleRounds ? AmmunitionConfig.rifleRoundsPerItem : 1;
         int capacity = loadout.capacity(type, station);
         int space = capacity - loadout.getAmmo(station);
         boolean crates = stack.getItem() == ModItems.cargoCrate;
@@ -603,7 +604,7 @@ public class EntityLaunchRamp extends LaunchStationEntity implements ChunkAnchor
 
     @Override
     public double maxHealth() {
-        return getKind().isRunway() ? ModConfig.runwayHealth : ModConfig.launchRampHealth;
+        return getKind().isRunway() ? StationsConfig.runwayHealth : StationsConfig.launchRampHealth;
     }
 
     @Override

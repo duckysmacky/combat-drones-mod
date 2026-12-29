@@ -1,11 +1,12 @@
 package io.github.duckysmacky.combatdrones.common.component;
 
+import io.github.duckysmacky.combatdrones.common.config.AmmunitionConfig;
+import io.github.duckysmacky.combatdrones.common.config.WeaponsConfig;
 
 import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityFlare;
 import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityProjectile;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
 import io.github.duckysmacky.combatdrones.common.util.Feedback;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.network.toclient.EffectPacket;
 import io.github.duckysmacky.combatdrones.common.physics.FlareDecoy;
 import io.github.duckysmacky.combatdrones.common.data.VehicleType;
@@ -52,14 +53,14 @@ public final class FlareDispenser {
         }
         loadout.setAmmo(station, loadout.getAmmo(station) - 1);
         unit.setLoadout(loadout);
-        programTicks = Math.max(1, (int) Math.round(ModConfig.flareBurstDurationSeconds * 20));
+        programTicks = Math.max(1, (int) Math.round(WeaponsConfig.flareBurstDurationSeconds * 20));
         pulseTimer = 0;
         pulseIndex = 0;
         // Cooldown is measured between flare usages, at least the duration of the active burst itself
-        double cooldownTicks = Math.max(programTicks, ModConfig.flareCooldownSeconds * 20);
+        double cooldownTicks = Math.max(programTicks, WeaponsConfig.flareCooldownSeconds * 20);
         unit.beginStationCooldown(station, cooldownTicks);
 
-        if (ModConfig.flareBreakLock) {
+        if (AmmunitionConfig.flareBreakLock) {
             EntityProjectile.breakLocksOn(unit);
         }
         return true;
@@ -75,7 +76,7 @@ public final class FlareDispenser {
         }
         if (pulseTimer <= 0) {
             firePulse(unit, planeVelocity);
-            pulseTimer = Math.max(1, ModConfig.flareBurstIntervalTicks);
+            pulseTimer = Math.max(1, WeaponsConfig.flareBurstIntervalTicks);
         }
         pulseTimer--;
         if (--programTicks <= 0) {
@@ -94,12 +95,12 @@ public final class FlareDispenser {
         Vec3d right = nose.crossProduct(new Vec3d(0, 1, 0));
         right = right.lengthSquared() > 1.0E-6 ? right.normalize() : new Vec3d(1, 0, 0);
         Vec3d belly = new Vec3d(unit.posX, unit.posY + unit.height * 0.2, unit.posZ).subtract(nose.scale(unit.width * 0.4));
-        int lifetime = (int) Math.round(ModConfig.flareLifetimeSeconds * 20);
+        int lifetime = (int) Math.round(AmmunitionConfig.flareLifetimeSeconds * 20);
         double speed = 0.44 + (pulseIndex % 2 == 0 ? 0.06 : -0.04);
         List<io.github.duckysmacky.combatdrones.common.physics.Vec3> velocities = FlareDecoy.burstVelocities(
                 new io.github.duckysmacky.combatdrones.common.physics.Vec3(planeVelocity.x, planeVelocity.y, planeVelocity.z),
                 new io.github.duckysmacky.combatdrones.common.physics.Vec3(nose.x, nose.y, nose.z),
-                ModConfig.flareBurstCount, speed);
+                WeaponsConfig.flareBurstCount, speed);
         int count = velocities.size();
         double halfSpread = Math.max(0.4, unit.width * 0.34);
         for (int index = 0; index < count; index++) {

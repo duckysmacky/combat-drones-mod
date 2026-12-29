@@ -1,10 +1,11 @@
 package io.github.duckysmacky.combatdrones.common.entity.projectile;
 
+import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
+import io.github.duckysmacky.combatdrones.common.config.StatesConfig;
 
 import io.github.duckysmacky.combatdrones.server.system.Emp;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.Fx;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.network.toclient.EffectPacket;
 import net.minecraft.entity.Entity;
 import net.minecraft.nbt.NBTTagCompound;
@@ -54,10 +55,10 @@ public class EntityEmpOrb extends Entity {
         motionX = velocity.x;
         motionY = velocity.y;
         motionZ = velocity.z;
-        lifetime = Math.max(1, (int) Math.ceil(ModConfig.gunMaxRange / Math.max(0.01, velocity.length())));
-        dataManager.set(RADIUS, (float) ModConfig.gunRadius);
-        dataManager.set(EXPAND_TICKS, (int) Math.round(ModConfig.gunTravellingExpandSeconds * 20));
-        dataManager.set(BURST, "burst".equals(ModConfig.gunFieldMode));
+        lifetime = Math.max(1, (int) Math.ceil(ItemsConfig.gunMaxRange / Math.max(0.01, velocity.length())));
+        dataManager.set(RADIUS, (float) ItemsConfig.gunRadius);
+        dataManager.set(EXPAND_TICKS, (int) Math.round(ItemsConfig.gunTravellingExpandSeconds * 20));
+        dataManager.set(BURST, "burst".equals(ItemsConfig.gunFieldMode));
     }
 
     @Override
@@ -127,7 +128,7 @@ public class EntityEmpOrb extends Entity {
         AxisAlignedBB sweep = new AxisAlignedBB(from.x, from.y, from.z, to.x, to.y, to.z).grow(width / 2 + 2);
         Vec3d nearest = null;
         for (Entity entity : world.getEntitiesWithinAABB(Entity.class, sweep, entity -> entity != null && !entity.isDead && Emp.isVehicle(entity)
-                && !Emp.spared(owner, Emp.ownerOf(entity), ModConfig.gunSpares))) {
+                && !Emp.spared(owner, Emp.ownerOf(entity), StatesConfig.empedSpares))) {
             RayTraceResult near = entity.getEntityBoundingBox().grow(width / 2).calculateIntercept(from, to);
             if (near != null && (nearest == null || from.squareDistanceTo(near.hitVec) < from.squareDistanceTo(nearest))) {
                 nearest = near.hitVec;

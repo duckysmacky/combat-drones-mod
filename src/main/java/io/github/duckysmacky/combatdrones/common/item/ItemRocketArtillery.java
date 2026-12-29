@@ -1,7 +1,7 @@
 package io.github.duckysmacky.combatdrones.common.item;
 
+import io.github.duckysmacky.combatdrones.common.config.StationsConfig;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.entity.station.EntityRocketArtillery;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -28,7 +28,7 @@ public class ItemRocketArtillery extends ItemWithTooltip {
 
     public static int getRockets(ItemStack stack) {
         NBTTagCompound tag = stack.getTagCompound();
-        return tag == null ? 0 : Math.min(ModConfig.artilleryTubes, tag.getInteger(TAG_ROCKETS));
+        return tag == null ? 0 : Math.min(StationsConfig.artilleryTubes, tag.getInteger(TAG_ROCKETS));
     }
 
     public static ItemStack withRockets(ItemStack stack, int rockets) {

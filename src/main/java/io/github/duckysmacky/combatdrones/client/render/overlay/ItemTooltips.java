@@ -1,7 +1,8 @@
 package io.github.duckysmacky.combatdrones.client.render.overlay;
 
+import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
+import io.github.duckysmacky.combatdrones.common.config.StationsConfig;
 import io.github.duckysmacky.combatdrones.CombatDrones;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.data.BatteryPack;
 import io.github.duckysmacky.combatdrones.common.data.CargoCrate;
 import io.github.duckysmacky.combatdrones.common.data.DropBombType;
@@ -160,7 +161,7 @@ public final class ItemTooltips {
         if (item instanceof ItemPilotDetector) {
             if (Tooltips.showDetails(tooltip)) {
                 Tooltips.addStat(tooltip, "tooltip.combat_drones.detector.range",
-                        I18n.format("tooltip.combat_drones.value.blocks", Tooltips.formatNumber(ModConfig.detectorRange)));
+                        I18n.format("tooltip.combat_drones.value.blocks", Tooltips.formatNumber(ItemsConfig.detectorRange)));
                 expandedWithTooltip(item, tooltip);
             }
         } else {
@@ -182,7 +183,7 @@ public final class ItemTooltips {
         if (!Tooltips.showDetails(tooltip)) {
             return;
         }
-        double health = kind.isRunway() ? ModConfig.runwayHealth : ModConfig.launchRampHealth;
+        double health = kind.isRunway() ? StationsConfig.runwayHealth : StationsConfig.launchRampHealth;
         Tooltips.addStat(tooltip, "tooltip.combat_drones.drone.health", Tooltips.formatNumber(health));
         Tooltips.addStat(tooltip, "tooltip.combat_drones.ramp.size", I18n.format("tooltip.combat_drones.value.footprint", kind.getWidthBlocks(), kind.getLengthBlocks()));
         String supported = VehicleTypes.all().stream()
@@ -226,23 +227,23 @@ public final class ItemTooltips {
         Tooltips.addSummary(item.getTranslationKey(), tooltip);
         if (Tooltips.showDetails(tooltip)) {
             Tooltips.addStat(tooltip, "tooltip.combat_drones.repair.overheat",
-                    I18n.format("tooltip.combat_drones.value.seconds", Math.round(ModConfig.repairHeatSeconds)));
+                    I18n.format("tooltip.combat_drones.value.seconds", Math.round(ItemsConfig.repairHeatSeconds)));
             Tooltips.addStat(tooltip, "tooltip.combat_drones.repair.durability",
-                    I18n.format("tooltip.combat_drones.value.seconds", Math.round(ModConfig.repairDurabilitySeconds)));
+                    I18n.format("tooltip.combat_drones.value.seconds", Math.round(ItemsConfig.repairDurabilitySeconds)));
         }
     }
 
     private static void rocketArtillery(ItemStack stack, Item item, List<String> tooltip) {
         Tooltips.addSummary(item.getTranslationKey(), tooltip);
         Tooltips.addHealth(ItemVehicle.getHealth(stack), tooltip);
-        Tooltips.addCount(tooltip, "tooltip.combat_drones.rocket_artillery.rockets", ItemRocketArtillery.getRockets(stack), ModConfig.artilleryTubes);
+        Tooltips.addCount(tooltip, "tooltip.combat_drones.rocket_artillery.rockets", ItemRocketArtillery.getRockets(stack), StationsConfig.artilleryTubes);
         Tooltips.addDetails(item.getTranslationKey(), tooltip);
     }
 
     private static void samLauncher(ItemStack stack, Item item, List<String> tooltip) {
         Tooltips.addSummary(item.getTranslationKey(), tooltip);
         Tooltips.addHealth(ItemVehicle.getHealth(stack), tooltip);
-        Tooltips.addCount(tooltip, "tooltip.combat_drones.sam_launcher.missiles", ItemSamLauncher.getMissiles(stack), ModConfig.samCapacity);
+        Tooltips.addCount(tooltip, "tooltip.combat_drones.sam_launcher.missiles", ItemSamLauncher.getMissiles(stack), StationsConfig.samCapacity);
         Tooltips.addDetails(item.getTranslationKey(), tooltip);
     }
 

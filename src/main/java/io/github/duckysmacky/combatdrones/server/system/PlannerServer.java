@@ -1,11 +1,11 @@
 package io.github.duckysmacky.combatdrones.server.system;
 
+import io.github.duckysmacky.combatdrones.common.config.GeneralConfig;
 
 import io.github.duckysmacky.combatdrones.common.network.ModNetwork;
 import io.github.duckysmacky.combatdrones.common.network.toclient.PlannerOpenPacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.PlannerMarkPacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.PlannerSubmitPacket;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityCruiseMissile;
 import io.github.duckysmacky.combatdrones.common.entity.station.EntityLaunchRamp;
 import io.github.duckysmacky.combatdrones.common.entity.station.EntityRunway;
@@ -215,7 +215,7 @@ public final class PlannerServer {
         }
         Route route = prepare(player, type, packet.route);
         if (!(fly && route.size() == 0)) {
-            String problem = RouteValidator.validate(route, ramp.posX, ramp.posZ, ModConfig.routeLimits(), allowedTerminals(type));
+            String problem = RouteValidator.validate(route, ramp.posX, ramp.posZ, GeneralConfig.routeLimits(), allowedTerminals(type));
             if (problem != null) {
                 status(player, problem);
                 return;
@@ -232,7 +232,7 @@ public final class PlannerServer {
             refresh(player, ramp.getEntityId());
             return;
         }
-        if (ramp.getFuelFraction() < ModConfig.minLaunchFuel) {
+        if (ramp.getFuelFraction() < GeneralConfig.minLaunchFuel) {
             status(player, "message.combat_drones.planner.low_fuel");
             refresh(player, ramp.getEntityId());
             return;
@@ -269,7 +269,7 @@ public final class PlannerServer {
             return;
         }
         Route route = prepare(player, type, packet.route);
-        String problem = RouteValidator.validate(route, unit.posX, unit.posZ, ModConfig.routeLimits(), allowedTerminals(type));
+        String problem = RouteValidator.validate(route, unit.posX, unit.posZ, GeneralConfig.routeLimits(), allowedTerminals(type));
         if (problem != null) {
             status(player, problem);
             return;
@@ -286,8 +286,8 @@ public final class PlannerServer {
      */
     private static Route prepare(EntityPlayer player, VehicleType type, Route route) {
         return resolveRunway(player, type, resolveTarget(player.world, route))
-                .withLoiterMinimums(type.getMinLoiterAltitude(), Math.max(ModConfig.minLoiterRadius, type.getMinLoiterRadius()))
-                .withDropLimit(type.hasDropBay() ? ModConfig.maxCarpetLength : Route.NO_DROP);
+                .withLoiterMinimums(type.getMinLoiterAltitude(), Math.max(GeneralConfig.minLoiterRadius, type.getMinLoiterRadius()))
+                .withDropLimit(type.hasDropBay() ? GeneralConfig.maxCarpetLength : Route.NO_DROP);
     }
 
     /**
@@ -352,7 +352,7 @@ public final class PlannerServer {
             return false;
         }
         Vec3d eyes = player.getPositionEyes(1.0F);
-        Vec3d end = eyes.add(player.getLook(1.0F).scale(ModConfig.maxMarkDistance));
+        Vec3d end = eyes.add(player.getLook(1.0F).scale(GeneralConfig.maxMarkDistance));
         RayTraceResult hit = Raytrace.firstResult(player.world, eyes, end, player);
         if (hit == null) {
             status(player, "message.combat_drones.planner.mark_missed");
@@ -378,7 +378,7 @@ public final class PlannerServer {
             status(player, unit.disabledMessage());
         } else if (type != null) {
             // A unit in flight only ever gets a valid route
-            String problem = RouteValidator.validate(route, unit.posX, unit.posZ, ModConfig.routeLimits(), allowedTerminals(type));
+            String problem = RouteValidator.validate(route, unit.posX, unit.posZ, GeneralConfig.routeLimits(), allowedTerminals(type));
             if (problem != null) {
                 status(player, problem);
             } else {

@@ -1,5 +1,6 @@
 package io.github.duckysmacky.combatdrones.common.entity.station;
 
+import io.github.duckysmacky.combatdrones.common.config.StationsConfig;
 
 import io.github.duckysmacky.combatdrones.common.entity.base.StationEntity;
 import io.github.duckysmacky.combatdrones.common.util.DamageEffects;
@@ -9,7 +10,6 @@ import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.Fx;
 import io.github.duckysmacky.combatdrones.common.registry.ModItems;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.item.ItemEmpStation;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -61,7 +61,7 @@ public class EntityEmpStation extends StationEntity {
         super.entityInit();
         dataManager.register(ACTIVE, false);
         dataManager.register(CHARGE, MAX_CHARGE);
-        dataManager.register(RADIUS, (float) ModConfig.stationRadius);
+        dataManager.register(RADIUS, (float) StationsConfig.stationRadius);
     }
 
     public boolean isActive() {
@@ -91,17 +91,17 @@ public class EntityEmpStation extends StationEntity {
             }
             return;
         }
-        dataManager.set(RADIUS, (float) ModConfig.stationRadius);
+        dataManager.set(RADIUS, (float) StationsConfig.stationRadius);
         float charge = getCharge();
         if (isActive()) {
-            charge = Math.max(0, charge - (float) ModConfig.stationDischargePerSecond / 20);
+            charge = Math.max(0, charge - (float) StationsConfig.stationDischargePerSecond / 20);
             if (charge <= 0) {
                 switchTo(false);
             } else {
                 Emp.fry(world, getFieldCentre(), getRadius(), owner, Emp.Rules.station());
             }
         } else {
-            charge = Math.min(MAX_CHARGE, charge + (float) ModConfig.stationRechargePerSecond / 20);
+            charge = Math.min(MAX_CHARGE, charge + (float) StationsConfig.stationRechargePerSecond / 20);
         }
         dataManager.set(CHARGE, charge);
     }
@@ -165,7 +165,7 @@ public class EntityEmpStation extends StationEntity {
 
     @Override
     public double maxHealth() {
-        return ModConfig.stationHealth;
+        return StationsConfig.stationHealth;
     }
 
     /** The field is drawn with the station, so it mustn't be culled while the coil itself is off screen. */

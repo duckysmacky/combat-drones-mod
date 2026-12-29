@@ -1,6 +1,7 @@
 package io.github.duckysmacky.combatdrones.common.component;
 
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
+import io.github.duckysmacky.combatdrones.common.config.AmmunitionConfig;
+import io.github.duckysmacky.combatdrones.common.config.WeaponsConfig;
 import io.github.duckysmacky.combatdrones.common.data.VehicleType;
 import io.github.duckysmacky.combatdrones.common.entity.base.VehicleEntity;
 import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityFlare;
@@ -93,7 +94,7 @@ public final class AirSeekerComponent {
         int candidateId = -1;
         if (currentId < 0) {
             List<AirSeeker.Candidate> candidates = new ArrayList<>();
-            double range = ModConfig.airMissileLockRange;
+            double range = WeaponsConfig.airMissileLockRange;
             AxisAlignedBB search = host.getEntityBoundingBox().grow(range);
             for (Entity entity : host.world.getEntitiesWithinAABB(Entity.class, search, this::isTarget)) {
                 double angle = angleInSeeker(eye, look, entity);
@@ -106,7 +107,7 @@ public final class AirSeekerComponent {
                 candidateId = best.entityId;
             }
         }
-        int holdTicks = Math.max(1, (int) Math.round(ModConfig.airMissileLockSeconds * 20));
+        int holdTicks = Math.max(1, (int) Math.round(WeaponsConfig.airMissileLockSeconds * 20));
         tracker.tick(currentValid, candidateId, holdTicks);
         sync();
     }
@@ -127,7 +128,7 @@ public final class AirSeekerComponent {
             manager.set(targetKey, targetId);
             manager.set(progressKey, progress);
         }
-        Entity entity = targetId >= 0 && ModConfig.airMissileWarnTarget ? host.world.getEntityByID(targetId) : null;
+        Entity entity = targetId >= 0 && WeaponsConfig.airMissileWarnTarget ? host.world.getEntityByID(targetId) : null;
         EntityPlayerMP warnee = entity == null ? null : StingerServer.warneeOf(entity);
         boolean locked = tracker.isLocked();
         int vehicleId = warnee == null ? -1 : entity.getEntityId();
@@ -154,10 +155,10 @@ public final class AirSeekerComponent {
         if (!aircraft && !sead) {
             return false;
         }
-        if (Emp.spared(host.getOwner(), Emp.ownerOf(entity), ModConfig.airMissileSpares)) {
+        if (Emp.spared(host.getOwner(), Emp.ownerOf(entity), WeaponsConfig.airMissileSpares)) {
             return false;
         }
-        return !(ModConfig.flareBreakLock && aircraft && EntityFlare.hasNearbyFlare(host.world, entity, ModConfig.flareDecoyRadius));
+        return !(AmmunitionConfig.flareBreakLock && aircraft && EntityFlare.hasNearbyFlare(host.world, entity, AmmunitionConfig.flareDecoyRadius));
     }
 
     private static boolean isGoingDown(Entity entity) {
@@ -175,7 +176,7 @@ public final class AirSeekerComponent {
     private double angleInSeeker(Vec3d eye, Vec3d look, Entity target) {
         double angle = AirSeeker.angleInCone(look.x, look.y, look.z,
                 target.posX - eye.x, target.posY + target.height / 2 - eye.y, target.posZ - eye.z,
-                ModConfig.airMissileLockRange, ModConfig.airMissileLockConeDegrees);
+                WeaponsConfig.airMissileLockRange, WeaponsConfig.airMissileLockConeDegrees);
         return angle >= 0 && ReconIntel.hasLineOfSight(host.world, eye, target) ? angle : -1;
     }
 }

@@ -1,12 +1,12 @@
 package io.github.duckysmacky.combatdrones.server.system;
 
+import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
 
 import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityEmpOrb;
 import io.github.duckysmacky.combatdrones.common.util.Feedback;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.registry.ModItems;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.item.ItemEmpGun;
 import io.github.duckysmacky.combatdrones.common.item.ItemLauncher;
 import io.github.duckysmacky.combatdrones.common.network.toclient.EffectPacket;
@@ -119,7 +119,7 @@ public final class EmpGunServer {
             }
             state.charge = 0;
             slow(player, true);
-            sound(player, ModSounds.EMP_GUN_CHARGE, 1.5F, CHARGE_SOUND_SECONDS / (float) ModConfig.gunChargeSeconds);
+            sound(player, ModSounds.EMP_GUN_CHARGE, 1.5F, CHARGE_SOUND_SECONDS / (float) ItemsConfig.gunChargeSeconds);
         } else if ((action == LauncherInputPacket.ACTION_RELEASE || action == LauncherInputPacket.ACTION_CANCEL) && state.charge >= 0) {
             boolean charged = state.charge >= ItemEmpGun.chargeTicks();
             state.charge = -1;
@@ -137,7 +137,7 @@ public final class EmpGunServer {
     private static void fire(EntityPlayerMP player, ItemStack stack) {
         Vec3d look = player.getLookVec();
         Vec3d muzzle = player.getPositionEyes(1.0F).add(look.scale(1.2));
-        player.world.spawnEntity(new EntityEmpOrb(player.world, player.getUniqueID(), muzzle, look.scale(ModConfig.gunProjectileSpeed)));
+        player.world.spawnEntity(new EntityEmpOrb(player.world, player.getUniqueID(), muzzle, look.scale(ItemsConfig.gunProjectileSpeed)));
         ItemLauncher.setLoaded(stack, false);
         sound(player, ModSounds.EMP_GUN_FIRE, 4.0F, 1.0F);
         EffectPacket.empGunFire(player.world, muzzle, look);
@@ -147,8 +147,8 @@ public final class EmpGunServer {
     private static void slow(EntityPlayer player, boolean on) {
         IAttributeInstance speed = player.getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED);
         speed.removeModifier(SLOWDOWN_ID);
-        if (on && ModConfig.gunChargeSlowdown > 0) {
-            speed.applyModifier(new AttributeModifier(SLOWDOWN_ID, "EMP Gun charging", -ModConfig.gunChargeSlowdown, 2).setSaved(false));
+        if (on && ItemsConfig.gunChargeSlowdown > 0) {
+            speed.applyModifier(new AttributeModifier(SLOWDOWN_ID, "EMP Gun charging", -ItemsConfig.gunChargeSlowdown, 2).setSaved(false));
         }
     }
 

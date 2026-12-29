@@ -1,5 +1,6 @@
 package io.github.duckysmacky.combatdrones.client.render.overlay;
 
+import io.github.duckysmacky.combatdrones.common.config.ClientConfig;
 
 import io.github.duckysmacky.combatdrones.client.gui.hud.HudOverlay;
 import io.github.duckysmacky.combatdrones.client.input.PilotController;
@@ -8,7 +9,6 @@ import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.client.gui.hud.Feed;
 import io.github.duckysmacky.combatdrones.client.gui.hud.FeedShader;
 import io.github.duckysmacky.combatdrones.client.gui.hud.Ui;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityCruiseMissile;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
 import net.minecraft.client.gui.ScaledResolution;
@@ -69,7 +69,7 @@ public final class StaticOverlay {
         long linked = HudOverlay.sessionMillis();
         Feed feed = HudOverlay.currentFeed();
         double linkUp = feed == null || linked >= LINK_UP_MILLIS ? 0
-                : LINK_UP_ALPHA * (1 - linked / (double) LINK_UP_MILLIS) * Math.min(1, ModConfig.staticIntensity);
+                : LINK_UP_ALPHA * (1 - linked / (double) LINK_UP_MILLIS) * Math.min(1, ClientConfig.staticIntensity);
         if (feed == Feed.GUNNER) {
             drawGunnerCrt(event.getResolution());
         }
@@ -92,7 +92,7 @@ public final class StaticOverlay {
             Ui.rect(0, height - edge, width, height, bar);
             int sweep = Math.round((height + 16) * progress);
             Ui.fade(0, sweep - 16, width, sweep, Ui.TEXT, 0, Math.round(60 * cover), true);
-            alpha = Math.max(alpha, 0.12 * cover * Math.min(1, ModConfig.staticIntensity));
+            alpha = Math.max(alpha, 0.12 * cover * Math.min(1, ClientConfig.staticIntensity));
         } else if (feed == Feed.GUNSHIP_FLIGHT) {
             Ui.fade(0, 0, event.getResolution().getScaledWidth(), event.getResolution().getScaledHeight() / 6, 0x102338, 65, 0, true);
         }
@@ -103,7 +103,7 @@ public final class StaticOverlay {
         }
         if (PilotController.getPilotedDrone() != null) {
             // Linear in signal loss, which already grows exponentially past half range (75% range -> ~18%, 90% -> ~49%)
-            alpha = Math.max(alpha, (BASE_ALPHA + (1 - PilotController.getSignalQuality()) * MAX_EXTRA_ALPHA) * ModConfig.staticIntensity);
+            alpha = Math.max(alpha, (BASE_ALPHA + (1 - PilotController.getSignalQuality()) * MAX_EXTRA_ALPHA) * ClientConfig.staticIntensity);
         }
         if (alpha <= 0.001) {
             return;
@@ -127,7 +127,7 @@ public final class StaticOverlay {
     }
 
     private static void drawGunnerCrt(ScaledResolution resolution) {
-        double intensity = ModConfig.staticIntensity;
+        double intensity = ClientConfig.staticIntensity;
         if (intensity <= 0) {
             return;
         }

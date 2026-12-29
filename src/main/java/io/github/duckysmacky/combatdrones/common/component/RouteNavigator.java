@@ -1,6 +1,7 @@
 package io.github.duckysmacky.combatdrones.common.component;
 
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
+import io.github.duckysmacky.combatdrones.common.config.GeneralConfig;
+import io.github.duckysmacky.combatdrones.common.config.StationsConfig;
 import io.github.duckysmacky.combatdrones.common.data.VehicleType;
 import io.github.duckysmacky.combatdrones.common.entity.station.EntityRunway;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
@@ -70,7 +71,7 @@ public final class RouteNavigator {
     public boolean takeoffRoll(VehicleType type, FixedWingFlight.State flight) {
         flight.position.set(host.posX, host.posY, host.posZ);
         boolean airborne = RunwayOps.takeoffRoll(flight, homeRunway, type.getMaxSpeed(), takeoffTicks++,
-                (int) Math.round(ModConfig.runwaySpoolUpSeconds * 20), ModConfig.runwayLiftoffSpeed);
+                (int) Math.round(StationsConfig.runwaySpoolUpSeconds * 20), StationsConfig.runwayLiftoffSpeed);
         host.fuel = Math.max(0, host.fuel - DroneSystems.drainPerTick(type.getDrainRatePerTick(), 1));
         host.setPosition(flight.position.x, flight.position.y, flight.position.z);
         if (airborne) {
@@ -100,7 +101,7 @@ public final class RouteNavigator {
     public RouteAutopilot.Command command(VehicleType type, FixedWingFlight.State flight, FixedWingFlight.Params params,
                                           double terrainFloor, double strikeGroundY, double fixedSpeedFraction, WeaponSystem weapons) {
         RouteAutopilot.Situation situation = new RouteAutopilot.Situation(launchY, terrainFloor, host.fuel > 0,
-                host.fuel / type.getBatteryOrFuelCapacity(), ModConfig.lowFuelFraction,
+                host.fuel / type.getBatteryOrFuelCapacity(), GeneralConfig.lowFuelFraction,
                 type.isArmed() && type.getCategory() == VehicleType.Category.MUNITION,
                 strikeGroundY, landingRunway(), runwayFree, fixedSpeedFraction);
         if (recalling) {
@@ -128,7 +129,7 @@ public final class RouteNavigator {
     }
 
     public void ensureLoiter(VehicleType type, FixedWingFlight.State flight, FixedWingFlight.Params params) {
-        double defaultRadius = Math.max(ModConfig.minLoiterRadius, Math.max(Route.DEFAULT_LOITER_RADIUS, type.getMinLoiterRadius()));
+        double defaultRadius = Math.max(GeneralConfig.minLoiterRadius, Math.max(Route.DEFAULT_LOITER_RADIUS, type.getMinLoiterRadius()));
         flight.position.set(host.posX, host.posY, host.posZ);
         route = RouteAutopilot.createLoiterRoute(flight, launchY, defaultRadius, params, route.getRunway());
         waypointIndex = route.size();

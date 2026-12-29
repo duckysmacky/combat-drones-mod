@@ -1,5 +1,6 @@
 package io.github.duckysmacky.combatdrones.client.gui.hud;
 
+import io.github.duckysmacky.combatdrones.common.config.ClientConfig;
 
 import io.github.duckysmacky.combatdrones.client.cache.ClientIntel;
 import io.github.duckysmacky.combatdrones.client.input.LauncherController;
@@ -16,7 +17,6 @@ import io.github.duckysmacky.combatdrones.client.gui.hud.Ui;
 import io.github.duckysmacky.combatdrones.client.gui.hud.UiSounds;
 import io.github.duckysmacky.combatdrones.client.gui.hud.AircraftFeed;
 import io.github.duckysmacky.combatdrones.client.gui.hud.Widgets;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityCruiseMissile;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityHandFlownDrone;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
@@ -150,7 +150,7 @@ public final class HudOverlay {
         }
         int shown = 0;
         for (ClientIntel.Warning warning : ClientIntel.getWarnings()) {
-            if (shown++ >= ModConfig.maxLockWarnings) {
+            if (shown++ >= ClientConfig.maxLockWarnings) {
                 break;
             }
             drawLockAlert(resolution, top, warning);

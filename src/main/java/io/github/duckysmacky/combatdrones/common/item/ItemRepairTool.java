@@ -1,8 +1,8 @@
 package io.github.duckysmacky.combatdrones.common.item;
 
+import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.util.Raytrace;
 import io.github.duckysmacky.combatdrones.common.entity.base.Repairable;
 import net.minecraft.entity.EntityLivingBase;
@@ -44,18 +44,18 @@ public class ItemRepairTool extends ItemWithTooltip {
 
     @Override
     public int getMaxDamage(ItemStack stack) {
-        return Math.max(1, (int) Math.round(ModConfig.repairDurabilitySeconds * 20));
+        return Math.max(1, (int) Math.round(ItemsConfig.repairDurabilitySeconds * 20));
     }
 
     /** {@code heat} after {@code elapsedTicks} unused; the first tick doesn't count, so steady use never cools. */
     public static float cooled(float heat, long elapsedTicks, boolean overheated) {
-        double seconds = overheated ? ModConfig.repairOverheatCooldownSeconds : ModConfig.repairCoolSeconds;
+        double seconds = overheated ? ItemsConfig.repairOverheatCooldownSeconds : ItemsConfig.repairCoolSeconds;
         return (float) Math.max(0, heat - Math.max(0, elapsedTicks - 1) / (seconds * 20));
     }
 
     /** Heat added by one tick of burning. */
     public static float heatPerTick() {
-        return (float) (1 / (ModConfig.repairHeatSeconds * 20));
+        return (float) (1 / (ItemsConfig.repairHeatSeconds * 20));
     }
 
     /** 0 = cold, 1 = overheating. */
@@ -124,11 +124,11 @@ public class ItemRepairTool extends ItemWithTooltip {
         setHeat(stack, heat, now, overheated);
 
         Vec3d eyes = player.getPositionEyes(1.0F);
-        RayTraceResult hit = Raytrace.firstResult(player.world, eyes, eyes.add(player.getLookVec().scale(ModConfig.repairReach)), player);
+        RayTraceResult hit = Raytrace.firstResult(player.world, eyes, eyes.add(player.getLookVec().scale(ItemsConfig.repairReach)), player);
         Repairable target = hit != null && hit.entityHit instanceof Repairable ? (Repairable) hit.entityHit : null;
         float health = target == null ? -1 : target.repairableHealth();
         if (health >= 0 && health < 1) {
-            target.repair((float) (ModConfig.repairPercentPerSecond / 100 / 20));
+            target.repair((float) (ItemsConfig.repairPercentPerSecond / 100 / 20));
             float repaired = target.repairableHealth();
             if (repaired >= 1) {
                 player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.repair_tool.repaired"), true);

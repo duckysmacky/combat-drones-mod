@@ -3,7 +3,6 @@ package io.github.duckysmacky.combatdrones.server.system;
 
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityHandFlownDrone;
 import io.github.duckysmacky.combatdrones.CombatDrones;
-import io.github.duckysmacky.combatdrones.common.config.DroneSettings;
 import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.network.toclient.FiberPacket;
 import io.github.duckysmacky.combatdrones.common.network.ModNetwork;

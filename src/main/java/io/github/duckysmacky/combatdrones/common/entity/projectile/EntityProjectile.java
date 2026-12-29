@@ -1,5 +1,9 @@
 package io.github.duckysmacky.combatdrones.common.entity.projectile;
 
+import io.github.duckysmacky.combatdrones.common.config.AmmunitionConfig;
+import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
+import io.github.duckysmacky.combatdrones.common.config.StatesConfig;
+import io.github.duckysmacky.combatdrones.common.config.WeaponsConfig;
 
 import io.github.duckysmacky.combatdrones.common.entity.base.EmpTarget;
 import io.github.duckysmacky.combatdrones.common.entity.station.EntitySamLauncher;
@@ -10,7 +14,6 @@ import io.github.duckysmacky.combatdrones.common.util.VehicleExplosion;
 import io.github.duckysmacky.combatdrones.common.world.ChunkAnchor;
 import io.github.duckysmacky.combatdrones.server.system.Emp;
 import io.github.duckysmacky.combatdrones.server.system.StingerServer;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.physics.ArtilleryBallistics;
 import io.github.duckysmacky.combatdrones.common.physics.DownedFall;
 import io.github.duckysmacky.combatdrones.common.physics.FlareDecoy;
@@ -236,7 +239,7 @@ public class EntityProjectile extends Entity implements ChunkAnchor.Holder, EmpT
         }
         if (emped) {
             Vector3d velocity = new Vector3d(motionX, motionY, motionZ);
-            DownedFall.Attitude attitude = DownedFall.step(velocity, rotationYaw, 0, ModConfig.empedFall());
+            DownedFall.Attitude attitude = DownedFall.step(velocity, rotationYaw, 0, StatesConfig.empedFall());
             motionX = velocity.x;
             motionY = velocity.y;
             motionZ = velocity.z;
@@ -249,7 +252,7 @@ public class EntityProjectile extends Entity implements ChunkAnchor.Holder, EmpT
             guidance = null;
         }
         Entity chased = getTarget();
-        if (chased != null && !(chased instanceof EntityFlare) && ModConfig.flareDecoyChance > 0 && ModConfig.flareDecoyRadius > 0) {
+        if (chased != null && !(chased instanceof EntityFlare) && AmmunitionConfig.flareDecoyChance > 0 && AmmunitionConfig.flareDecoyRadius > 0) {
             EntityFlare decoy = findDecoyFlare(from, new Vec3d(motionX, motionY, motionZ), chased);
             if (decoy != null) {
                 target = decoy;
@@ -269,7 +272,7 @@ public class EntityProjectile extends Entity implements ChunkAnchor.Holder, EmpT
                 chased = null;
             } else {
                 if (age % 10 == 0 && !(chased instanceof EntityFlare)) {
-                    boolean warn = getKind() == Kind.AIR_MISSILE ? ModConfig.airMissileWarnTarget : ModConfig.stingerWarnTarget;
+                    boolean warn = getKind() == Kind.AIR_MISSILE ? WeaponsConfig.airMissileWarnTarget : ItemsConfig.stingerWarnTarget;
                     if (warn) {
                         StingerServer.warnInbound(chased, shooter != null ? shooter : this);
                     }
@@ -318,7 +321,7 @@ public class EntityProjectile extends Entity implements ChunkAnchor.Holder, EmpT
 
     @Nullable
     private EntityFlare findDecoyFlare(Vec3d from, Vec3d velocity, Entity chased) {
-        double radius = ModConfig.flareDecoyRadius;
+        double radius = AmmunitionConfig.flareDecoyRadius;
         Vec3d targetPos = new Vec3d(chased.posX, chased.posY + chased.height / 2, chased.posZ);
         AxisAlignedBB search = getEntityBoundingBox().union(chased.getEntityBoundingBox()).grow(radius);
         List<EntityFlare> flares = world.getEntitiesWithinAABB(EntityFlare.class, search, flare -> flare != null && !flare.isDead);
@@ -330,7 +333,7 @@ public class EntityProjectile extends Entity implements ChunkAnchor.Holder, EmpT
                     new Vec3(targetPos.x, targetPos.y, targetPos.z),
                     new Vec3(flarePos.x, flarePos.y, flarePos.z),
                     radius)
-                    && flare.tryDecoy(getEntityId(), ModConfig.flareDecoyChance)) {
+                    && flare.tryDecoy(getEntityId(), AmmunitionConfig.flareDecoyChance)) {
                 return flare;
             }
         }

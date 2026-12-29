@@ -1,11 +1,16 @@
 package io.github.duckysmacky.combatdrones.common.network.toclient;
 
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
+import io.github.duckysmacky.combatdrones.common.config.AmmunitionConfig;
+import io.github.duckysmacky.combatdrones.common.config.GeneralConfig;
+import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
+import io.github.duckysmacky.combatdrones.common.config.StatesConfig;
+import io.github.duckysmacky.combatdrones.common.config.StationsConfig;
+import io.github.duckysmacky.combatdrones.common.config.WeaponsConfig;
 import io.github.duckysmacky.combatdrones.common.data.AerialBombType;
 import io.github.duckysmacky.combatdrones.common.data.BatteryPack;
 import io.github.duckysmacky.combatdrones.common.data.DropBombType;
-import io.github.duckysmacky.combatdrones.common.data.VehicleType;
 import io.github.duckysmacky.combatdrones.common.data.RocketType;
+import io.github.duckysmacky.combatdrones.common.data.VehicleType;
 import io.netty.buffer.ByteBuf;
 import net.minecraftforge.fml.common.network.ByteBufUtils;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
@@ -15,8 +20,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Server to client on login and config reload: every drone type as JSON keyed by ID, battery pack, bomb and rocket values, and
- * the server settings client-side prediction depends on.
+ * Server to client on login and config reload: every vehicle type as JSON keyed by ID (carrying all per-vehicle
+ * stats), ammunition/battery tables, and the non-vehicle server settings needed by client prediction and tooltips.
  */
 public class TypeSyncPacket implements IMessage {
     private final Map<String, String> typesJson = new LinkedHashMap<>();
@@ -28,20 +33,16 @@ public class TypeSyncPacket implements IMessage {
     private final int[] rocketBayUnits = new int[RocketType.values().length];
     private final double[] rocketBlast = new double[RocketType.values().length];
     private final int[] aerialBayUnits = new int[AerialBombType.values().length];
-    /** Per size: blast power, hand-drop cooldown, carpet interval. */
-    private final double[][] aerialStats = new double[AerialBombType.values().length][3];
+    private final double[] aerialBlast = new double[AerialBombType.values().length];
     private boolean worldBorderCollision;
-    private double steerConeDegrees;
     private double[] fall = new double[8];
     private double[] repair = new double[4];
-    private double launchRampHealth = ModConfig.launchRampHealth;
-    private double runwayHealth = ModConfig.runwayHealth;
-    private double detectorRange = ModConfig.detectorRange;
-    private double artilleryBlast = ModConfig.artilleryBlastPower;
-    private double airMissileLockCone = ModConfig.airMissileLockConeDegrees;
-    private double airMissileBlast = ModConfig.airMissileBlastPower;
-    private double crateDropInterval = ModConfig.crateDropIntervalTicks;
-    private final Map<String, Double> grenadeBonus = new LinkedHashMap<>();
+    private double launchRampHealth = StationsConfig.launchRampHealth;
+    private double runwayHealth = StationsConfig.runwayHealth;
+    private double detectorRange = ItemsConfig.detectorRange;
+    private double artilleryBlast = AmmunitionConfig.artilleryBlastPower;
+    private double airMissileLockCone = WeaponsConfig.airMissileLockConeDegrees;
+    private double airMissileBlast = AmmunitionConfig.airMissileBlastPower;
 
     public TypeSyncPacket() {
     }
@@ -49,7 +50,6 @@ public class TypeSyncPacket implements IMessage {
     public TypeSyncPacket(Collection<VehicleType> types) {
         for (VehicleType type : types) {
             typesJson.put(type.getId(), type.toJson());
-            grenadeBonus.put(type.getId(), ModConfig.droneSettings(type).grenadeBlastBonus);
         }
         for (BatteryPack pack : BatteryPack.values()) {
             packCapacity[pack.ordinal()] = pack.getCapacityMultiplier();
@@ -66,15 +66,13 @@ public class TypeSyncPacket implements IMessage {
         }
         for (AerialBombType bomb : AerialBombType.values()) {
             aerialBayUnits[bomb.ordinal()] = bomb.getBayUnits();
-            aerialStats[bomb.ordinal()] = new double[]{bomb.getBlastPower(), bomb.getCooldownTicks(), bomb.getCarpetIntervalTicks()};
+            aerialBlast[bomb.ordinal()] = bomb.getBlastPower();
         }
-        worldBorderCollision = ModConfig.worldBorderCollision;
-        steerConeDegrees = ModConfig.steerConeDegrees;
-        fall = ModConfig.syncedFall();
-        repair = ModConfig.syncedRepair();
+        worldBorderCollision = GeneralConfig.worldBorderCollision;
+        fall = StatesConfig.syncedFall();
+        repair = ItemsConfig.syncedRepair();
     }
 
-    /** Client side: adopt the server's battery pack and bomb values and synced settings. */
     public void applyEquipment() {
         for (BatteryPack pack : BatteryPack.values()) {
             pack.setMultipliers(packCapacity[pack.ordinal()], packPerformance[pack.ordinal()]);
@@ -86,21 +84,17 @@ public class TypeSyncPacket implements IMessage {
             rocket.set(rocketBayUnits[rocket.ordinal()], rocketBlast[rocket.ordinal()]);
         }
         for (AerialBombType bomb : AerialBombType.values()) {
-            double[] stats = aerialStats[bomb.ordinal()];
-            bomb.set(aerialBayUnits[bomb.ordinal()], stats[0], stats[1], stats[2]);
+            bomb.set(aerialBayUnits[bomb.ordinal()], aerialBlast[bomb.ordinal()]);
         }
-        ModConfig.worldBorderCollision = worldBorderCollision;
-        ModConfig.steerConeDegrees = steerConeDegrees;
-        ModConfig.applySyncedFall(fall);
-        ModConfig.applySyncedRepair(repair);
-        ModConfig.launchRampHealth = launchRampHealth;
-        ModConfig.runwayHealth = runwayHealth;
-        ModConfig.detectorRange = detectorRange;
-        ModConfig.artilleryBlastPower = artilleryBlast;
-        ModConfig.airMissileLockConeDegrees = airMissileLockCone;
-        ModConfig.airMissileBlastPower = airMissileBlast;
-        ModConfig.crateDropIntervalTicks = crateDropInterval;
-        grenadeBonus.forEach(ModConfig::applySyncedGrenadeBlastBonus);
+        GeneralConfig.worldBorderCollision = worldBorderCollision;
+        StatesConfig.applySyncedFall(fall);
+        ItemsConfig.applySyncedRepair(repair);
+        StationsConfig.launchRampHealth = launchRampHealth;
+        StationsConfig.runwayHealth = runwayHealth;
+        ItemsConfig.detectorRange = detectorRange;
+        AmmunitionConfig.artilleryBlastPower = artilleryBlast;
+        WeaponsConfig.airMissileLockConeDegrees = airMissileLockCone;
+        AmmunitionConfig.airMissileBlastPower = airMissileBlast;
     }
 
     public Map<String, String> getTypesJson() {
@@ -114,7 +108,6 @@ public class TypeSyncPacket implements IMessage {
             typesJson.put(ByteBufUtils.readUTF8String(buf), ByteBufUtils.readUTF8String(buf));
         }
         for (int index = 0; index < packCapacity.length; index++) {
-            // Clamp like the config does, so a hostile server can't send absurd values
             packCapacity[index] = Math.max(0.1, Math.min(10, buf.readDouble()));
             packPerformance[index] = Math.max(0.1, Math.min(2, buf.readDouble()));
         }
@@ -129,51 +122,25 @@ public class TypeSyncPacket implements IMessage {
         }
         for (int index = 0; index < aerialBayUnits.length; index++) {
             aerialBayUnits[index] = Math.max(1, Math.min(16, buf.readInt()));
-            aerialStats[index] = new double[]{Math.max(0, Math.min(20, buf.readDouble())), Math.max(1, Math.min(1200, buf.readDouble())),
-                    Math.max(1, Math.min(1200, buf.readDouble()))};
+            aerialBlast[index] = Math.max(0, Math.min(20, buf.readDouble()));
         }
         worldBorderCollision = buf.readBoolean();
-        steerConeDegrees = Math.max(0, Math.min(60, buf.readDouble()));
         for (int index = 0; index < fall.length; index++) {
             fall[index] = buf.readDouble();
         }
         for (int index = 0; index < repair.length; index++) {
             repair[index] = buf.readDouble();
         }
-        if (buf.readableBytes() >= 2 * Double.BYTES) {
-            double ramp = buf.readDouble();
-            double runway = buf.readDouble();
-            if (ramp >= 1 && ramp <= 1000 && runway >= 1 && runway <= 1000) {
-                launchRampHealth = ramp;
-                runwayHealth = runway;
-            }
-        }
-        if (buf.readableBytes() >= (2L + typesJson.size()) * Double.BYTES) {
-            double range = buf.readDouble();
-            double blast = buf.readDouble();
-            if (range >= 4 && range <= 256) {
-                detectorRange = range;
-            }
-            if (blast >= 0 && blast <= 12) {
-                artilleryBlast = blast;
-            }
-            for (String id : typesJson.keySet()) {
-                grenadeBonus.put(id, buf.readDouble());
-            }
-        }
-        if (buf.readableBytes() >= 2 * Double.BYTES) {
-            double cone = buf.readDouble();
-            double airBlast = buf.readDouble();
-            if (cone >= 2 && cone <= 35) {
-                airMissileLockCone = cone;
-            }
-            if (airBlast >= 0 && airBlast <= 10) {
-                airMissileBlast = airBlast;
-            }
-        }
-        if (buf.readableBytes() >= Double.BYTES) {
-            crateDropInterval = Math.max(1, Math.min(1200, buf.readDouble()));
-        }
+        launchRampHealth = clamp(buf.readDouble(), 1, 1000, launchRampHealth);
+        runwayHealth = clamp(buf.readDouble(), 1, 1000, runwayHealth);
+        detectorRange = clamp(buf.readDouble(), 4, 256, detectorRange);
+        artilleryBlast = clamp(buf.readDouble(), 0, 12, artilleryBlast);
+        airMissileLockCone = clamp(buf.readDouble(), 2, 35, airMissileLockCone);
+        airMissileBlast = clamp(buf.readDouble(), 0, 10, airMissileBlast);
+    }
+
+    private static double clamp(double value, double min, double max, double fallback) {
+        return Double.isFinite(value) && value >= min && value <= max ? value : fallback;
     }
 
     @Override
@@ -198,12 +165,9 @@ public class TypeSyncPacket implements IMessage {
         }
         for (int index = 0; index < aerialBayUnits.length; index++) {
             buf.writeInt(aerialBayUnits[index]);
-            for (double stat : aerialStats[index]) {
-                buf.writeDouble(stat);
-            }
+            buf.writeDouble(aerialBlast[index]);
         }
         buf.writeBoolean(worldBorderCollision);
-        buf.writeDouble(steerConeDegrees);
         for (double value : fall) {
             buf.writeDouble(value);
         }
@@ -214,12 +178,7 @@ public class TypeSyncPacket implements IMessage {
         buf.writeDouble(runwayHealth);
         buf.writeDouble(detectorRange);
         buf.writeDouble(artilleryBlast);
-        for (String id : typesJson.keySet()) {
-            buf.writeDouble(grenadeBonus.get(id));
-        }
         buf.writeDouble(airMissileLockCone);
         buf.writeDouble(airMissileBlast);
-        buf.writeDouble(crateDropInterval);
     }
-
 }

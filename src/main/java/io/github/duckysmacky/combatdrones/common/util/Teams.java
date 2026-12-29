@@ -1,7 +1,7 @@
 package io.github.duckysmacky.combatdrones.common.util;
 
+import io.github.duckysmacky.combatdrones.common.config.GeneralConfig;
 import com.mojang.authlib.GameProfile;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.scoreboard.ScorePlayerTeam;
@@ -50,7 +50,7 @@ public final class Teams {
     }
 
     static boolean isIgnoredTeam(String teamName) {
-        for (String ignored : ModConfig.ignoredTeams) {
+        for (String ignored : GeneralConfig.ignoredTeams) {
             if (ignored.equalsIgnoreCase(teamName)) {
                 return true;
             }

@@ -1,5 +1,8 @@
 package io.github.duckysmacky.combatdrones.common.entity.station;
 
+import io.github.duckysmacky.combatdrones.common.config.AmmunitionConfig;
+import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
+import io.github.duckysmacky.combatdrones.common.config.StationsConfig;
 
 import io.github.duckysmacky.combatdrones.common.entity.base.EmpTarget;
 import io.github.duckysmacky.combatdrones.common.entity.base.StationEntity;
@@ -16,7 +19,6 @@ import io.github.duckysmacky.combatdrones.server.system.ReconIntel;
 import io.github.duckysmacky.combatdrones.server.system.StingerServer;
 import io.github.duckysmacky.combatdrones.common.registry.ModItems;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.item.ItemVehicle;
 import io.github.duckysmacky.combatdrones.common.item.ItemSamLauncher;
 import io.github.duckysmacky.combatdrones.common.network.toclient.EffectPacket;
@@ -140,7 +142,7 @@ public class EntitySamLauncher extends StationEntity implements EmpTarget {
 
     @Override
     public double maxHealth() {
-        return ModConfig.samHealth;
+        return StationsConfig.samHealth;
     }
 
     @Override
@@ -202,7 +204,7 @@ public class EntitySamLauncher extends StationEntity implements EmpTarget {
         if (slewTo(target)) {
             lockTicks++;
         }
-        int lockNeeded = (int) Math.round(ModConfig.samLockSeconds * 20);
+        int lockNeeded = (int) Math.round(StationsConfig.samLockSeconds * 20);
         boolean locked = lockTicks >= lockNeeded;
         dataManager.set(STATE, locked ? LOCKED : TRACKING);
         warn(target, locked, lockNeeded == 0 ? 1 : Math.max(0.01F, (float) lockTicks / lockNeeded));
@@ -214,17 +216,17 @@ public class EntitySamLauncher extends StationEntity implements EmpTarget {
     /** A flying vehicle the radar sees and the launcher may engage. */
     private boolean trackable(Entity entity) {
         if (!entity.isEntityAlive() || entity.world != world || !Emp.isVehicle(entity) || entity.onGround || isGoingDown(entity)
-                || EntityAircraft.hasRadarStealth(entity) || Emp.spared(owner, Emp.ownerOf(entity), ModConfig.samSpares)) {
+                || EntityAircraft.hasRadarStealth(entity) || Emp.spared(owner, Emp.ownerOf(entity), StationsConfig.samSpares)) {
             return false;
         }
         double distanceSq = entity.getDistanceSq(posX, posY + RADAR_HEIGHT, posZ);
-        if (distanceSq > ModConfig.samRadarRange * ModConfig.samRadarRange || distanceSq < ModConfig.samMinRange * ModConfig.samMinRange) {
+        if (distanceSq > StationsConfig.samRadarRange * StationsConfig.samRadarRange || distanceSq < StationsConfig.samMinRange * StationsConfig.samMinRange) {
             return false;
         }
-        if (entity.posY - world.getHeight(new BlockPos(entity)).getY() < ModConfig.samMinAltitude) {
+        if (entity.posY - world.getHeight(new BlockPos(entity)).getY() < StationsConfig.samMinAltitude) {
             return false;
         }
-        if (ModConfig.flareBreakLock && EntityFlare.hasNearbyFlare(world, entity, ModConfig.flareDecoyRadius)) {
+        if (AmmunitionConfig.flareBreakLock && EntityFlare.hasNearbyFlare(world, entity, AmmunitionConfig.flareDecoyRadius)) {
             return false;
         }
         return ReconIntel.hasLineOfSight(world, new Vec3d(posX, posY + RADAR_HEIGHT, posZ), entity);
@@ -250,7 +252,7 @@ public class EntitySamLauncher extends StationEntity implements EmpTarget {
     private Entity scan() {
         Entity best = null;
         double bestSq = Double.MAX_VALUE;
-        AxisAlignedBB area = getEntityBoundingBox().grow(ModConfig.samRadarRange);
+        AxisAlignedBB area = getEntityBoundingBox().grow(StationsConfig.samRadarRange);
         for (Entity entity : world.getEntitiesWithinAABB(Entity.class, area, entity -> entity != null && trackable(entity) && !engaged(entity))) {
             double distanceSq = getDistanceSq(entity);
             if (distanceSq < bestSq) {
@@ -268,7 +270,7 @@ public class EntitySamLauncher extends StationEntity implements EmpTarget {
         double dz = target.posZ - posZ;
         float wantYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         float wantElevation = MathHelper.clamp((float) Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))), MIN_ELEVATION, MAX_ELEVATION);
-        float slew = (float) ModConfig.samSlewDegreesPerTick;
+        float slew = (float) StationsConfig.samSlewDegreesPerTick;
         float yawError = MathHelper.wrapDegrees(wantYaw - dataManager.get(TURRET_YAW));
         float elevationError = wantElevation - dataManager.get(ELEVATION);
         float yawStep = MathHelper.clamp(yawError, -slew, slew);
@@ -283,13 +285,13 @@ public class EntitySamLauncher extends StationEntity implements EmpTarget {
         double elevation = Math.toRadians(dataManager.get(ELEVATION));
         Vec3d direction = new Vec3d(-Math.sin(yaw) * Math.cos(elevation), Math.sin(elevation), Math.cos(yaw) * Math.cos(elevation));
         Vec3d muzzle = new Vec3d(posX, posY + POD_HEIGHT, posZ).add(direction.scale(1.2));
-        EntityProjectile missile = new EntityProjectile(world, this, owner, muzzle, direction.scale(ModConfig.samMissileSpeed), EntityProjectile.Kind.INTERCEPTOR,
-                (float) ModConfig.samBlastPower, (float) ModConfig.samDamage)
-                .home(target, ModConfig.samTurnDegreesPerTick, (int) Math.round(ModConfig.samFuelSeconds * 20));
+        EntityProjectile missile = new EntityProjectile(world, this, owner, muzzle, direction.scale(AmmunitionConfig.samMissileSpeed), EntityProjectile.Kind.INTERCEPTOR,
+                (float) AmmunitionConfig.samBlastPower, (float) AmmunitionConfig.samDamage)
+                .home(target, AmmunitionConfig.samTurnDegreesPerTick, (int) Math.round(AmmunitionConfig.samFuelSeconds * 20));
         world.spawnEntity(missile);
         inFlight.add(missile);
         dataManager.set(MISSILES, getMissiles() - 1);
-        cooldown = (int) Math.round(ModConfig.samSalvoSeconds * 20);
+        cooldown = (int) Math.round(StationsConfig.samSalvoSeconds * 20);
         world.playSound(null, muzzle.x, muzzle.y, muzzle.z, ModSounds.STINGER_FIRE, SoundCategory.NEUTRAL, 6.0F, 0.75F);
         EffectPacket.stingerLaunch(world, muzzle, direction);
         // The missile keeps the target warned from here on
@@ -310,7 +312,7 @@ public class EntitySamLauncher extends StationEntity implements EmpTarget {
 
     /** Keeps whoever answers for the target told, every few ticks, and tells the last one when it stops. */
     private void warn(@Nullable Entity target, boolean locked, float progress) {
-        EntityPlayerMP warnee = target != null && ModConfig.stingerWarnTarget ? StingerServer.warneeOf(target) : null;
+        EntityPlayerMP warnee = target != null && ItemsConfig.stingerWarnTarget ? StingerServer.warneeOf(target) : null;
         int vehicleId = warnee == null ? -1 : target.getEntityId();
         if (warned != null && (warned != warnee || warnedLocked != locked || warnedVehicle != vehicleId) && !warned.hasDisconnected()) {
             ModNetwork.CHANNEL.sendTo(LockWarningPacket.ended(warnedLocked, LockWarningPacket.STINGER, warnedVehicle, getEntityId()), warned);
@@ -343,14 +345,14 @@ public class EntitySamLauncher extends StationEntity implements EmpTarget {
         }
         ItemStack held = player.getHeldItem(hand);
         if (held.getItem() == ModItems.interceptorMissile) {
-            int room = ModConfig.samCapacity - getMissiles();
+            int room = StationsConfig.samCapacity - getMissiles();
             if (room <= 0) {
                 player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.sam.full"), true);
                 Feedback.deny(player);
             } else {
                 dataManager.set(MISSILES, getMissiles() + AmmoLoading.load(player, held, room, 1));
                 Feedback.done(this, ModSounds.STINGER_RELOAD, 0.8F);
-                player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.sam.loaded", getMissiles(), ModConfig.samCapacity), true);
+                player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.sam.loaded", getMissiles(), StationsConfig.samCapacity), true);
             }
         } else if (player.isSneaking()) {
             ItemHandlerHelper.giveItemToPlayer(player, ItemVehicle.withHealth(ItemSamLauncher.withMissiles(new ItemStack(ModItems.samLauncher), getMissiles()), getHealth()));
@@ -358,8 +360,8 @@ public class EntitySamLauncher extends StationEntity implements EmpTarget {
             setDead();
         } else {
             String radar = isEmpDisabled() ? "jammed" : getState() == IDLE ? "scanning" : "tracking";
-            player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.sam.status", getMissiles(), ModConfig.samCapacity,
-                    new TextComponentTranslation("message.combat_drones.sam.radar." + radar), Math.round(getHealth() * ModConfig.samHealth)), true);
+            player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.sam.status", getMissiles(), StationsConfig.samCapacity,
+                    new TextComponentTranslation("message.combat_drones.sam.radar." + radar), Math.round(getHealth() * StationsConfig.samHealth)), true);
         }
         return true;
     }

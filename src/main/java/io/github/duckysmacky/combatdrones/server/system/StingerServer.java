@@ -1,5 +1,7 @@
 package io.github.duckysmacky.combatdrones.server.system;
 
+import io.github.duckysmacky.combatdrones.common.config.AmmunitionConfig;
+import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
 
 import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityFlare;
 import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityProjectile;
@@ -8,7 +10,6 @@ import io.github.duckysmacky.combatdrones.common.util.Feedback;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.registry.ModItems;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.item.ItemStinger;
 import io.github.duckysmacky.combatdrones.common.network.toclient.EffectPacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.LauncherInputPacket;
@@ -155,7 +156,7 @@ public final class StingerServer {
         }
         Entity candidate = candidate(player);
         if (candidate != null) {
-            state.seeking = new LockOnAttempt((int) Math.round(ModConfig.stingerLockSeconds * 20), GRACE_TICKS);
+            state.seeking = new LockOnAttempt((int) Math.round(ItemsConfig.stingerLockSeconds * 20), GRACE_TICKS);
             state.seeking.start(candidate.getEntityId());
         }
     }
@@ -172,7 +173,7 @@ public final class StingerServer {
             state.sentProgress = progress;
             ModNetwork.CHANNEL.sendTo(new StingerStatePacket(target, progress), player);
         }
-        Entity entity = target >= 0 && ModConfig.stingerWarnTarget ? player.world.getEntityByID(target) : null;
+        Entity entity = target >= 0 && ItemsConfig.stingerWarnTarget ? player.world.getEntityByID(target) : null;
         warn(state, player.getEntityId(), entity, state.locked >= 0, progress);
     }
 
@@ -198,7 +199,7 @@ public final class StingerServer {
 
     /** A missile in flight keeps its target's warning up, under the launcher that fired it. */
     public static void warnInbound(Entity target, Entity launcher) {
-        EntityPlayerMP warnee = ModConfig.stingerWarnTarget ? warneeOf(target) : null;
+        EntityPlayerMP warnee = ItemsConfig.stingerWarnTarget ? warneeOf(target) : null;
         if (warnee != null) {
             ModNetwork.CHANNEL.sendTo(new LockWarningPacket(true, LOCKED_WARNING_SECONDS, LockWarningPacket.STINGER, target, launcher.getEntityId()), warnee);
         }
@@ -232,7 +233,7 @@ public final class StingerServer {
             target = null;
         }
         String refused = !ItemStinger.isLoaded(stack) ? "message.combat_drones.stinger.empty"
-                : target == null && !ModConfig.stingerAllowDumbFire ? "message.combat_drones.stinger.no_lock" : null;
+                : target == null && !ItemsConfig.stingerAllowDumbFire ? "message.combat_drones.stinger.no_lock" : null;
         if (refused != null) {
             player.sendStatusMessage(new TextComponentTranslation(refused), true);
             Feedback.deny(player);
@@ -240,9 +241,9 @@ public final class StingerServer {
         }
         Vec3d look = player.getLookVec();
         Vec3d muzzle = player.getPositionEyes(1.0F).add(look.scale(1.2));
-        player.world.spawnEntity(new EntityProjectile(player.world, player, player.getUniqueID(), muzzle, look.scale(ModConfig.stingerMissileSpeed),
-                EntityProjectile.Kind.STINGER, (float) ModConfig.stingerBlastPower, (float) ModConfig.stingerDamage)
-                .home(target, ModConfig.stingerTurnDegreesPerTick, (int) Math.round(ModConfig.stingerFuelSeconds * 20)));
+        player.world.spawnEntity(new EntityProjectile(player.world, player, player.getUniqueID(), muzzle, look.scale(AmmunitionConfig.stingerMissileSpeed),
+                EntityProjectile.Kind.STINGER, (float) AmmunitionConfig.stingerBlastPower, (float) AmmunitionConfig.stingerDamage)
+                .home(target, AmmunitionConfig.stingerTurnDegreesPerTick, (int) Math.round(AmmunitionConfig.stingerFuelSeconds * 20)));
         ItemStinger.setLoaded(stack, false);
         state.seeking = null;
         state.locked = -1;
@@ -253,20 +254,20 @@ public final class StingerServer {
     /** A flying vehicle this player's launcher will go for (flares nearby break the lock). */
     private static boolean lockable(EntityPlayerMP player, @Nullable Entity entity) {
         return entity != null && entity.isEntityAlive() && Emp.isVehicle(entity) && !EntityAircraft.hasRadarStealth(entity)
-                && !Emp.spared(player.getUniqueID(), Emp.ownerOf(entity), ModConfig.stingerSpares)
-                && !(ModConfig.flareBreakLock && EntityFlare.hasNearbyFlare(player.world, entity, ModConfig.flareDecoyRadius));
+                && !Emp.spared(player.getUniqueID(), Emp.ownerOf(entity), ItemsConfig.stingerSpares)
+                && !(AmmunitionConfig.flareBreakLock && EntityFlare.hasNearbyFlare(player.world, entity, AmmunitionConfig.flareDecoyRadius));
     }
 
     /** Degrees between the player's line of sight and {@code target} if it is inside the seeker circle, in range and in sight; else -1. */
     private static double inSeeker(EntityPlayerMP player, Entity target) {
         Vec3d eye = player.getPositionEyes(1.0F);
-        double range = ModConfig.stingerLockRange;
+        double range = ItemsConfig.stingerLockRange;
         if (target.getDistanceSq(eye.x, eye.y, eye.z) > range * range) {
             return -1;
         }
         Vec3d look = player.getLookVec();
         double angle = LockOnAttempt.angleBetween(look.x, look.y, look.z, target.posX - eye.x, target.posY + target.height / 2 - eye.y, target.posZ - eye.z);
-        return angle <= ModConfig.stingerLockConeDegrees && ReconIntel.hasLineOfSight(player.world, eye, target) ? angle : -1;
+        return angle <= ItemsConfig.stingerLockConeDegrees && ReconIntel.hasLineOfSight(player.world, eye, target) ? angle : -1;
     }
 
     /** The lockable aircraft nearest the middle of the scope, or null. */
@@ -274,7 +275,7 @@ public final class StingerServer {
     private static Entity candidate(EntityPlayerMP player) {
         Entity best = null;
         double bestAngle = Double.MAX_VALUE;
-        AxisAlignedBB area = player.getEntityBoundingBox().grow(ModConfig.stingerLockRange);
+        AxisAlignedBB area = player.getEntityBoundingBox().grow(ItemsConfig.stingerLockRange);
         for (Entity entity : player.world.getEntitiesWithinAABB(Entity.class, area, entity -> lockable(player, entity))) {
             double angle = inSeeker(player, entity);
             if (angle >= 0 && angle < bestAngle) {

@@ -1,9 +1,9 @@
 package io.github.duckysmacky.combatdrones.client.gui.hud;
 
+import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
 import io.github.duckysmacky.combatdrones.client.input.DroneKeys;
 import io.github.duckysmacky.combatdrones.client.input.LauncherController;
 import io.github.duckysmacky.combatdrones.client.render.overlay.Tooltips;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.item.ItemStinger;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
@@ -71,7 +71,7 @@ public final class StingerScope {
         surround(centerX, centerY, optic, Math.hypot(width, height));
 
         // The seeker circle is the lock cone at the scope's magnification
-        double seeker = Math.tan(Math.toRadians(ModConfig.stingerLockConeDegrees)) / Math.tan(Math.toRadians(fov / 2)) * height / 2;
+        double seeker = Math.tan(Math.toRadians(ItemsConfig.stingerLockConeDegrees)) / Math.tan(Math.toRadians(fov / 2)) * height / 2;
         seeker = Math.min(seeker, optic - 14);
         BufferBuilder lines = Ui.beginLines(1.0F);
         int fine = Ui.alpha(Ui.HUD_GREEN, 0.7F);

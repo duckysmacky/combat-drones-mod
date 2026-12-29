@@ -1,5 +1,7 @@
 package io.github.duckysmacky.combatdrones.common.entity.vehicle;
 
+import io.github.duckysmacky.combatdrones.common.config.GeneralConfig;
+import io.github.duckysmacky.combatdrones.common.config.StatesConfig;
 
 import io.github.duckysmacky.combatdrones.common.component.SyncedLockCharges;
 import io.github.duckysmacky.combatdrones.common.entity.base.LockOnCarrier;
@@ -17,9 +19,7 @@ import io.github.duckysmacky.combatdrones.server.system.RemoteSessions;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.registry.ModItems;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
-import io.github.duckysmacky.combatdrones.common.config.DroneSettings;
 import io.github.duckysmacky.combatdrones.common.config.LockOnSettings;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.item.ItemBattery;
 import io.github.duckysmacky.combatdrones.common.item.ItemBomb;
 import io.github.duckysmacky.combatdrones.common.item.ItemVehicle;
@@ -813,7 +813,7 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
     @Override
     public LockOnSettings getLockOnSettings() {
         VehicleType type = getVehicleType();
-        return type != null ? type.getLockOnSettings() : ModConfig.droneSettings(null).lockOn;
+        return type != null ? type.getLockOnSettings() : new LockOnSettings(3.0, 30.0);
     }
 
     @Override
@@ -914,7 +914,7 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
         if (state == VehicleState.FLYING) {
             return HandFlownFlight.step(flightState, input, flightParams(type));
         }
-        HandFlownFlight.stepDowned(flightState, state == VehicleState.SHOT_DOWN ? ModConfig.shotDownFall() : ModConfig.empedFall());
+        HandFlownFlight.stepDowned(flightState, state == VehicleState.SHOT_DOWN ? StatesConfig.shotDownFall() : StatesConfig.empedFall());
         return 0;
     }
 
@@ -955,7 +955,7 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
                 destroy();
             }
         } else if (isEmpDisabled() && type.isImpactDetonates()) {
-            empDestroy((float) ModConfig.empedCrashBlastPower); // its fuze is dead: only the small blast
+            empDestroy((float) StatesConfig.empedCrashBlastPower); // its fuze is dead: only the small blast
         } else if (type.isImpactDetonates()) {
             detonate(type);
         } else {
@@ -970,7 +970,7 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
         }
         if (!world.isRemote) {
             markVelocityChanged();
-            damage(amount * (float) ModConfig.droneDamageTakenMultiplier);
+            damage(amount * (float) GeneralConfig.droneDamageTakenMultiplier);
         }
         return true;
     }
@@ -991,12 +991,12 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
      */
     void shotDown() {
         VehicleType kind = getVehicleType();
-        if (kind != null && !isShotDown() && !onGround && ModConfig.isShotDownEnabled(kind.getCategory())) {
+        if (kind != null && !isShotDown() && !onGround && StatesConfig.isShotDownEnabled(kind.getCategory())) {
             goDown();
             return;
         }
         if (isEmpDisabled()) {
-            empDestroy((float) ModConfig.empedCrashBlastPower);
+            empDestroy((float) StatesConfig.empedCrashBlastPower);
             return;
         }
         VehicleType type = getVehicleType();
@@ -1011,8 +1011,8 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
     private void goDown() {
         setState(VehicleState.SHOT_DOWN);
         empTicks = 0;
-        setHealth((float) ModConfig.shotDownFallingHP);
-        graceUntil = world.getTotalWorldTime() + Math.round(ModConfig.shotDownGraceSeconds * 20);
+        setHealth((float) StatesConfig.shotDownFallingHP);
+        graceUntil = world.getTotalWorldTime() + Math.round(StatesConfig.shotDownGraceSeconds * 20);
         DamageEffects.goingDown(this);
     }
 

@@ -1,7 +1,7 @@
 package io.github.duckysmacky.combatdrones.common.item;
 
+import io.github.duckysmacky.combatdrones.common.config.StationsConfig;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.entity.station.EntitySamLauncher;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -29,7 +29,7 @@ public class ItemSamLauncher extends ItemWithTooltip {
     /** A fresh launcher comes empty. */
     public static int getMissiles(ItemStack stack) {
         NBTTagCompound tag = stack.getTagCompound();
-        return tag != null ? Math.min(ModConfig.samCapacity, tag.getInteger(TAG_MISSILES)) : 0;
+        return tag != null ? Math.min(StationsConfig.samCapacity, tag.getInteger(TAG_MISSILES)) : 0;
     }
 
     public static ItemStack withMissiles(ItemStack stack, int missiles) {

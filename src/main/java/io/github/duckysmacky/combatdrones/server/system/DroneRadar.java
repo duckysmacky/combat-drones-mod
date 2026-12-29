@@ -1,11 +1,11 @@
 package io.github.duckysmacky.combatdrones.server.system;
 
+import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
 
 import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityProjectile;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityHandFlownDrone;
 import io.github.duckysmacky.combatdrones.common.util.Teams;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.item.ItemDroneRadar;
 import io.github.duckysmacky.combatdrones.common.network.ModNetwork;
 import io.github.duckysmacky.combatdrones.common.network.toclient.RadarScanPacket;
@@ -35,7 +35,7 @@ public final class DroneRadar {
         if (!player.isEntityAlive() || player.isSpectator() || !ItemDroneRadar.isHeldBy(player)) {
             return;
         }
-        int interval = (int) Math.round(ModConfig.radarScanSeconds * 20);
+        int interval = (int) Math.round(ItemsConfig.radarScanSeconds * 20);
         Scan last = SCANS.get(player);
         if (last != null && last.packet.dimension == player.dimension && player.ticksExisted - last.tick < interval) {
             if (open) {
@@ -44,7 +44,7 @@ public final class DroneRadar {
             return;
         }
 
-        int size = ModConfig.radarSize;
+        int size = ItemsConfig.radarSize;
         double half = size / 2.0;
         List<Contact> contacts = new ArrayList<>();
         for (Entity entity : player.world.loadedEntityList) {
@@ -98,7 +98,7 @@ public final class DroneRadar {
 
     private static boolean fliesBelowRadar(Entity entity, VehicleType type) {
         return type.getCategory() == VehicleType.Category.PLANE
-                && entity.posY - entity.world.getHeight(new BlockPos(entity)).getY() < ModConfig.radarMinPlaneAltitude;
+                && entity.posY - entity.world.getHeight(new BlockPos(entity)).getY() < ItemsConfig.radarMinPlaneAltitude;
     }
 
     private static final class Scan {

@@ -1,9 +1,9 @@
 package io.github.duckysmacky.combatdrones.client.gui.hud;
 
+import io.github.duckysmacky.combatdrones.common.config.WeaponsConfig;
 import io.github.duckysmacky.combatdrones.client.input.DroneKeys;
 import io.github.duckysmacky.combatdrones.client.input.RemoteController;
 import io.github.duckysmacky.combatdrones.client.render.overlay.Tooltips;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
 import io.github.duckysmacky.combatdrones.common.item.ItemVehicle;
 import io.github.duckysmacky.combatdrones.common.physics.BombBallistics;
@@ -286,7 +286,7 @@ public final class AircraftFeed {
         boolean hasAmmo = unit.getLoadout().getAmmo(station) > 0;
         int tone = !hasAmmo ? Ui.DANGER : locked ? Ui.DANGER : progress > 0 ? Ui.WARN : Ui.alpha(green, 0.6F);
         double fov = Math.max(20.0, StingerScope.getFov());
-        double radius = Math.tan(Math.toRadians(ModConfig.airMissileLockConeDegrees)) / Math.tan(Math.toRadians(fov / 2.0))
+        double radius = Math.tan(Math.toRadians(WeaponsConfig.airMissileLockConeDegrees)) / Math.tan(Math.toRadians(fov / 2.0))
                 * resolution.getScaledHeight() / 2.0;
         radius = Math.max(22.0, Math.min(72.0, radius));
         int segments = 60;

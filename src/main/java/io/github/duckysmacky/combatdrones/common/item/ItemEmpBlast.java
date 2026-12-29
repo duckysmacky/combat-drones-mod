@@ -1,7 +1,7 @@
 package io.github.duckysmacky.combatdrones.common.item;
 
+import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityEmpBlast;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -21,12 +21,12 @@ public class ItemEmpBlast extends ItemCharged {
 
     @Override
     protected int maxCharges() {
-        return ModConfig.blastCharges;
+        return ItemsConfig.blastCharges;
     }
 
     @Override
     protected int reloadTicks() {
-        return (int) Math.round(ModConfig.blastReloadSeconds * 20);
+        return (int) Math.round(ItemsConfig.blastReloadSeconds * 20);
     }
 
     @Override
@@ -34,9 +34,9 @@ public class ItemEmpBlast extends ItemCharged {
         ItemStack stack = player.getHeldItem(hand);
         if (!world.isRemote && spendCharge(player, stack)) {
             world.spawnEntity(new EntityEmpBlast(world, player));
-            if (ModConfig.blastBuildUp) {
+            if (ItemsConfig.blastBuildUp) {
                 world.playSound(null, player.posX, player.posY + player.height / 2, player.posZ, ModSounds.EMP_CHARGE, SoundCategory.PLAYERS, 1.5F,
-                        CHARGE_SOUND_SECONDS / (float) ModConfig.blastBuildUpSeconds);
+                        CHARGE_SOUND_SECONDS / (float) ItemsConfig.blastBuildUpSeconds);
             }
         }
         return new ActionResult<>(EnumActionResult.SUCCESS, stack);

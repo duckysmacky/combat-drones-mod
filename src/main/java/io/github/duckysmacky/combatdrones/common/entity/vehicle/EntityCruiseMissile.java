@@ -1,5 +1,6 @@
 package io.github.duckysmacky.combatdrones.common.entity.vehicle;
 
+import io.github.duckysmacky.combatdrones.common.config.GeneralConfig;
 
 import io.github.duckysmacky.combatdrones.common.util.DamageEffects;
 import io.github.duckysmacky.combatdrones.common.util.VehicleExplosion;
@@ -7,7 +8,6 @@ import io.github.duckysmacky.combatdrones.server.system.MissileServer;
 import io.github.duckysmacky.combatdrones.server.system.MissileStore;
 import io.github.duckysmacky.combatdrones.server.system.RemoteSessions;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.network.toclient.EffectPacket;
 import io.github.duckysmacky.combatdrones.common.physics.CruiseMissileFlight;
 import io.github.duckysmacky.combatdrones.common.physics.HandFlownFlight;
@@ -298,7 +298,7 @@ public class EntityCruiseMissile extends EntityAircraft {
     /** Shot down or crashed: just the fuel goes up, never the warhead. */
     private void fuelBlast() {
         VehicleType type = getVehicleType();
-        double fuelPower = type != null ? type.getFuelBlastPower() : ModConfig.fuelBlastPower;
+        double fuelPower = type != null ? type.getFuelBlastPower() : 6.0;
         setDead();
         if (padId != null) {
             MissileStore.get(world).finish(padId, MissileStore.State.DESTROYED);
@@ -316,7 +316,7 @@ public class EntityCruiseMissile extends EntityAircraft {
             return false;
         }
         if (!world.isRemote) {
-            setHealth(health - amount * (float) ModConfig.droneDamageTakenMultiplier);
+            setHealth(health - amount * (float) GeneralConfig.droneDamageTakenMultiplier);
             if (padId != null) {
                 MissileStore.get(world).setHealth(padId, getHealthFraction());
             }

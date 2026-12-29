@@ -1,8 +1,8 @@
 package io.github.duckysmacky.combatdrones.common.registry;
 
+import io.github.duckysmacky.combatdrones.common.config.AmmunitionConfig;
 
 import io.github.duckysmacky.combatdrones.CombatDrones;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.entity.station.EntityLaunchRamp;
 import io.github.duckysmacky.combatdrones.common.item.ItemBattery;
 import io.github.duckysmacky.combatdrones.common.item.ItemBomb;
@@ -181,7 +181,7 @@ public final class ModItems {
         missileTablet = register(event, named(new ItemMissileTablet(), "missile_control_tablet"));
         rocketArtillery = register(event, named(new ItemRocketArtillery(), "rocket_artillery"));
         artilleryRocket = register(event, named(new ItemWithTooltip("tooltip.combat_drones.drone.blast",
-                () -> ModConfig.artilleryBlastPower), "artillery_rocket").setMaxStackSize(12));
+                () -> AmmunitionConfig.artilleryBlastPower), "artillery_rocket").setMaxStackSize(12));
         lightBattery = register(event, named(new ItemBattery(BatteryPack.LIGHT), BatteryPack.LIGHT.itemName()));
         standardBattery = register(event, named(new ItemBattery(BatteryPack.STANDARD), BatteryPack.STANDARD.itemName()));
         heavyBattery = register(event, named(new ItemBattery(BatteryPack.HEAVY), BatteryPack.HEAVY.itemName()));
@@ -198,7 +198,7 @@ public final class ModItems {
                 RocketType.HEAVY::getBlastPower), RocketType.HEAVY.itemName()).setMaxStackSize(16));
         rifleRounds = register(event, simpleItem("rifle_rounds"));
         airMissile = register(event, named(new ItemWithTooltip("tooltip.combat_drones.drone.blast",
-                () -> ModConfig.airMissileBlastPower), "air_missile").setMaxStackSize(16));
+                () -> AmmunitionConfig.airMissileBlastPower), "air_missile").setMaxStackSize(16));
         flareCartridge = register(event, simpleItem("flare_cartridge").setMaxStackSize(16));
         cannonShell = register(event, simpleItem("cannon_shell"));
         howitzerShell = register(event, simpleItem("howitzer_shell").setMaxStackSize(16));

@@ -1,8 +1,8 @@
 package io.github.duckysmacky.combatdrones.common.item;
 
+import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
 import io.github.duckysmacky.combatdrones.common.registry.ModItems;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import net.minecraft.item.Item;
 import net.minecraft.util.SoundEvent;
 
@@ -17,7 +17,7 @@ public class ItemStinger extends ItemLauncher {
 
     @Override
     public int reloadTicks() {
-        return (int) Math.round(ModConfig.stingerReloadSeconds * 20);
+        return (int) Math.round(ItemsConfig.stingerReloadSeconds * 20);
     }
 
     @Override

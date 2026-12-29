@@ -1,5 +1,8 @@
 package io.github.duckysmacky.combatdrones.common.entity.vehicle;
 
+import io.github.duckysmacky.combatdrones.common.config.GeneralConfig;
+import io.github.duckysmacky.combatdrones.common.config.StatesConfig;
+import io.github.duckysmacky.combatdrones.common.config.StationsConfig;
 
 import io.github.duckysmacky.combatdrones.common.component.AirSeekerComponent;
 import io.github.duckysmacky.combatdrones.common.component.FlareDispenser;
@@ -30,7 +33,6 @@ import io.github.duckysmacky.combatdrones.server.system.StingerServer;
 import com.google.common.base.Optional;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.config.LockOnSettings;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.item.ItemVehicle;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
 import io.github.duckysmacky.combatdrones.common.network.toclient.GunFirePacket;
@@ -238,7 +240,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         flight.pitch = -10;
         flight.speed = type.getMaxSpeed() * 0.8;
         rotationYaw = heading;
-        launchGrace = (int) Math.round(ModConfig.launchGraceSeconds * 20);
+        launchGrace = (int) Math.round(GeneralConfig.launchGraceSeconds * 20);
         syncPresentation();
     }
 
@@ -544,7 +546,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
             controls = weapons.flyBombRun(type, flight, params, nav.launchY, terrainFloor(), fuel > 0);
         }
         if (nav.climbingOut && nav.homeRunway != null) {
-            double climbOutY = nav.homeRunway.y + ModConfig.runwayClimbOutHeight;
+            double climbOutY = nav.homeRunway.y + StationsConfig.runwayClimbOutHeight;
             nav.climbingOut = posY < climbOutY;
             if (controls == null && nav.climbingOut) {
                 controls = RouteAutopilot.holdCourse(flight, nav.homeRunway.heading, climbOutY + 2, Route.Speed.FAST.fraction, params, fuel > 0);
@@ -891,7 +893,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         }
         designateCooldown = DESIGNATE_COOLDOWN_TICKS;
         Vec3d start = new Vec3d(posX, posY + height / 2, posZ);
-        Vec3d end = start.add(direction.normalize().scale(ModConfig.designateRange));
+        Vec3d end = start.add(direction.normalize().scale(GeneralConfig.designateRange));
         Vec3d hit = Raytrace.firstHit(world, start, end, this);
         if (hit == null) {
             sender.sendStatusMessage(new TextComponentTranslation("message.combat_drones.remote.nothing_there"), true);
@@ -1039,7 +1041,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
 
     /** Server: hit something while EMP-disabled: only the small crash blast. */
     protected void empCrash(VehicleType type) {
-        empDestroy((float) ModConfig.empedCrashBlastPower);
+        empDestroy((float) StatesConfig.empedCrashBlastPower);
     }
 
     /**
@@ -1058,7 +1060,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
             setState(VehicleState.FLYING);
         }
         DownedFall.Attitude attitude = DownedFall.step(flight.velocity, flight.heading, flight.bank,
-                state == VehicleState.SHOT_DOWN ? ModConfig.shotDownFall() : ModConfig.empedFall());
+                state == VehicleState.SHOT_DOWN ? StatesConfig.shotDownFall() : StatesConfig.empedFall());
         double wantedX = flight.velocity.x;
         double wantedY = flight.velocity.y;
         double wantedZ = flight.velocity.z;
@@ -1097,7 +1099,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
             return false;
         }
         if (!world.isRemote) {
-            setHealth(health - amount * (float) ModConfig.droneDamageTakenMultiplier);
+            setHealth(health - amount * (float) GeneralConfig.droneDamageTakenMultiplier);
             if (health > 0) {
                 DamageEffects.hit(this);
             } else {
@@ -1115,12 +1117,12 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
      */
     void shotDown() {
         VehicleType type = getVehicleType();
-        if (type != null && !isShotDown() && ModConfig.isShotDownEnabled(type.getCategory())) {
+        if (type != null && !isShotDown() && StatesConfig.isShotDownEnabled(type.getCategory())) {
             goDown(type);
             return;
         }
         if (isEmpDisabled()) {
-            empDestroy((float) ModConfig.empedCrashBlastPower);
+            empDestroy((float) StatesConfig.empedCrashBlastPower);
             return;
         }
         if (type == null) {
@@ -1141,8 +1143,8 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         }
         setState(VehicleState.SHOT_DOWN);
         empTicks = 0;
-        setHealth((float) ModConfig.shotDownFallingHP);
-        graceUntil = world.getTotalWorldTime() + Math.round(ModConfig.shotDownGraceSeconds * 20);
+        setHealth((float) StatesConfig.shotDownFallingHP);
+        graceUntil = world.getTotalWorldTime() + Math.round(StatesConfig.shotDownGraceSeconds * 20);
         weapons.resetBombRun();
         designatedTarget = null;
         dataManager.set(STRIKING, false);
@@ -1190,7 +1192,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     @Override
     public LockOnSettings getLockOnSettings() {
         VehicleType type = getVehicleType();
-        return type != null ? type.getLockOnSettings() : ModConfig.uavLockOn;
+        return type != null ? type.getLockOnSettings() : new LockOnSettings(5.0, 60.0);
     }
 
     @Override

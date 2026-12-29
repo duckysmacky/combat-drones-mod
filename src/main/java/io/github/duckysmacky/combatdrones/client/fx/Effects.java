@@ -1,5 +1,6 @@
 package io.github.duckysmacky.combatdrones.client.fx;
 
+import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
 
 import io.github.duckysmacky.combatdrones.client.gui.hud.HudOverlay;
 import io.github.duckysmacky.combatdrones.client.input.RemoteController;
@@ -12,7 +13,6 @@ import io.github.duckysmacky.combatdrones.client.fx.FxParticle;
 import io.github.duckysmacky.combatdrones.client.fx.Impact;
 import io.github.duckysmacky.combatdrones.client.fx.ScanWave;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
 import io.github.duckysmacky.combatdrones.common.util.Raytrace;
 import io.github.duckysmacky.combatdrones.common.entity.base.Repairable;
@@ -314,7 +314,7 @@ public final class Effects {
         Vec3d eyes = holder.getPositionEyes(1);
         Vec3d look = holder.getLookVec();
 
-        RayTraceResult hit = Raytrace.firstResult(world, eyes, eyes.add(look.scale(ModConfig.repairReach)), holder);
+        RayTraceResult hit = Raytrace.firstResult(world, eyes, eyes.add(look.scale(ItemsConfig.repairReach)), holder);
         if (hit == null || !(hit.entityHit instanceof Repairable)) {
             return;
         }

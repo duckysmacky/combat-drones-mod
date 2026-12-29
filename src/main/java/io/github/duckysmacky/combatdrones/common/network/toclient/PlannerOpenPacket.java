@@ -1,11 +1,11 @@
 package io.github.duckysmacky.combatdrones.common.network.toclient;
 
+import io.github.duckysmacky.combatdrones.common.config.GeneralConfig;
 
 import io.github.duckysmacky.combatdrones.common.network.RouteCodec;
 import io.github.duckysmacky.combatdrones.common.data.Loadout;
 import io.github.duckysmacky.combatdrones.common.data.AerialBombType;
 import io.github.duckysmacky.combatdrones.common.data.RocketType;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.physics.Route;
 import io.netty.buffer.ByteBuf;
 import net.minecraftforge.fml.common.network.ByteBufUtils;
@@ -172,14 +172,14 @@ public class PlannerOpenPacket implements IMessage {
     public boolean refresh;
     public final List<UnitView> units = new ArrayList<>();
     public final List<RunwayView> runways = new ArrayList<>();
-    public int maxWaypoints = ModConfig.maxWaypointsPerRoute;
-    public double minAltitude = ModConfig.minRouteAltitude;
-    public double maxAltitude = ModConfig.maxRouteAltitude;
-    public double minLoiterRadius = ModConfig.minLoiterRadius;
-    public double maxLoiterRadius = ModConfig.maxLoiterRadius;
-    public double maxLength = ModConfig.maxRouteLength;
-    public double minLaunchFuel = ModConfig.minLaunchFuel;
-    public double maxCarpetLength = ModConfig.maxCarpetLength;
+    public int maxWaypoints = GeneralConfig.maxWaypointsPerRoute;
+    public double minAltitude = GeneralConfig.minRouteAltitude;
+    public double maxAltitude = GeneralConfig.maxRouteAltitude;
+    public double minLoiterRadius = GeneralConfig.minLoiterRadius;
+    public double maxLoiterRadius = GeneralConfig.maxLoiterRadius;
+    public double maxLength = GeneralConfig.maxRouteLength;
+    public double minLaunchFuel = GeneralConfig.minLaunchFuel;
+    public double maxCarpetLength = GeneralConfig.maxCarpetLength;
 
     @Override
     public void toBytes(ByteBuf buf) {

@@ -10,7 +10,7 @@ import io.github.duckysmacky.combatdrones.common.util.Teams;
 import io.github.duckysmacky.combatdrones.common.util.VehicleExplosion;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.Fx;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
+import io.github.duckysmacky.combatdrones.common.config.StatesConfig;
 import io.github.duckysmacky.combatdrones.common.network.toclient.EffectPacket;
 import io.github.duckysmacky.combatdrones.common.rules.FieldContact;
 import io.github.duckysmacky.combatdrones.common.data.VehicleType;
@@ -56,15 +56,20 @@ public final class Emp {
         }
 
         public static Rules station() {
-            return new Rules(ModConfig.stationSpares, ModConfig.stationOnContact, ModConfig.stationDisableSeconds, ModConfig.stationDestroyBlastPower);
+            return shared();
         }
 
         public static Rules blast() {
-            return new Rules(ModConfig.blastSpares, ModConfig.blastOnContact, ModConfig.blastDisableSeconds, ModConfig.blastDestroyBlastPower);
+            return shared();
         }
 
         public static Rules gun() {
-            return new Rules(ModConfig.gunSpares, ModConfig.gunOnContact, ModConfig.gunDisableSeconds, ModConfig.gunDestroyBlastPower);
+            return shared();
+        }
+
+        public static Rules shared() {
+            return new Rules(StatesConfig.empedSpares, StatesConfig.empedOnContact,
+                    StatesConfig.empedDisableSeconds, StatesConfig.empedDestroyBlastPower);
         }
     }
 
@@ -99,7 +104,7 @@ public final class Emp {
             VehicleEntity vehicle = (VehicleEntity) entity;
             boolean fresh = !vehicle.isEmpDisabled();
             VehicleType type = vehicle.getVehicleType();
-            boolean disable = rules.disable && type != null && ModConfig.isEmpedEnabled(type.getCategory());
+            boolean disable = rules.disable && type != null && StatesConfig.isEmpedEnabled(type.getCategory());
             if (!disable || fresh) {
                 EffectPacket.empZap(world, new Vec3d(entity.posX, entity.posY + entity.height / 2, entity.posZ), Math.max(entity.width, entity.height));
             }

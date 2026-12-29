@@ -1,11 +1,11 @@
 package io.github.duckysmacky.combatdrones.common.entity.vehicle;
 
+import io.github.duckysmacky.combatdrones.common.config.GeneralConfig;
 
 import io.github.duckysmacky.combatdrones.common.util.DamageEffects;
 import io.github.duckysmacky.combatdrones.common.util.Feedback;
 import io.github.duckysmacky.combatdrones.common.world.ChunkAnchor;
 import io.github.duckysmacky.combatdrones.CombatDrones;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.inventory.CargoHolder;
 import io.github.duckysmacky.combatdrones.common.inventory.ContainerCargo;
 import io.github.duckysmacky.combatdrones.common.physics.BombBallistics;
@@ -43,7 +43,7 @@ public class EntityPlaneWreck extends Entity implements CargoHolder, ChunkAnchor
 
     private List<CargoCrate> crates = new ArrayList<>();
     private int emptyTicks;
-    private float health = (float) ModConfig.wreckHealth;
+    private float health = 100.0F;
     /** Client: ticks left of the red flash of a hit. */
     public int hitFlashTicks;
     /** Keeps its chunk loaded while it falls: the plane's own ticket is gone. */
@@ -104,7 +104,7 @@ public class EntityPlaneWreck extends Entity implements CargoHolder, ChunkAnchor
         }
 
         VehicleType type = getVehicleType();
-        double despawnMinutes = type != null ? type.getWreckDespawnMinutes() : ModConfig.wreckDespawnMinutes;
+        double despawnMinutes = type != null ? type.getWreckDespawnMinutes() : 5.0;
         if (crates.isEmpty() && ++emptyTicks >= despawnMinutes * 60 * 20) {
             setDead();
             DamageEffects.wreck(this);
@@ -178,7 +178,7 @@ public class EntityPlaneWreck extends Entity implements CargoHolder, ChunkAnchor
             return false;
         }
         if (!world.isRemote) {
-            health -= amount * (float) ModConfig.droneDamageTakenMultiplier;
+            health -= amount * (float) GeneralConfig.droneDamageTakenMultiplier;
             if (health > 0) {
                 DamageEffects.hit(this);
             } else {

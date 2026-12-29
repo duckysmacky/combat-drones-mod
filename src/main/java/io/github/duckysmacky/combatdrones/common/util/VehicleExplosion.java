@@ -1,6 +1,6 @@
 package io.github.duckysmacky.combatdrones.common.util;
 
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
+import io.github.duckysmacky.combatdrones.common.config.GeneralConfig;
 import io.github.duckysmacky.combatdrones.common.network.toclient.EffectPacket;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -48,7 +48,7 @@ public class VehicleExplosion extends Explosion {
      */
     public static void detonate(WorldServer world, Entity source, @Nullable EntityLivingBase placedBy, double x, double y, double z, float power,
                                 float shrapnelDamage, float shrapnelRadius) {
-        boolean damagesTerrain = ModConfig.blockDamageEnabled;
+        boolean damagesTerrain = GeneralConfig.blockDamageEnabled;
         VehicleExplosion explosion = new VehicleExplosion(world, source, placedBy, x, y, z, power, damagesTerrain);
         if (ForgeEventFactory.onExplosionStart(world, explosion)) {
             return;

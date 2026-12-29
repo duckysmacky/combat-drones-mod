@@ -1,9 +1,9 @@
 package io.github.duckysmacky.combatdrones.client.sound;
 
+import io.github.duckysmacky.combatdrones.common.config.ClientConfig;
 
 import io.github.duckysmacky.combatdrones.client.fx.Effects;
 import io.github.duckysmacky.combatdrones.CombatDrones;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityBomb;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityHandFlownDrone;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
@@ -116,8 +116,8 @@ public final class DroneSounds {
         // Only the nearest few in earshot sound (a ridden one counts as nearest): keeps clear of 1.12's channel limit
         List<EngineVoice> engines = new ArrayList<>(VOICES.values());
         engines.addAll(FAR_ENGINES.values());
-        playNearest(engines, ModConfig.maxEngineVoices, listener, indoors);
-        playNearest(new ArrayList<>(PROJECTILES.values()), ModConfig.maxProjectileSounds, listener, indoors);
+        playNearest(engines, ClientConfig.maxEngineVoices, listener, indoors);
+        playNearest(new ArrayList<>(PROJECTILES.values()), ClientConfig.maxProjectileSounds, listener, indoors);
         VOICES.values().removeIf(EngineVoice::isDone);
         FAR_ENGINES.values().removeIf(EngineVoice::isDone);
         PROJECTILES.values().removeIf(EngineVoice::isDone);

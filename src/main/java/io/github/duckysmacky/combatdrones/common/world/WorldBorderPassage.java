@@ -1,10 +1,10 @@
 package io.github.duckysmacky.combatdrones.common.world;
 
+import io.github.duckysmacky.combatdrones.common.config.GeneralConfig;
 
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityHandFlownDrone;
 import io.github.duckysmacky.combatdrones.CombatDrones;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
@@ -31,7 +31,7 @@ public final class WorldBorderPassage {
     @SubscribeEvent
     public static void onCollisionBoxes(GetCollisionBoxesEvent event) {
         Entity entity = event.getEntity();
-        if (ModConfig.worldBorderCollision || !(entity instanceof EntityAircraft || entity instanceof EntityHandFlownDrone)) {
+        if (GeneralConfig.worldBorderCollision || !(entity instanceof EntityAircraft || entity instanceof EntityHandFlownDrone)) {
             return;
         }
         World world = event.getWorld();

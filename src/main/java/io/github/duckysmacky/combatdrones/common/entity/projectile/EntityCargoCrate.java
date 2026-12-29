@@ -1,12 +1,12 @@
 package io.github.duckysmacky.combatdrones.common.entity.projectile;
 
+import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
 
 import io.github.duckysmacky.combatdrones.common.entity.base.StationEntity;
 import io.github.duckysmacky.combatdrones.common.util.DamageEffects;
 import io.github.duckysmacky.combatdrones.common.util.Feedback;
 import io.github.duckysmacky.combatdrones.common.world.ChunkAnchor;
 import io.github.duckysmacky.combatdrones.common.registry.ModItems;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.inventory.CargoHolder;
 import io.github.duckysmacky.combatdrones.common.inventory.ContainerCargo;
 import io.github.duckysmacky.combatdrones.common.physics.BombBallistics;
@@ -211,7 +211,7 @@ public class EntityCargoCrate extends StationEntity implements CargoHolder, Chun
 
     @Override
     public double maxHealth() {
-        return ModConfig.crateHealth;
+        return ItemsConfig.crateHealth;
     }
 
     @Override

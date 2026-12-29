@@ -1,10 +1,10 @@
 package io.github.duckysmacky.combatdrones.common.entity.projectile;
 
+import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
 
 import io.github.duckysmacky.combatdrones.server.system.Emp;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.Fx;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.network.toclient.EffectPacket;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
@@ -54,9 +54,9 @@ public class EntityEmpBlast extends Entity {
         this(world);
         owner = user.getUniqueID();
         setPosition(user.posX, user.posY + user.height / 2, user.posZ);
-        dataManager.set(BUILD_TICKS, ModConfig.blastBuildUp ? (int) Math.round(ModConfig.blastBuildUpSeconds * 20) : 0);
-        dataManager.set(EXPAND_TICKS, Math.max(1, (int) Math.round(ModConfig.blastExpandSeconds * 20)));
-        dataManager.set(RADIUS, (float) ModConfig.blastRadius);
+        dataManager.set(BUILD_TICKS, ItemsConfig.blastBuildUp ? (int) Math.round(ItemsConfig.blastBuildUpSeconds * 20) : 0);
+        dataManager.set(EXPAND_TICKS, Math.max(1, (int) Math.round(ItemsConfig.blastExpandSeconds * 20)));
+        dataManager.set(RADIUS, (float) ItemsConfig.blastRadius);
         dataManager.set(USER, user.getEntityId());
     }
 
@@ -67,8 +67,8 @@ public class EntityEmpBlast extends Entity {
         blast.fromGun = true;
         blast.setPosition(at.x, at.y, at.z);
         blast.dataManager.set(BUILD_TICKS, 0);
-        blast.dataManager.set(EXPAND_TICKS, Math.max(1, (int) Math.round(ModConfig.gunBurstExpandSeconds * 20)));
-        blast.dataManager.set(RADIUS, (float) ModConfig.gunRadius);
+        blast.dataManager.set(EXPAND_TICKS, Math.max(1, (int) Math.round(ItemsConfig.gunBurstExpandSeconds * 20)));
+        blast.dataManager.set(RADIUS, (float) ItemsConfig.gunRadius);
         return blast;
     }
 

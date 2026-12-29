@@ -1,11 +1,11 @@
 package io.github.duckysmacky.combatdrones.client.input;
 
+import io.github.duckysmacky.combatdrones.common.config.ClientConfig;
 
 import io.github.duckysmacky.combatdrones.client.cache.ClientIntel;
 import io.github.duckysmacky.combatdrones.client.gui.hud.UiSounds;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityHandFlownDrone;
 import io.github.duckysmacky.combatdrones.common.network.toserver.ControlInputPacket;
 import io.github.duckysmacky.combatdrones.common.network.ModNetwork;
@@ -233,7 +233,7 @@ public final class PilotController {
     private static HandFlownFlight.Input readInput(Minecraft minecraft, EntityPlayerSP player) {
         double mouseX = player.rotationYaw - heldYaw;
         double mouseY = heldPitch - player.rotationPitch; // mouse forward lowers pitch; we want that as nose-down
-        if (ModConfig.invertMousePitch) {
+        if (ClientConfig.invertMousePitch) {
             mouseY = -mouseY;
         }
         player.rotationYaw = heldYaw;
@@ -323,7 +323,7 @@ public final class PilotController {
         }
         // Mouse forward looks up, like vanilla (pitch decreases)
         float mouseUp = heldPitch - player.rotationPitch;
-        if (ModConfig.invertMousePitch) {
+        if (ClientConfig.invertMousePitch) {
             mouseUp = -mouseUp;
         }
         player.rotationPitch = heldPitch;

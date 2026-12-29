@@ -1,6 +1,7 @@
 package io.github.duckysmacky.combatdrones.common.component;
 
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
+import io.github.duckysmacky.combatdrones.common.config.AmmunitionConfig;
+import io.github.duckysmacky.combatdrones.common.config.WeaponsConfig;
 import io.github.duckysmacky.combatdrones.common.data.AerialBombType;
 import io.github.duckysmacky.combatdrones.common.data.CargoCrate;
 import io.github.duckysmacky.combatdrones.common.data.Loadout;
@@ -166,7 +167,7 @@ public final class WeaponSystem {
         }
         if (weapon == VehicleType.WeaponType.AIR_MISSILE) {
             Entity lockedTarget = seeker.consumeLockedTargetForFire();
-            if (lockedTarget == null && !ModConfig.airMissileAllowDumbFire) {
+            if (lockedTarget == null && !WeaponsConfig.airMissileAllowDumbFire) {
                 if (seeker.tryNotifyNoLock()) {
                     EntityPlayerMP controller = RemoteSessions.controllerOf(host);
                     if (controller != null) {
@@ -185,10 +186,10 @@ public final class WeaponSystem {
             Vec3d muzzle = new Vec3d(host.posX, host.posY + host.height * 0.35, host.posZ)
                     .add(aim.scale(Math.max(1.2, host.width * 0.8))).add(right.scale(side));
             Vec3d carried = inheritVelocity ? new Vec3d(flight.velocity.x, flight.velocity.y, flight.velocity.z) : Vec3d.ZERO;
-            Vec3d velocity = aim.scale(ModConfig.airMissileSpeed).add(carried);
+            Vec3d velocity = aim.scale(AmmunitionConfig.airMissileSpeed).add(carried);
             host.world.spawnEntity(new EntityProjectile(host.world, host, host.getOwner(), muzzle, velocity, EntityProjectile.Kind.AIR_MISSILE,
-                    (float) ModConfig.airMissileBlastPower, (float) ModConfig.airMissileDamage)
-                    .home(lockedTarget, ModConfig.airMissileTurnDegreesPerTick, (int) Math.round(ModConfig.airMissileFuelSeconds * 20)));
+                    (float) AmmunitionConfig.airMissileBlastPower, (float) AmmunitionConfig.airMissileDamage)
+                    .home(lockedTarget, AmmunitionConfig.airMissileTurnDegreesPerTick, (int) Math.round(AmmunitionConfig.airMissileFuelSeconds * 20)));
             host.world.playSound(null, host.posX, host.posY, host.posZ, ModSounds.WEAPON_AIR_MISSILE, SoundCategory.NEUTRAL, 4.5F, 1.0F);
             EffectPacket.stingerLaunch(host.world, muzzle, aim);
             seeker.clear();
@@ -206,21 +207,21 @@ public final class WeaponSystem {
         if (weapon == VehicleType.WeaponType.ROCKET_POD) {
             startCooldown(station, type.getWeaponCooldownTicks(station, loadout));
             RocketType kind = loadout.getRocketKind();
-            Vec3d velocity = aim.scale(ModConfig.rocketSpeed).add(carried);
+            Vec3d velocity = aim.scale(WeaponsConfig.rocketSpeed).add(carried);
             host.world.spawnEntity(new EntityProjectile(host.world, host, host.getOwner(), muzzle, velocity,
                     kind == RocketType.HEAVY ? EntityProjectile.Kind.HEAVY_ROCKET : EntityProjectile.Kind.ROCKET, (float) kind.getBlastPower(), 0));
             host.world.playSound(null, host.posX, host.posY, host.posZ, ModSounds.WEAPON_ROCKET, SoundCategory.NEUTRAL, 4.5F, kind == RocketType.HEAVY ? 0.8F : 1.0F);
         } else if (weapon == VehicleType.WeaponType.CANNON) {
             startCooldown(station, type.getWeaponCooldownTicks(station, loadout));
-            Vec3d velocity = spread(aim, ModConfig.cannonSpread).scale(ModConfig.cannonSpeed).add(carried);
+            Vec3d velocity = spread(aim, WeaponsConfig.cannonSpread).scale(AmmunitionConfig.cannonShellSpeed).add(carried);
             host.world.spawnEntity(new EntityProjectile(host.world, host, host.getOwner(), muzzle, velocity, EntityProjectile.Kind.CANNON_SHELL,
-                    (float) ModConfig.cannonBlastPower, (float) ModConfig.cannonDamage));
+                    (float) AmmunitionConfig.cannonShellBlastPower, (float) AmmunitionConfig.cannonShellDamage));
             EffectPacket.gunShot(host.world, host.getPositionVector(), false);
         } else if (weapon == VehicleType.WeaponType.HOWITZER) {
             startCooldown(station, type.getWeaponCooldownTicks(station, loadout));
-            Vec3d velocity = spread(aim, ModConfig.howitzerSpread).scale(ModConfig.howitzerSpeed).add(carried);
+            Vec3d velocity = spread(aim, WeaponsConfig.howitzerSpread).scale(AmmunitionConfig.howitzerShellSpeed).add(carried);
             host.world.spawnEntity(new EntityProjectile(host.world, host, host.getOwner(), muzzle, velocity, EntityProjectile.Kind.HOWITZER_SHELL,
-                    (float) ModConfig.howitzerBlastPower, (float) ModConfig.howitzerDamage));
+                    (float) AmmunitionConfig.howitzerShellBlastPower, (float) AmmunitionConfig.howitzerShellDamage));
             EffectPacket.gunShot(host.world, host.getPositionVector(), true);
         } else {
             startCooldown(station, type.getWeaponCooldownTicks(station, loadout));
@@ -246,14 +247,14 @@ public final class WeaponSystem {
     }
 
     private void fireRound(Vec3d muzzle, Vec3d aim, @Nullable EntityLivingBase blame) {
-        Vec3d end = muzzle.add(spread(aim, ModConfig.gunSpread).scale(ModConfig.gunRange));
-        RayTraceResult hit = Raytrace.firstResult(host.world, muzzle, end, host, ModConfig.gunHitMargin);
+        Vec3d end = muzzle.add(spread(aim, WeaponsConfig.gunSpread).scale(WeaponsConfig.gunRange));
+        RayTraceResult hit = Raytrace.firstResult(host.world, muzzle, end, host, WeaponsConfig.gunHitMargin);
         if (hit != null && hit.entityHit != null) {
             if (hit.entityHit instanceof EntityLivingBase) {
                 hit.entityHit.hurtResistantTime = 0;
             }
             hit.entityHit.attackEntityFrom(new EntityDamageSourceIndirect("combat_drones.gunfire", host, blame).setProjectile(),
-                    (float) ModConfig.gunDamagePerRound);
+                    (float) AmmunitionConfig.rifleRoundDamage);
         }
         Vec3d impact = hit != null ? hit.hitVec : end;
         ModNetwork.CHANNEL.sendToAllAround(new GunFirePacket(muzzle, impact, hit != null, host.getEntityId()),

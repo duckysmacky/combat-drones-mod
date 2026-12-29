@@ -1,8 +1,8 @@
 package io.github.duckysmacky.combatdrones.common.item;
 
+import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
 import io.github.duckysmacky.combatdrones.common.registry.ModItems;
 import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import net.minecraft.item.Item;
 import net.minecraft.util.SoundEvent;
 
@@ -18,7 +18,7 @@ public class ItemEmpGun extends ItemLauncher {
 
     @Override
     public int reloadTicks() {
-        return (int) Math.round(ModConfig.gunReloadSeconds * 20);
+        return (int) Math.round(ItemsConfig.gunReloadSeconds * 20);
     }
 
     @Override
@@ -33,6 +33,6 @@ public class ItemEmpGun extends ItemLauncher {
 
     /** Ticks left-click must be held before releasing fires. */
     public static int chargeTicks() {
-        return Math.max(1, (int) Math.round(ModConfig.gunChargeSeconds * 20));
+        return Math.max(1, (int) Math.round(ItemsConfig.gunChargeSeconds * 20));
     }
 }

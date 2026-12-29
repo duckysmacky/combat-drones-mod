@@ -1,11 +1,11 @@
 package io.github.duckysmacky.combatdrones.server.system;
 
+import io.github.duckysmacky.combatdrones.common.config.GeneralConfig;
 
 import io.github.duckysmacky.combatdrones.common.entity.station.EntityMissilePad;
 import io.github.duckysmacky.combatdrones.common.entity.station.EntityRocketArtillery;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityCruiseMissile;
 import io.github.duckysmacky.combatdrones.CombatDrones;
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.item.ItemMissileTablet;
 import io.github.duckysmacky.combatdrones.common.network.ModNetwork;
 import io.github.duckysmacky.combatdrones.common.network.toserver.TabletActionPacket;
@@ -67,9 +67,7 @@ public final class MissileServer {
                     ticks(type.getSlowClimbSeconds()), ticks(type.getFastClimbSeconds()),
                     type.getLiftoffSpeed(), type.getSlowClimbSpeed(), type.getFastClimbSpeed());
         }
-        return new CruiseMissileFlight.Launch(ticks(ModConfig.missileIgnitionSeconds), ticks(ModConfig.missileLiftoffSeconds),
-                ticks(ModConfig.missileSlowClimbSeconds), ticks(ModConfig.missileFastClimbSeconds),
-                ModConfig.missileLiftoffSpeed, ModConfig.missileSlowClimbSpeed, ModConfig.missileFastClimbSpeed);
+        return new CruiseMissileFlight.Launch(ticks(5.0), ticks(4.0), ticks(5.0), ticks(20.0), 0.1, 0.4, 1.6);
     }
 
     /** Right-click with a linked tablet: show its screen. */
@@ -140,7 +138,7 @@ public final class MissileServer {
         if (type == null) {
             return TabletStatusPacket.State.NO_MISSILE;
         }
-        if (pad.getFuel() <= 0 || pad.getFuelFraction() < ModConfig.minLaunchFuel) {
+        if (pad.getFuel() <= 0 || pad.getFuelFraction() < GeneralConfig.minLaunchFuel) {
             return TabletStatusPacket.State.NO_FUEL;
         }
         return pad.hasOpenSky() ? TabletStatusPacket.State.READY : TabletStatusPacket.State.SKY_BLOCKED;
@@ -225,9 +223,9 @@ public final class MissileServer {
             return;
         }
         VehicleType missileType = cruiseMissileType();
-        double range = missileType != null ? missileType.getStrikeRange() : ModConfig.strikeRange;
-        double altitude = missileType != null ? missileType.getStrikeAltitude() : ModConfig.strikeAltitude;
-        double cone = missileType != null ? missileType.getSteerConeDegrees() : ModConfig.steerConeDegrees;
+        double range = missileType != null ? missileType.getStrikeRange() : 1000.0;
+        double altitude = missileType != null ? missileType.getStrikeAltitude() : 250.0;
+        double cone = missileType != null ? missileType.getSteerConeDegrees() : 30.0;
         status.strikeRange = (float) range;
         status.steerReach = (float) (altitude * Math.tan(Math.toRadians(cone)));
         long now = player.world.getTotalWorldTime();

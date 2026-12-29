@@ -1,6 +1,9 @@
 package io.github.duckysmacky.combatdrones.server.system;
 
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
+import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
+import io.github.duckysmacky.combatdrones.common.config.StatesConfig;
+import io.github.duckysmacky.combatdrones.common.config.StationsConfig;
+import io.github.duckysmacky.combatdrones.common.config.WeaponsConfig;
 import io.github.duckysmacky.combatdrones.common.data.VehicleType;
 import org.junit.jupiter.api.Test;
 
@@ -25,13 +28,14 @@ class EmpRulesTest {
     }
 
     @Test
-    void currentDefaultSparesValues() {
-        assertEquals("owner", ModConfig.stationSpares);
-        assertEquals("owner", ModConfig.blastSpares);
-        assertEquals("team", ModConfig.gunSpares);
-        assertEquals("team", ModConfig.stingerSpares);
-        assertEquals("team", ModConfig.samSpares);
-        assertEquals("team", ModConfig.airMissileSpares);
+    void defaultSparesAreTeamAcrossEmpAndWeapons() {
+        assertEquals("team", StatesConfig.empedSpares);
+        assertEquals("team", Emp.Rules.station().spares);
+        assertEquals("team", Emp.Rules.blast().spares);
+        assertEquals("team", Emp.Rules.gun().spares);
+        assertEquals("team", ItemsConfig.stingerSpares);
+        assertEquals("team", StationsConfig.samSpares);
+        assertEquals("team", WeaponsConfig.airMissileSpares);
     }
 
     @Test
@@ -50,14 +54,14 @@ class EmpRulesTest {
 
     @Test
     void shotDownAndEmpSwitchesByCategory() {
-        assertTrue(ModConfig.isShotDownEnabled(VehicleType.Category.PLANE));
-        assertFalse(ModConfig.isShotDownEnabled(VehicleType.Category.DRONE));
-        assertFalse(ModConfig.isShotDownEnabled(VehicleType.Category.MUNITION));
-        assertFalse(ModConfig.isShotDownEnabled(VehicleType.Category.MISSILE));
+        assertTrue(StatesConfig.isShotDownEnabled(VehicleType.Category.PLANE));
+        assertFalse(StatesConfig.isShotDownEnabled(VehicleType.Category.DRONE));
+        assertFalse(StatesConfig.isShotDownEnabled(VehicleType.Category.MUNITION));
+        assertFalse(StatesConfig.isShotDownEnabled(VehicleType.Category.MISSILE));
 
-        assertTrue(ModConfig.isEmpedEnabled(VehicleType.Category.PLANE));
-        assertTrue(ModConfig.isEmpedEnabled(VehicleType.Category.DRONE));
-        assertTrue(ModConfig.isEmpedEnabled(VehicleType.Category.MUNITION));
-        assertTrue(ModConfig.isEmpedEnabled(VehicleType.Category.MISSILE));
+        assertTrue(StatesConfig.isEmpedEnabled(VehicleType.Category.PLANE));
+        assertTrue(StatesConfig.isEmpedEnabled(VehicleType.Category.DRONE));
+        assertTrue(StatesConfig.isEmpedEnabled(VehicleType.Category.MUNITION));
+        assertTrue(StatesConfig.isEmpedEnabled(VehicleType.Category.MISSILE));
     }
 }

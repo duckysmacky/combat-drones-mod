@@ -1,6 +1,12 @@
 package io.github.duckysmacky.combatdrones.common.entity.base;
 
-import io.github.duckysmacky.combatdrones.common.config.ModConfig;
+import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
+import io.github.duckysmacky.combatdrones.common.config.StationsConfig;
+import io.github.duckysmacky.combatdrones.common.data.VehicleType;
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import net.minecraft.nbt.NBTTagCompound;
 import org.junit.jupiter.api.Test;
 
@@ -8,13 +14,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class PlaceableHealthTest {
     @Test
-    void defaultsAreTwentyHpExceptForTheEmpStation() {
-        assertEquals(20, ModConfig.launchRampHealth);
-        assertEquals(20, ModConfig.runwayHealth);
-        assertEquals(20, ModConfig.missilePadHealth);
-        assertEquals(40, ModConfig.stationHealth);
-        assertEquals(20, ModConfig.crateHealth);
-        assertEquals(100, ModConfig.wreckHealth);
+    void defaultsAreTwentyHpExceptForTheEmpStation() throws IOException {
+        assertEquals(20, StationsConfig.launchRampHealth);
+        assertEquals(20, StationsConfig.runwayHealth);
+        assertEquals(20, StationsConfig.missilePadHealth);
+        assertEquals(40, StationsConfig.stationHealth);
+        assertEquals(20, ItemsConfig.crateHealth);
+        try (Reader reader = Files.newBufferedReader(Paths.get("src/main/resources/assets/combat_drones/vehicles/cargo_plane.json"))) {
+            assertEquals(100, VehicleType.parse("cargo_plane", reader).getWreckHealth());
+        }
     }
 
     @Test
