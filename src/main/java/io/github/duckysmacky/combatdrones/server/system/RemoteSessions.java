@@ -144,7 +144,7 @@ public final class RemoteSessions {
         if (!isHoldingPlanner(player)) {
             return "message.combat_drones.remote.need_planner";
         }
-        if (control && (type.getControlScheme() == null || !type.getControlScheme().isFlyable())) {
+        if (control && type.getControl() == null) {
             return "message.combat_drones.remote.not_flyable";
         }
         Session other = sessionOf(unit);

@@ -156,8 +156,7 @@ public final class PlannerServer {
             return false;
         }
         VehicleType type = ((EntityAircraft) entity).getVehicleType();
-        return type != null && type.getCategory().isRampLaunched() && type.getControlScheme() != null
-                && type.getControlScheme().isFlyable();
+        return type != null && type.hasPlanner() && type.getControl() != null;
     }
 
     /** A linked ramp's unit, still on the ground. */
@@ -211,7 +210,7 @@ public final class PlannerServer {
             return;
         }
         boolean fly = packet.launch && packet.fly;
-        if (fly && type.getControlScheme() != VehicleType.ControlScheme.STICK && !type.hasDualModes()) {
+        if (fly && type.getControl() != VehicleType.Control.STICK && !type.hasDualModes()) {
             return; // the GUI never offers it for these
         }
         Route route = prepare(player, type, packet.route);

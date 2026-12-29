@@ -113,7 +113,7 @@ public class EntityLaunchRamp extends LaunchStationEntity implements ChunkAnchor
 
         /** Munitions go on the Munition Ramp; everything else (planes, recon UAV) on a runway, the big planes a heavy one. */
         public static Kind forUnit(VehicleType type) {
-            return type.isImpactDetonates() ? MUNITION : type.isHeavyRunway() ? HEAVY_RUNWAY : LIGHT_RUNWAY;
+            return type.getCategory() == VehicleType.Category.MUNITION ? MUNITION : type.isHeavyRunway() ? HEAVY_RUNWAY : LIGHT_RUNWAY;
         }
 
         /** Takes this unit: its own kind, and the Heavy Runway also takes what fits the light one. */

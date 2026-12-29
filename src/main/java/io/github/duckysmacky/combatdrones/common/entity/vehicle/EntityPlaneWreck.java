@@ -59,6 +59,7 @@ public class EntityPlaneWreck extends Entity implements CargoHolder, ChunkAnchor
         this(world);
         dataManager.set(TYPE_ID, type.getId());
         this.crates = new ArrayList<>(crates);
+        this.health = (float) type.getWreckHealth();
         fitHitbox();
         setPositionAndRotation(x, y, z, yaw, 0);
     }
@@ -102,7 +103,9 @@ public class EntityPlaneWreck extends Entity implements CargoHolder, ChunkAnchor
             anchor.hold(posX, posZ);
         }
 
-        if (crates.isEmpty() && ++emptyTicks >= ModConfig.wreckDespawnMinutes * 60 * 20) {
+        VehicleType type = getVehicleType();
+        double despawnMinutes = type != null ? type.getWreckDespawnMinutes() : ModConfig.wreckDespawnMinutes;
+        if (crates.isEmpty() && ++emptyTicks >= despawnMinutes * 60 * 20) {
             setDead();
             DamageEffects.wreck(this);
         }

@@ -1,38 +1,58 @@
 {
-  // Cargo Plane: a big, tough, unarmed freighter that hauls cargo crates between Heavy Runways. Flown by hand like the
-  // Striker, or by the autopilot along a route.
-  "category": "PLANE",
-  "maxSpeed": 1.05,
-  "acceleration": 0.045,
-  "batteryOrFuelCapacity": 9600,
-  "drainRatePerTick": 1.0,
-  // Fuel going up in the crash; the wreck with the crates is left after it
-  "blastPower": 5.0,
-  // Too big for the Light Runway
-  "heavyRunway": true,
-  // Cargo crates (1 to 32)
-  "payloadCapacity": 8,
-  "maxHP": 300,
-  // Collision box in blocks: the fuselage, not the wingtips or props
-  "hitboxWidth": 3.75,
-  "hitboxHeight": 1.5,
-  "defaultCruiseAltitude": 80,
-  // Loiter is never flown lower or tighter than this, whatever the route says
-  "minLoiterAltitude": 80,
-  "minLoiterRadius": 70,
-  "agility": 0.7,
-  "controlScheme": "STICK",
-  "weaponType": "CARGO_BAY",
-  // Countermeasure flare salvos fed by Flare Cartridges
-  "flareCapacity": 12,
-  "motorSoundRange": 256,
-  // Engine loops by distance (fractions of motorSoundRange): close, mid, far
-  "sound": {
-    "crossfade": 0.2,
-    "bands": [
-      {"event": "engine.gunship.near", "until": 0.3},
-      {"event": "engine.gunship.mid", "until": 0.65},
-      {"event": "engine.gunship.far", "until": 1.0}
-    ]
+  "traits": {
+    "category": "PLANE",
+    "control": "STICK",
+    "planner": true,
+    "focus": "DROP",
+    "hud": {
+      "flight": "BOMBER",
+      "focus": "BOMBSIGHT"
+    },
+    "weapons": [
+      "CARGO_BAY"
+    ],
+    "heavyRunway": true,
+    "sound": {
+      "crossfade": 0.2,
+      "bands": [
+        {
+          "event": "engine.gunship.near",
+          "until": 0.3
+        },
+        {
+          "event": "engine.gunship.mid",
+          "until": 0.65
+        },
+        {
+          "event": "engine.gunship.far",
+          "until": 1.0
+        }
+      ]
+    }
+  },
+  "stats": {
+    "maxSpeed": 1.05,
+    "acceleration": 0.045,
+    "batteryOrFuelCapacity": 9600,
+    "drainRatePerTick": 1.0,
+    "blastPower": 5.0,
+    "maxHP": 300,
+    "motorSoundRange": 256,
+    "hitboxWidth": 3.75,
+    "hitboxHeight": 1.5,
+    "defaultCruiseAltitude": 80,
+    "minLoiterAltitude": 80,
+    "minLoiterRadius": 70,
+    "agility": 0.7,
+    "flareCapacity": 12,
+    "modeSwitchSeconds": 3.0,
+    "wreckHealth": 100.0,
+    "wreckDespawnMinutes": 5.0,
+    "weapons": {
+      "cargo_bay": {
+        "capacity": 8,
+        "dropIntervalTicks": 20.0
+      }
+    }
   }
 }

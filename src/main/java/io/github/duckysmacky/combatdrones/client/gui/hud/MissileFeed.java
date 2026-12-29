@@ -52,7 +52,7 @@ public final class MissileFeed {
                 health < 0.5F ? Ui.DANGER : Ui.TEXT);
 
         // Cone reticle: dark under-stroke first so the ring reads on any ground
-        double cone = Math.max(1, ModConfig.steerConeDegrees); // synced from the server
+        double cone = Math.max(1, missile.getVehicleType() != null ? missile.getVehicleType().getSteerConeDegrees() : ModConfig.steerConeDegrees);
         double markX = centerX + 0.5 + missile.getTiltRight() / cone * CONE_RADIUS;
         double markY = centerY + 0.5 - missile.getTiltForward() / cone * CONE_RADIUS;
         for (int stroke = 0; stroke < 2; stroke++) {

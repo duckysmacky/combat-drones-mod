@@ -78,22 +78,7 @@ public final class HudOverlay {
         EntityAircraft unit = RemoteController.getUnit();
         if (unit != null) {
             VehicleType type = unit.getVehicleType();
-            if (unit instanceof EntityCruiseMissile) {
-                return Feed.MISSILE;
-            }
-            if (type == null) {
-                return null;
-            }
-            if (type.hasDropBay()) {
-                return unit.isSecondaryMode() ? Feed.BOMBSIGHT : Feed.BOMBER;
-            }
-            if (type.getControlScheme() == VehicleType.ControlScheme.GUNNER) {
-                return unit.isSecondaryMode() ? Feed.GUNNER : Feed.GUNSHIP_FLIGHT;
-            }
-            if (type.getControlScheme() == VehicleType.ControlScheme.GIMBAL_OBSERVE) {
-                return unit.isSecondaryMode() ? Feed.RECON : Feed.FLIGHT;
-            }
-            return Feed.of(type);
+            return type == null ? null : Feed.of(type, unit.isSecondaryMode());
         }
         EntityHandFlownDrone drone = PilotController.getPilotedDrone();
         return drone == null || drone.getVehicleType() == null ? null : Feed.of(drone.getVehicleType());

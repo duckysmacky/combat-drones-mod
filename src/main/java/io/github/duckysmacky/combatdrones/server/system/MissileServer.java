@@ -56,7 +56,17 @@ public final class MissileServer {
         return (int) Math.round(seconds * 20);
     }
 
+    private static VehicleType cruiseMissileType() {
+        return VehicleTypes.get("cruise_missile");
+    }
+
     public static CruiseMissileFlight.Launch launchSchedule() {
+        VehicleType type = cruiseMissileType();
+        if (type != null) {
+            return new CruiseMissileFlight.Launch(ticks(type.getIgnitionSeconds()), ticks(type.getLiftoffSeconds()),
+                    ticks(type.getSlowClimbSeconds()), ticks(type.getFastClimbSeconds()),
+                    type.getLiftoffSpeed(), type.getSlowClimbSpeed(), type.getFastClimbSpeed());
+        }
         return new CruiseMissileFlight.Launch(ticks(ModConfig.missileIgnitionSeconds), ticks(ModConfig.missileLiftoffSeconds),
                 ticks(ModConfig.missileSlowClimbSeconds), ticks(ModConfig.missileFastClimbSeconds),
                 ModConfig.missileLiftoffSpeed, ModConfig.missileSlowClimbSpeed, ModConfig.missileFastClimbSpeed);
@@ -163,19 +173,19 @@ public final class MissileServer {
                 || player.dimension != record.dimension || !Double.isFinite(targetX) || !Double.isFinite(targetZ)) {
             return;
         }
-        double distance = Math.hypot(targetX - record.padX, targetZ - record.padZ);
-        if (distance > ModConfig.strikeRange || !player.world.getWorldBorder().contains(new BlockPos(targetX, 0, targetZ))) {
-            return;
-        }
         VehicleType type = VehicleTypes.get(record.typeId);
         if (type == null) {
             store.finish(record.padId, MissileStore.State.LOST);
             return;
         }
+        double distance = Math.hypot(targetX - record.padX, targetZ - record.padZ);
+        if (distance > type.getStrikeRange() || !player.world.getWorldBorder().contains(new BlockPos(targetX, 0, targetZ))) {
+            return;
+        }
         WorldServer world = (WorldServer) player.world;
         BlockPos column = new BlockPos(targetX, 0, targetZ);
         world.getChunk(column); // loads (or generates) it, so the height is real
-        double y = world.getHeight(column).getY() + ModConfig.strikeAltitude;
+        double y = world.getHeight(column).getY() + type.getStrikeAltitude();
         // "Up" in the missile's camera points away from the pad, so the map and the view line up
         float refHeading = (float) CruiseMissileFlight.headingTo(record.padX, record.padZ, targetX, targetZ);
         EntityCruiseMissile missile = EntityCruiseMissile.strike(world, type, record.owner, record.padId, targetX, y, targetZ, refHeading);
@@ -214,8 +224,12 @@ public final class MissileServer {
             ModNetwork.CHANNEL.sendTo(status, player);
             return;
         }
-        status.strikeRange = (float) ModConfig.strikeRange;
-        status.steerReach = (float) (ModConfig.strikeAltitude * Math.tan(Math.toRadians(ModConfig.steerConeDegrees)));
+        VehicleType missileType = cruiseMissileType();
+        double range = missileType != null ? missileType.getStrikeRange() : ModConfig.strikeRange;
+        double altitude = missileType != null ? missileType.getStrikeAltitude() : ModConfig.strikeAltitude;
+        double cone = missileType != null ? missileType.getSteerConeDegrees() : ModConfig.steerConeDegrees;
+        status.strikeRange = (float) range;
+        status.steerReach = (float) (altitude * Math.tan(Math.toRadians(cone)));
         long now = player.world.getTotalWorldTime();
         MissileStore.Record record = MissileStore.get(player.world).get(padId);
         EntityMissilePad pad = findPad(padId, dimension);

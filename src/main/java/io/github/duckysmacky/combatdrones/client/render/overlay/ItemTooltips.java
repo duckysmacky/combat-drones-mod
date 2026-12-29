@@ -257,13 +257,13 @@ public final class ItemTooltips {
                     .filter(type -> type.getPayload() == VehicleType.PayloadKind.GRENADE && type.getPayloadCapacity() > 0)
                     .collect(Collectors.toList());
             if (!carriers.isEmpty()) {
-                double firstBonus = ModConfig.droneSettings(carriers.get(0)).grenadeBlastBonus;
-                if (carriers.stream().allMatch(type -> ModConfig.droneSettings(type).grenadeBlastBonus == firstBonus)) {
+                double firstBonus = carriers.get(0).getGrenadeBlastBonus();
+                if (carriers.stream().allMatch(type -> type.getGrenadeBlastBonus() == firstBonus)) {
                     Tooltips.addStat(tooltip, "tooltip.combat_drones.grenade.blast", Tooltips.formatNumber(firstBonus));
                 } else {
                     for (VehicleType type : carriers) {
                         Tooltips.addStat(tooltip, "tooltip.combat_drones.grenade.blast_for",
-                                Tooltips.formatNumber(ModConfig.droneSettings(type).grenadeBlastBonus),
+                                Tooltips.formatNumber(type.getGrenadeBlastBonus()),
                                 I18n.format("item.combat_drones." + type.getId() + ".name"));
                     }
                 }

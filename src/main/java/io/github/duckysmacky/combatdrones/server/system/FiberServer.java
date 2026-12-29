@@ -78,16 +78,14 @@ public final class FiberServer {
 
         FiberPacket.Header header() {
             return new FiberPacket.Header(attached ? drone.getEntityId() : FiberPacket.NO_ENTITY,
-                    attached ? drone.getFiberAnchorId() : FiberPacket.NO_ENTITY, line.firstId(), line.lastId(), (float) settings().fiberViewRange);
-        }
-
-        DroneSettings settings() {
-            return ModConfig.droneSettings(drone.getVehicleType());
+                    attached ? drone.getFiberAnchorId() : FiberPacket.NO_ENTITY, line.firstId(), line.lastId(),
+                    (float) (drone.getVehicleType() != null ? drone.getVehicleType().getFiberViewRange() : 64.0));
         }
 
         /** Whether the fiber's {@code fiberSpares} protect it from this player. */
         boolean spares(@Nullable EntityLivingBase culprit) {
-            return culprit instanceof EntityPlayer && Emp.spared(culprit.getUniqueID(), drone.getOwner(), settings().fiberSpares);
+            String spares = drone.getVehicleType() != null ? drone.getVehicleType().getFiberSpares() : "team";
+            return culprit instanceof EntityPlayer && Emp.spared(culprit.getUniqueID(), drone.getOwner(), spares);
         }
 
         @Nullable
@@ -150,7 +148,8 @@ public final class FiberServer {
 
     private static void loosen(Fiber fiber) {
         fiber.attached = false;
-        fiber.expiresAt = fiber.world.getTotalWorldTime() + Math.round(fiber.settings().fiberLingerSeconds * 20);
+        double lingerSeconds = fiber.drone.getVehicleType() != null ? fiber.drone.getVehicleType().getFiberLingerSeconds() : 60.0;
+        fiber.expiresAt = fiber.world.getTotalWorldTime() + Math.round(lingerSeconds * 20);
         broadcast(fiber, FiberPacket.loose(fiber.id, fiber.header(), fiber.cutNode));
     }
 

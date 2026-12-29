@@ -20,7 +20,7 @@ public final class LockOnSettings {
     public boolean lockedWarning = true;
     public boolean trackNonPlayers = false;
 
-    LockOnSettings(double holdSeconds, double durationSeconds) {
+    public LockOnSettings(double holdSeconds, double durationSeconds) {
         lockOnHoldSeconds = holdSeconds;
         lockOnDurationSeconds = durationSeconds;
     }

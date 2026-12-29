@@ -26,6 +26,6 @@ public enum FuelType {
         if (type.getCategory() == VehicleType.Category.MISSILE) {
             return JP10;
         }
-        return type.isImpactDetonates() ? AVGAS : type.isHeavyRunway() ? JP8 : JET_A1;
+        return type.getCategory() == VehicleType.Category.MUNITION ? AVGAS : type.isHeavyRunway() ? JP8 : JET_A1;
     }
 }

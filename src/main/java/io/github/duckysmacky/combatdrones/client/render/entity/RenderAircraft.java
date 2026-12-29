@@ -63,7 +63,7 @@ public class RenderAircraft extends Render<EntityAircraft> {
         pose(unit, type, model, running, partialTicks);
         float tint = unit.hitFlashTicks > 0 ? 0.35F : 1.0F; // hit flash, like mobs turning red
         GeoModels.render(model, 1.0F, tint, tint);
-        if (type.getControlScheme() == VehicleType.ControlScheme.GUNNER && unit.isGunneryMode()) {
+        if (type.getFocus() == VehicleType.Focus.GUNNER && unit.isGunneryMode()) {
             // Below the turret pivot (0, -8, -30) in model pixels, with GeoModels' Z flip.
             GlStateManager.translate(0, -11.0 / 16, 30.0 / 16);
             GlStateManager.rotate((float) -Math.toDegrees(rotation.angle), (float) rotation.x, (float) rotation.y, (float) rotation.z);
@@ -139,7 +139,7 @@ public class RenderAircraft extends Render<EntityAircraft> {
         GeoModels.rotate(model, "elevator", pitch, 0, 0); // pitching up (negative): trailing edge up
 
         // Sensor ball: follows the camera for whoever is looking through it, sweeps slowly for everyone else
-        boolean gunship = type.getControlScheme() == VehicleType.ControlScheme.GUNNER;
+        boolean gunship = type.getFocus() == VehicleType.Focus.GUNNER;
         if (unit == RemoteController.getUnit() && (gunship ? RemoteController.isGunner()
                 : !RemoteController.isStickControl() && !RemoteController.isDualModeSwitching())) {
             float yaw = unit.prevRotationYaw + MathHelper.wrapDegrees(unit.rotationYaw - unit.prevRotationYaw) * partialTicks;

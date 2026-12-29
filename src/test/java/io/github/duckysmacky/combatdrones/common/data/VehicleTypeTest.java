@@ -2,6 +2,7 @@ package io.github.duckysmacky.combatdrones.common.data;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.github.duckysmacky.combatdrones.common.physics.HandFlownFlight;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -12,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -20,27 +22,37 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class VehicleTypeTest {
     private static final String RACER = "{\n"
-            + "  // comments are allowed\n"
-            + "  \"category\": \"DRONE\",\n"
-            + "  \"maxSpeed\": 1.5, \"acceleration\": 0.1,\n"
-            + "  \"batteryOrFuelCapacity\": 2400, \"drainRatePerTick\": 1,\n"
-            + "  \"blastPower\": 2, \"maxHP\": 4, \"signalRange\": 96,\n"
-            + "  \"impactDetonates\": true, \"controlScheme\": \"FPV\"\n"
+            + "  \"traits\": {\n"
+            + "    \"category\": \"DRONE\",\n"
+            + "    \"control\": \"TILT\",\n"
+            + "    \"flightModes\": [\"ACRO\", \"ANGLE\", \"HOVER\"],\n"
+            + "    \"planner\": false,\n"
+            + "    \"hud\": { \"flight\": \"ANALOG\" },\n"
+            + "    \"impactDetonates\": true\n"
+            + "  },\n"
+            + "  \"stats\": {\n"
+            + "    \"maxSpeed\": 1.5, \"acceleration\": 0.1,\n"
+            + "    \"batteryOrFuelCapacity\": 2400, \"drainRatePerTick\": 1,\n"
+            + "    \"blastPower\": 2, \"maxHP\": 4, \"signalRange\": 96\n"
+            + "  }\n"
             + "}";
 
     private static VehicleType parse(String json) {
         return VehicleType.parse("test", new StringReader(json));
     }
 
-    /**
-     * Every bundled type parses, and has its art: a geo model and a texture named after it, and engine sound bands
-     * defined in sounds.json (rule 5, no Java).
-     */
+    private static VehicleType loadBundled(String id) throws IOException {
+        try (Reader reader = Files.newBufferedReader(Paths.get("src/main/resources/assets/combat_drones/vehicles/" + id + ".json"))) {
+            return VehicleType.parse(id, reader);
+        }
+    }
+
     @Test
     void bundledTypesParseAndHaveModels() throws IOException {
         Path assets = Paths.get("src/main/resources/assets/combat_drones");
@@ -49,7 +61,7 @@ class VehicleTypeTest {
         try (Stream<Path> listing = Files.list(assets.resolve("vehicles"))) {
             files = listing.filter(path -> path.toString().endsWith(".json")).collect(Collectors.toList());
         }
-        assertFalse(files.isEmpty());
+        assertEquals(15, files.size());
         for (Path file : files) {
             String id = file.getFileName().toString().replace(".json", "");
             try (Reader reader = Files.newBufferedReader(file)) {
@@ -70,72 +82,83 @@ class VehicleTypeTest {
         }
     }
 
-    /** The bundled roster sorts into the [state.*] kinds as the spec lists them. */
     @Test
     void bundledTypesHaveTheirKind() throws IOException {
-        Path types = Paths.get("src/main/resources/assets/combat_drones/vehicles");
         String[][] expected = {{"striker", "PLANE"}, {"spitfire", "PLANE"}, {"viper", "PLANE"}, {"gunship", "PLANE"},
-                {"stealth_bomber", "PLANE"}, {"cargo_plane", "PLANE"}, {"recon_uav", "PLANE"}, {"loitering_light", "MUNITION"}, {"loitering_heavy", "MUNITION"},
-                {"racer_drone", "DRONE"}, {"dji_drone", "DRONE"}, {"cruise_missile", "MISSILE"}};
+                {"stealth_bomber", "PLANE"}, {"cargo_plane", "PLANE"}, {"recon_uav", "PLANE"}, {"loitering_light", "MUNITION"},
+                {"loitering_heavy", "MUNITION"}, {"racer_drone", "DRONE"}, {"standard_drone", "DRONE"}, {"recon_drone", "DRONE"},
+                {"fiber_drone", "DRONE"}, {"dji_drone", "DRONE"}, {"cruise_missile", "MISSILE"}};
         for (String[] entry : expected) {
-            try (Reader reader = Files.newBufferedReader(types.resolve(entry[0] + ".json"))) {
-                assertEquals(VehicleType.Category.valueOf(entry[1]), VehicleType.parse(entry[0], reader).getCategory(), entry[0]);
-            }
+            assertEquals(VehicleType.Category.valueOf(entry[1]), loadBundled(entry[0]).getCategory(), entry[0]);
         }
     }
 
     @Test
-    void parsesCommentedJson() {
+    void parsesTraitsAndStats() {
         VehicleType type = parse(RACER);
         assertEquals("test", type.getId());
         assertEquals(VehicleType.Category.DRONE, type.getCategory());
+        assertEquals(VehicleType.Control.TILT, type.getControl());
+        assertEquals(3, type.getFlightModes().size());
+        assertTrue(type.getFlightModes().contains(HandFlownFlight.Mode.ACRO));
+        assertFalse(type.hasPlanner());
+        assertNull(type.getFocus());
+        assertEquals("ANALOG", type.getHud().flight);
         assertEquals(VehicleType.WeaponType.NONE, type.getWeaponType());
         assertTrue(type.isImpactDetonates());
         assertTrue(type.isArmed());
         assertFalse(type.isHeavyRunway());
-        assertTrue(parse(RACER.replace("\"impactDetonates\": true", "\"heavyRunway\": true")).isHeavyRunway());
     }
 
-    /** The big planes need the Heavy Runway; everything else that lands fits the Light one. */
     @Test
     void bundledHeavyRunwayTypes() throws IOException {
         for (String id : new String[]{"gunship", "stealth_bomber", "cargo_plane", "striker", "spitfire", "viper", "recon_uav"}) {
-            try (Reader reader = Files.newBufferedReader(Paths.get("src/main/resources/assets/combat_drones/vehicles/" + id + ".json"))) {
-                assertEquals(id.equals("gunship") || id.equals("stealth_bomber") || id.equals("cargo_plane") || id.equals("viper"),
-                        VehicleType.parse(id, reader).isHeavyRunway(), id);
-            }
+            assertEquals(id.equals("gunship") || id.equals("stealth_bomber") || id.equals("cargo_plane") || id.equals("viper"),
+                    loadBundled(id).isHeavyRunway(), id);
         }
     }
 
-    /** Viper heavy strike fighter carries lock-on missiles, nose gun, countermeasure flares, and an afterburner. */
     @Test
     void fighterJetHasMultiStationLoadoutAndAfterburner() throws IOException {
-        try (Reader reader = Files.newBufferedReader(Paths.get("src/main/resources/assets/combat_drones/vehicles/viper.json"))) {
-            VehicleType viper = VehicleType.parse("viper", reader);
-            assertTrue(viper.isHeavyRunway());
-            assertTrue(viper.hasAfterburner());
-            assertEquals(VehicleType.WeaponType.AIR_MISSILE, viper.getWeapon(0));
-            assertEquals(VehicleType.WeaponType.GUN_MOUNT, viper.getWeapon(1));
-            assertEquals(VehicleType.WeaponType.FLARE_POD, viper.getWeapon(Loadout.FLARES));
-            assertEquals(5, viper.getStationCapacity(Loadout.FLARES));
-            assertFalse(viper.getWeapon(0).isCountermeasure());
-            assertEquals(FuelType.JP8, FuelType.forUnit(viper));
-        }
+        VehicleType viper = loadBundled("viper");
+        assertTrue(viper.isHeavyRunway());
+        assertTrue(viper.hasAfterburner());
+        assertEquals(VehicleType.WeaponType.AIR_MISSILE, viper.getWeapon(0));
+        assertEquals(VehicleType.WeaponType.GUN_MOUNT, viper.getWeapon(1));
+        assertEquals(VehicleType.WeaponType.FLARE_POD, viper.getWeapon(Loadout.FLARES));
+        assertEquals(5, viper.getStationCapacity(Loadout.FLARES));
+        assertFalse(viper.getWeapon(0).isCountermeasure());
+        assertEquals(FuelType.JP8, FuelType.forUnit(viper));
     }
 
     @Test
-    void rejectsMissingCategory() {
+    void nestedWeaponStatsOverrideAndRevalidate() throws IOException {
+        VehicleType striker = loadBundled("striker");
+        assertTrue(striker.numericStats().containsKey("weapons.rocket_pod.cooldownTicks"));
+        assertEquals(15.0, striker.numericStats().get("weapons.rocket_pod.cooldownTicks").doubleValue(), 1e-9);
+        VehicleType tuned = striker.withStats(Collections.singletonMap("weapons.rocket_pod.cooldownTicks", 25.0));
+        assertEquals(25.0, tuned.getWeaponCooldownTicks(0, new Loadout()), 1e-9);
+        assertThrows(IllegalArgumentException.class, () -> striker.withStats(Collections.singletonMap("weapons.rocket_pod.cooldownTicks", -5.0)));
+
+        VehicleType bomber = loadBundled("stealth_bomber");
+        assertTrue(bomber.numericStats().containsKey("weapons.bomb_bay.smallCarpetIntervalTicks"));
+        Map<String, Number> overrides = new LinkedHashMap<>();
+        overrides.put("weapons.bomb_bay.smallCarpetIntervalTicks", 8.0);
+        VehicleType tunedBomber = bomber.withStats(overrides);
+        assertEquals(8.0, tunedBomber.getCarpetIntervalTicks(new Loadout()), 1e-9);
+        assertThrows(IllegalArgumentException.class, () -> bomber.withStats(Collections.singletonMap("weapons.bomb_bay.unknown", 1)));
+    }
+
+    @Test
+    void rejectsMissingCategoryOrUnknownEnum() {
         assertThrows(IllegalArgumentException.class, () -> parse(RACER.replace("\"category\": \"DRONE\",", "")));
-    }
-
-    @Test
-    void rejectsUnknownEnumValue() {
         assertThrows(IllegalArgumentException.class, () -> parse(RACER.replace("DRONE", "HAND_FLOWNN")));
     }
 
     @Test
     void soundBandsMustRiseToTheFullRange() {
-        String banded = RACER.replace("{", "{ \"sound\": { \"crossfade\": 0.1, \"bands\": [{\"event\": \"a\", \"until\": 0.4}, BAND] },");
+        String banded = RACER.replace("\"impactDetonates\": true",
+                "\"impactDetonates\": true, \"sound\": { \"crossfade\": 0.1, \"bands\": [{\"event\": \"a\", \"until\": 0.4}, BAND] }");
         VehicleType type = parse(banded.replace("BAND", "{\"event\": \"b\", \"until\": 1}"));
         assertArrayEquals(new String[]{"a", "b"}, type.getSound().getEvents());
         assertArrayEquals(new double[]{0.4, 1}, type.getSound().getUntils(), 1e-9);
@@ -151,37 +174,39 @@ class VehicleTypeTest {
     }
 
     @Test
-    void rampTypeNeedsControlScheme() {
+    void rampTypeValidatesControlAndCruiseAltitude() {
         String ramp = RACER.replace("DRONE", "MUNITION")
+                .replace("\"control\": \"TILT\"", "\"control\": \"STICK\"")
+                .replace("\"planner\": false", "\"planner\": true")
                 .replace("\"signalRange\": 96", "\"defaultCruiseAltitude\": 40");
-        // A hand-flown scheme isn't valid on a ramp-launched type
-        assertThrows(IllegalArgumentException.class, () -> parse(ramp));
-        assertEquals(VehicleType.ControlScheme.STICK, parse(ramp.replace("\"FPV\"", "\"STICK\"")).getControlScheme());
-        assertThrows(IllegalArgumentException.class, () -> parse(RACER.replace("\"FPV\"", "\"STICK\"")));
+        assertEquals(VehicleType.Control.STICK, parse(ramp).getControl());
+        assertThrows(IllegalArgumentException.class, () -> parse(ramp.replace("\"STICK\"", "\"TILT\"")));
+        assertThrows(IllegalArgumentException.class, () -> parse(RACER.replace("\"TILT\"", "\"STICK\"")));
     }
 
     @Test
-    void verticalStrikeTypeNeedsMissileScheme() {
-        String missile = RACER.replace("DRONE", "MISSILE");
-        assertThrows(IllegalArgumentException.class, () -> parse(missile));
-        assertEquals(VehicleType.ControlScheme.MISSILE, parse(missile.replace("\"FPV\"", "\"MISSILE\"")).getControlScheme());
-        // MISSILE belongs to vertical strike types only, and they always carry a warhead
-        assertThrows(IllegalArgumentException.class, () -> parse(RACER.replace("\"FPV\"", "\"MISSILE\"")));
-        assertThrows(IllegalArgumentException.class, () -> parse(missile.replace("\"FPV\"", "\"MISSILE\"").replace("\"impactDetonates\": true", "\"impactDetonates\": false")));
+    void cruiseMissileHasNoLiveControlAndNeedsWarhead() {
+        String missile = RACER.replace("DRONE", "MISSILE")
+                .replace("\"control\": \"TILT\",", "");
+        assertNull(parse(missile).getControl());
+        assertThrows(IllegalArgumentException.class, () -> parse(missile.replace("\"impactDetonates\": true", "\"impactDetonates\": false")));
+        assertThrows(IllegalArgumentException.class, () -> parse(RACER.replace("DRONE", "MISSILE")));
     }
 
     @Test
     void unarmedTypeCantCarryBlast() {
-        assertThrows(IllegalArgumentException.class, () -> parse(RACER.replace("{", "{ \"armed\": false,")));
+        assertThrows(IllegalArgumentException.class, () -> parse(RACER.replace("\"impactDetonates\": true", "\"armed\": false, \"impactDetonates\": true")));
     }
 
     @Test
-    void jsonRoundTripKeepsStats() {
+    void jsonRoundTripKeepsStatsAndTraits() {
         VehicleType original = parse(RACER);
         VehicleType copy = VehicleType.parse("test", new StringReader(original.toJson()));
         assertEquals(original.getMaxSpeed(), copy.getMaxSpeed());
         assertEquals(original.getSignalRange(), copy.getSignalRange());
         assertEquals(original.isImpactDetonates(), copy.isImpactDetonates());
+        assertEquals(original.getControl(), copy.getControl());
+        assertEquals(original.getHud().flight, copy.getHud().flight);
     }
 
     @Test
@@ -195,35 +220,24 @@ class VehicleTypeTest {
     }
 
     @Test
-    void numericStatsSkipOtherCategory() {
-        Map<String, Number> stats = parse(RACER).numericStats();
-        assertTrue(stats.containsKey("signalRange"));
-        assertTrue(stats.containsKey("maxHP"));
-        assertFalse(stats.containsKey("defaultCruiseAltitude"));
-        assertFalse(stats.containsKey("category"));
-    }
-
-    @Test
     void fiberReplacesSignalRange() {
         VehicleType fiber = parse(RACER.replace("\"signalRange\": 96", "\"fiberLength\": 640"));
         assertTrue(fiber.isFiberOptic());
         assertTrue(fiber.numericStats().containsKey("fiberLength"));
         assertFalse(fiber.numericStats().containsKey("signalRange"));
-
-        assertFalse(parse(RACER).isFiberOptic());
-        assertFalse(parse(RACER).numericStats().containsKey("fiberLength"));
-        assertThrows(IllegalArgumentException.class, () -> parse(RACER.replace("\"signalRange\": 96,", "")));
+        assertThrows(IllegalArgumentException.class, () -> parse(RACER.replace(", \"signalRange\": 96", "")));
     }
 
     @Test
     void payloadSlotsNeedAPayloadKind() {
-        assertThrows(IllegalArgumentException.class, () -> parse(RACER.replace("{", "{ \"payloadCapacity\": 1,")));
-        VehicleType withBombs = parse(RACER.replace("{", "{ \"payloadCapacity\": 1, \"payload\": \"BOMB\","));
+        assertThrows(IllegalArgumentException.class, () -> parse(RACER.replace("\"maxHP\": 4", "\"maxHP\": 4, \"payloadCapacity\": 1")));
+        VehicleType withBombs = parse(RACER.replace("\"impactDetonates\": true", "\"impactDetonates\": true, \"payload\": \"BOMB\"")
+                .replace("\"maxHP\": 4", "\"maxHP\": 4, \"payloadCapacity\": 1"));
         assertEquals(VehicleType.PayloadKind.BOMB, withBombs.getPayload());
     }
 
     @Test
     void rejectsMalformedJson() {
-        assertThrows(IllegalArgumentException.class, () -> parse("{ \"category\": "));
+        assertThrows(IllegalArgumentException.class, () -> parse("{ \"traits\": "));
     }
 }

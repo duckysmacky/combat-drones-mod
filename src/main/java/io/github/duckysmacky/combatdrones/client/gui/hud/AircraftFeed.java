@@ -102,7 +102,7 @@ public final class AircraftFeed {
                 break;
         }
 
-        boolean uavFlight = feed == Feed.FLIGHT && type.getControlScheme() == VehicleType.ControlScheme.GIMBAL_OBSERVE && RemoteController.isControl();
+        boolean uavFlight = feed == Feed.FLIGHT && type.getFocus() == VehicleType.Focus.SCAN && RemoteController.isControl();
         if (uavFlight || (feed == Feed.BOMBER && RemoteController.hasDropBay())) {
             String hint = uavFlight ? "hud.combat_drones.uav.scan_hint"
                     : type.getCrateCapacity() > 0 ? "hud.combat_drones.cargo.sight_hint" : "hud.combat_drones.bomb.sight_hint";
@@ -178,7 +178,7 @@ public final class AircraftFeed {
                     loadout.capacity(type, station));
             int y = bottomY - (armed - 1 - line++) * WEAPON_LINE;
             int color = loadout.getAmmo(station) <= 0 && weapon != VehicleType.WeaponType.CARGO_BAY ? Ui.DANGER : station == selected ? Ui.WARN : idleColor;
-            if (station == selected && type.getControlScheme() == VehicleType.ControlScheme.GUNNER) {
+            if (station == selected && type.getFocus() == VehicleType.Focus.GUNNER) {
                 int start = right - Ui.width(ammo) - 16;
                 Ui.rect(start, y - 2, right + 3, y + 9, Ui.SHADE);
                 Ui.rect(start, y - 2, start + 2, y + 9, Ui.WARN);

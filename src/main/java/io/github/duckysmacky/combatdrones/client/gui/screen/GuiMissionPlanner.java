@@ -380,13 +380,13 @@ public class GuiMissionPlanner extends GuiScreen {
         viewButton.visible = !grounded;
         controlButton.visible = !grounded;
         viewButton.enabled = !inSession && unit != null && unit.entityId >= 0;
-        controlButton.enabled = viewButton.enabled && type != null && type.getControlScheme() != null && type.getControlScheme().isFlyable();
+        controlButton.enabled = viewButton.enabled && type != null && type.getControl() != null;
         boolean fueled = grounded && unit.fuelFraction >= view.minLaunchFuel;
         launchButton.visible = grounded;
         launchButton.enabled = fueled && (!waypoints.isEmpty() || terminal == Route.TerminalAction.RETURN);
         // Hand-flown straight off the ramp/runway: stick planes and dual-mode aircraft (which start in Flight mode)
         launchFlyButton.visible = grounded && type != null
-                && (type.getControlScheme() == VehicleType.ControlScheme.STICK || type.hasDualModes());
+                && (type.getControl() == VehicleType.Control.STICK || type.hasDualModes());
         launchFlyButton.enabled = fueled && !inSession;
         returnButton.visible = !grounded && unit != null && unit.allowedTerminals.contains(Route.TerminalAction.RETURN);
         returnButton.enabled = returnButton.visible && !unit.recalling && landingRunway(unit) != null

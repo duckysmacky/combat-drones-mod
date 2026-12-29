@@ -103,7 +103,7 @@ public final class PilotController {
             return false;
         }
         VehicleType type = drone.getVehicleType();
-        return type != null && type.getControlScheme() == VehicleType.ControlScheme.DJI;
+        return type != null && type.getFlightModes().contains(HandFlownFlight.Mode.GPS);
     }
 
     public static double getThrottle() {

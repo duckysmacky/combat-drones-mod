@@ -1,30 +1,52 @@
 {
-  // Standard Drone: balanced kamikaze FPV drone. One Fragmentation Grenade slot boosts the blast.
-  "category": "DRONE",
-  "maxSpeed": 1.75,
-  "acceleration": 0.16,
-  "batteryOrFuelCapacity": 2400,
-  "drainRatePerTick": 1.0,
-  "blastPower": 5.0,
-  "payloadCapacity": 1,
-  "maxHP": 25,
-  // Collision box in blocks: the fuselage core, not the wingtips or props
-  "hitboxWidth": 0.5,
-  "hitboxHeight": 0.25,
-  "signalRange": 320,
-  "impactDetonates": true,
-  "motorSoundRange": 60,
-  // Engine loops by distance (fractions of motorSoundRange): close, mid, far
-  "sound": {
-    "crossfade": 0.2,
-    // A touch quieter than the planes: racers are everywhere in a fight
-    "volume": 0.7,
-    "bands": [
-      {"event": "engine.quad.near", "until": 0.3},
-      {"event": "engine.quad.mid", "until": 0.65},
-      {"event": "engine.quad.far", "until": 1.0}
-    ]
+  "traits": {
+    "category": "DRONE",
+    "control": "TILT",
+    "flightModes": [
+      "ACRO",
+      "ANGLE",
+      "HOVER"
+    ],
+    "planner": false,
+    "hud": {
+      "flight": "ANALOG"
+    },
+    "payload": "GRENADE",
+    "impactDetonates": true,
+    "sound": {
+      "crossfade": 0.2,
+      "volume": 0.7,
+      "bands": [
+        {
+          "event": "engine.quad.near",
+          "until": 0.3
+        },
+        {
+          "event": "engine.quad.mid",
+          "until": 0.65
+        },
+        {
+          "event": "engine.quad.far",
+          "until": 1.0
+        }
+      ]
+    }
   },
-  "controlScheme": "FPV",
-  "payload": "GRENADE"
+  "stats": {
+    "maxSpeed": 1.75,
+    "acceleration": 0.16,
+    "batteryOrFuelCapacity": 2400,
+    "drainRatePerTick": 1.0,
+    "blastPower": 5.0,
+    "maxHP": 25,
+    "motorSoundRange": 60,
+    "hitboxWidth": 0.5,
+    "hitboxHeight": 0.25,
+    "payloadCapacity": 1,
+    "signalRange": 320,
+    "shrapnelDamage": 6.0,
+    "shrapnelRadius": 7.0,
+    "grenadeBlastBonus": 3.0,
+    "grenadeShrapnelDamage": 5.0
+  }
 }

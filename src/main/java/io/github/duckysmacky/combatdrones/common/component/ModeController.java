@@ -92,13 +92,7 @@ public final class ModeController {
     }
 
     public static int durationTicks(VehicleType type) {
-        if (type.getControlScheme() == VehicleType.ControlScheme.GIMBAL_OBSERVE) {
-            return (int) Math.round(ModConfig.uavModeSwitchSeconds * 20);
-        }
-        if (type.hasDropBay()) {
-            return (int) Math.round(ModConfig.bomberModeSwitchSeconds * 20);
-        }
-        return (int) Math.round(ModConfig.gunshipModeSwitchSeconds * 20);
+        return (int) Math.round(type.getModeSwitchSeconds() * 20);
     }
 
     public void requestToggle(EntityPlayerMP sender, boolean fromPlanner, FixedWingFlight.State flight, boolean blocked) {
@@ -150,8 +144,7 @@ public final class ModeController {
         boolean secondary = state.isSecondary();
         host.getDataManager().set(secondaryKey, secondary);
         if (secondary) {
-            if (type.getControlScheme() == VehicleType.ControlScheme.GUNNER
-                    || type.getControlScheme() == VehicleType.ControlScheme.GIMBAL_OBSERVE) {
+            if (type.getFocus() != null && type.getFocus().orbitsAutopilot()) {
                 host.ensureLoiterOrbit(type);
             }
         } else {

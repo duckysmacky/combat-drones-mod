@@ -511,11 +511,10 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         boolean boosting = isBoosting(type);
         dataManager.set(BOOSTING, boosting);
         if (type.isSensor()) {
-            lockCharges.tick(ModConfig.uavLockOn);
+            lockCharges.tick(type.getLockOnSettings());
         }
-        double boostSpeed = type.isBomber() ? ModConfig.bomberBoostSpeedMultiplier : ModConfig.boostSpeedMultiplier;
-        double boostFuel = type.isBomber() ? ModConfig.bomberBoostFuelMultiplier
-                : type.hasAfterburner() ? ModConfig.afterburnerFuelMultiplier : ModConfig.boostFuelMultiplier;
+        double boostSpeed = type.getBoostSpeedMultiplier();
+        double boostFuel = type.getBoostFuelMultiplier();
         FixedWingFlight.Params params = boosting ? paramsOf(type).boosted(boostSpeed) : paramsOf(type);
         if (designateCooldown > 0) {
             designateCooldown--;
@@ -552,18 +551,14 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
             }
         }
         if (controls == null) {
-            if (type.hasDualModes() && isModeSwitching() && (!isSecondaryMode() || type.hasDropBay())) {
+            if (type.hasDualModes() && isModeSwitching() && (!isSecondaryMode() || type.getFocus().holdsCourse())) {
                 double restored = modes.restoreSpeed(type.getMaxSpeed());
                 double holdSpeed = restored > 0 ? Math.min(1.0, restored / type.getMaxSpeed()) : Route.Speed.FAST.fraction;
                 controls = RouteAutopilot.holdCourse(flight, modes.getHoldHeading(), Math.max(modes.getHoldAltitude(), terrainFloor()), holdSpeed, params, fuel > 0);
             } else {
                 double fixedSpeedFraction = 0;
-                if (isSecondaryMode()) {
-                    if (type.getControlScheme() == VehicleType.ControlScheme.GUNNER) {
-                        fixedSpeedFraction = Math.min(1.0, ModConfig.gunshipGunnerSpeed / type.getMaxSpeed());
-                    } else if (type.getControlScheme() == VehicleType.ControlScheme.GIMBAL_OBSERVE) {
-                        fixedSpeedFraction = Math.min(1.0, ModConfig.uavScanSpeed / type.getMaxSpeed());
-                    }
+                if (isSecondaryMode() && type.getFocus() != null && type.getFocus().orbitsAutopilot()) {
+                    fixedSpeedFraction = Math.min(1.0, type.getFocusSpeed() / type.getMaxSpeed());
                 }
                 RouteAutopilot.Command command = nav.command(type, flight, params, terrainFloor(), strikeGroundY(), fixedSpeedFraction, weapons);
                 controls = command.controls;
@@ -582,7 +577,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         // Down onto its runway: on the autopilot's landing approach, or flown in by hand
         Route.Runway runway = landingRunway();
         boolean landing = nav.landingApproach || (handFlown && !nav.climbingOut);
-        if (landing && runway != null && nav.runwayFree && !type.isImpactDetonates() && RunwayOps.captured(flight, runway, type.getMaxSpeed())) {
+        if (landing && runway != null && nav.runwayFree && type.getCategory() != VehicleType.Category.MUNITION && RunwayOps.captured(flight, runway, type.getMaxSpeed())) {
             nav.rollingOutOn = runway;
             if (nav.rollOut(type, flight)) {
                 detonate(type);
@@ -630,7 +625,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     }
 
     public boolean recall() {
-        if (landingRunway() == null || getVehicleType() == null || getVehicleType().isImpactDetonates()) {
+        if (landingRunway() == null || getVehicleType() == null || getVehicleType().getCategory() == VehicleType.Category.MUNITION) {
             return false;
         }
         nav.recalling = true;
@@ -646,8 +641,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
 
     /** Boost: a remotely controlled munition, afterburner jet, or Stealth Bomber in Flight mode while Space is held. */
     private boolean isBoosting(VehicleType type) {
-        boolean canBoost = type.isImpactDetonates() || type.hasAfterburner()
-                || (type.isBomber() && !isSecondaryMode() && !isModeSwitching());
+        boolean canBoost = type.hasBoost() && (type.getFocus() != VehicleType.Focus.DROP || (!isSecondaryMode() && !isModeSwitching()));
         return manualBoost && canBoost && fuel > 0 && RemoteSessions.controllerOf(this) != null
                 && world.getTotalWorldTime() - manualInputTick <= STALE_INPUT_TICKS;
     }
@@ -730,11 +724,12 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     /** Stick input while a controller flies it by hand (stick scheme, or dual-mode aircraft in Flight mode), or null when the autopilot should fly. */
     @Nullable
     private FixedWingFlight.Controls manualControls(VehicleType type, FixedWingFlight.Params params, boolean boosting) {
-        VehicleType.ControlScheme scheme = type.getControlScheme();
-        boolean dualFlight = (scheme == VehicleType.ControlScheme.GUNNER || scheme == VehicleType.ControlScheme.GIMBAL_OBSERVE)
-                && !isSecondaryMode() && !isModeSwitching();
-        boolean baySwitching = type.hasDropBay() && isModeSwitching();
-        if ((scheme != VehicleType.ControlScheme.STICK && !dualFlight) || baySwitching || RemoteSessions.controllerOf(this) == null) {
+        VehicleType.Focus focus = type.getFocus();
+        boolean orbitingFocus = focus != null && focus.orbitsAutopilot();
+        boolean dropFocus = focus != null && focus.holdsCourse();
+        if (type.getControl() != VehicleType.Control.STICK || RemoteSessions.controllerOf(this) == null
+                || (orbitingFocus && (isSecondaryMode() || isModeSwitching()))
+                || (dropFocus && isModeSwitching())) {
             sightHolding = false;
             seeker.clear();
             return null;
@@ -747,8 +742,8 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
             flareRequester = null;
         }
         seeker.tick(type);
-        boolean inBombSight = type.hasDropBay() && isSecondaryMode();
-        if (manualTrigger && !dualFlight && (!type.hasDropBay() || inBombSight)) {
+        boolean inBombSight = dropFocus && isSecondaryMode();
+        if (manualTrigger && !orbitingFocus && (!dropFocus || inBombSight)) {
             int station = getSelectedStation();
             if (station < 0 || station >= Loadout.STATIONS || type.getWeapon(station) == VehicleType.WeaponType.NONE
                     || type.getWeapon(station).isCountermeasure()) {
@@ -778,7 +773,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
      * earlier, so firing along its direction alone would land that far off, toward the direction of flight.
      */
     private void gunnerFire(VehicleType type) {
-        if (type.getControlScheme() != VehicleType.ControlScheme.GUNNER || !isGunneryMode() || isModeSwitching()
+        if (type.getFocus() != VehicleType.Focus.GUNNER || !isGunneryMode() || isModeSwitching()
                 || !gunnerTrigger || RemoteSessions.controllerOf(this) == null
                 || world.getTotalWorldTime() - gunnerInputTick > STALE_INPUT_TICKS) {
             return;
@@ -865,7 +860,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     public void acceptGunnerInput(EntityPlayerMP sender, Vec3d aim, @Nullable Vec3d target, boolean trigger, int station, boolean flare) {
         VehicleType type = getVehicleType();
         double length = aim.length();
-        if (RemoteSessions.controllerOf(this) != sender || type == null || type.getControlScheme() != VehicleType.ControlScheme.GUNNER
+        if (RemoteSessions.controllerOf(this) != sender || type == null || type.getFocus() != VehicleType.Focus.GUNNER
                 || !isGunneryMode() || isModeSwitching()
                 || !(length > 1e-3) || !Double.isFinite(length)) {
             return;
@@ -890,7 +885,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
      */
     public void designate(EntityPlayerMP sender, Vec3d direction) {
         VehicleType type = getVehicleType();
-        if (RemoteSessions.controllerOf(this) != sender || type == null || type.getControlScheme() != VehicleType.ControlScheme.CLICK_DESIGNATE
+        if (RemoteSessions.controllerOf(this) != sender || type == null || type.getControl() != VehicleType.Control.DESIGNATE
                 || isDisabled() || designateCooldown > 0 || !(direction.lengthSquared() > 1e-6) || !Double.isFinite(direction.lengthSquared())) {
             return;
         }
@@ -1194,7 +1189,8 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
 
     @Override
     public LockOnSettings getLockOnSettings() {
-        return ModConfig.uavLockOn;
+        VehicleType type = getVehicleType();
+        return type != null ? type.getLockOnSettings() : ModConfig.uavLockOn;
     }
 
     @Override

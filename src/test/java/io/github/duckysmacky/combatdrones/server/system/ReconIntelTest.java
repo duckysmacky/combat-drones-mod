@@ -47,7 +47,7 @@ class ReconIntelTest {
         ReconIntel.Mark other = new ReconIntel.Mark(alive, 3, "Alive", true, alive, 0, 0, 64, 0);
         Map<UUID, ReconIntel.LockOn> locks = owned(new ReconIntel.LockOn(player, NOW, alive, true, true, 0),
                 new ReconIntel.LockOn(body, NOW, alive, true, true, 0), new ReconIntel.LockOn(other, NOW, alive, true, true, 0));
-        ReconIntel.Dots dots = new ReconIntel.Dots(alive, 0, NOW, new ArrayList<>(Arrays.asList(player, body, other)));
+        ReconIntel.Dots dots = new ReconIntel.Dots(alive, 0, NOW, true, false, new ArrayList<>(Arrays.asList(player, body, other)));
 
         ReconIntel.forget(Collections.singletonList(locks), Collections.singletonList(dots), dead);
 

@@ -57,9 +57,9 @@ public final class Exhaust {
                 spawn(world, EnumParticleTypes.FLAME, tail, nose.scale(-0.15), random, 0.05);
                 spawn(world, EnumParticleTypes.FLAME, interpolate(previous, tail, 0.5), nose.scale(-0.12), random, 0.05);
             }
-        } else if (type.isImpactDetonates() || type.hasAfterburner() || unit.ticksExisted % 4 == 0) {
+        } else if (type.getCategory() == VehicleType.Category.MUNITION || type.hasAfterburner() || unit.ticksExisted % 4 == 0) {
             spawn(world, EnumParticleTypes.SMOKE_NORMAL, tail, nose.scale(-0.03), random, 0.05);
-            if (type.isImpactDetonates()) {
+            if (type.getCategory() == VehicleType.Category.MUNITION) {
                 spawn(world, EnumParticleTypes.SMOKE_NORMAL, interpolate(previous, tail, 0.5), nose.scale(-0.03), random, 0.05);
             }
         }

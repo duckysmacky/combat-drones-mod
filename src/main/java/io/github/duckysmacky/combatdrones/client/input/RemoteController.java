@@ -153,7 +153,7 @@ public final class RemoteController {
 
     /** Flying the unit by hand (stick scheme, dual-mode aircraft in Flight mode, or steering a missile's dive): camera fixed to the nose. */
     public static boolean isStickControl() {
-        return control && ((scheme() == VehicleType.ControlScheme.STICK && !hasDropBay()) || isDualModeFlight() || isMissile());
+        return control && ((control() == VehicleType.Control.STICK && focus() == null) || isDualModeFlight() || isMissile());
     }
 
     /** At the controls of a plane that drops bombs or crates (in either mode). */
@@ -181,7 +181,8 @@ public final class RemoteController {
 
     /** Steering a cruise missile's dive. */
     public static boolean isMissile() {
-        return control && scheme() == VehicleType.ControlScheme.MISSILE;
+        return control && unit != null && unit.getVehicleType() != null
+                && unit.getVehicleType().getCategory() == VehicleType.Category.MISSILE;
     }
 
     public static boolean isControl() {
@@ -206,7 +207,7 @@ public final class RemoteController {
 
     /** At the controls of a Gunship (in either mode or switching between them). */
     public static boolean isGunship() {
-        return control && scheme() == VehicleType.ControlScheme.GUNNER;
+        return control && focus() == VehicleType.Focus.GUNNER;
     }
 
     /** Flying a Gunship manually in Flight mode (no weapons). */
@@ -221,7 +222,7 @@ public final class RemoteController {
 
     /** In a Recon UAV's Scan mode under Take control: autopilot orbits, gimbal scans and locks targets. */
     public static boolean isUavScan() {
-        return control && scheme() == VehicleType.ControlScheme.GIMBAL_OBSERVE && unit != null && unit.isSecondaryMode() && !unit.isModeSwitching();
+        return control && focus() == VehicleType.Focus.SCAN && unit != null && unit.isSecondaryMode() && !unit.isModeSwitching();
     }
 
     public static boolean isFreeMode() {
@@ -250,9 +251,15 @@ public final class RemoteController {
     }
 
     @Nullable
-    private static VehicleType.ControlScheme scheme() {
+    private static VehicleType.Control control() {
         VehicleType type = unit == null ? null : unit.getVehicleType();
-        return type == null ? null : type.getControlScheme();
+        return type == null ? null : type.getControl();
+    }
+
+    @Nullable
+    private static VehicleType.Focus focus() {
+        VehicleType type = unit == null ? null : unit.getVehicleType();
+        return type == null ? null : type.getFocus();
     }
 
     /**
@@ -383,7 +390,7 @@ public final class RemoteController {
                 pendingMouseY = 0;
                 if (secondary) {
                     cameraYaw = unit.rotationYaw;
-                    cameraPitch = hasDropBay() ? LOOK_DOWN_LIMIT : scheme() == VehicleType.ControlScheme.GUNNER ? GUNNER_START_PITCH : 10;
+                    cameraPitch = hasDropBay() ? LOOK_DOWN_LIMIT : focus() == VehicleType.Focus.GUNNER ? GUNNER_START_PITCH : 10;
                 } else {
                     throttle = throttleForSpeed(unit);
                 }
@@ -758,7 +765,7 @@ public final class RemoteController {
             }
             // Click-designate: strike whatever the camera is looking at; the server traces it from the unit
             if (event.getButton() == 0 && event.isButtonstate() && control && unit != null
-                    && scheme() == VehicleType.ControlScheme.CLICK_DESIGNATE) {
+                    && control() == VehicleType.Control.DESIGNATE) {
                 Vec3d direction = Vec3d.fromPitchYaw(cameraPitch, cameraYaw);
                 ModNetwork.CHANNEL.sendToServer(new DesignatePacket(unitId, direction));
             }

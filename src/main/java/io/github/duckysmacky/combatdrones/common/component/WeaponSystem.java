@@ -133,7 +133,7 @@ public final class WeaponSystem {
     }
 
     public static double carpetIntervalTicks(VehicleType type, Loadout loadout) {
-        return type.getCrateCapacity() > 0 ? ModConfig.crateDropIntervalTicks : loadout.getBombKind().getCarpetIntervalTicks();
+        return type.getCarpetIntervalTicks(loadout);
     }
 
     public boolean dropFromBay(VehicleType type) {
@@ -178,7 +178,7 @@ public final class WeaponSystem {
             }
             loadout.setAmmo(station, loadout.getAmmo(station) - 1);
             host.setLoadout(loadout);
-            startCooldown(station, ModConfig.airMissileCooldownTicks);
+            startCooldown(station, type.getWeaponCooldownTicks(station, loadout));
             Vec3d right = aim.crossProduct(new Vec3d(0, 1, 0));
             right = right.lengthSquared() > 1.0E-6 ? right.normalize() : new Vec3d(1, 0, 0);
             double side = (loadout.getAmmo(station) % 2 == 0 ? 1.0 : -1.0) * (host.width * 0.65);
@@ -195,7 +195,7 @@ public final class WeaponSystem {
             return;
         }
         if (station == type.dropBayStation()) {
-            startCooldown(station, type.getCrateCapacity() > 0 ? ModConfig.crateDropIntervalTicks : loadout.getBombKind().getCooldownTicks());
+            startCooldown(station, type.getWeaponCooldownTicks(station, loadout));
             dropFromBay(type);
             return;
         }
@@ -204,26 +204,26 @@ public final class WeaponSystem {
         Vec3d muzzle = new Vec3d(host.posX, host.posY + host.height / 2, host.posZ).add(aim.scale(Math.max(1.2, host.width)));
         Vec3d carried = inheritVelocity ? new Vec3d(flight.velocity.x, flight.velocity.y, flight.velocity.z) : Vec3d.ZERO;
         if (weapon == VehicleType.WeaponType.ROCKET_POD) {
-            startCooldown(station, type.getRocketCooldownTicks() > 0 ? type.getRocketCooldownTicks() : ModConfig.rocketCooldownTicks);
+            startCooldown(station, type.getWeaponCooldownTicks(station, loadout));
             RocketType kind = loadout.getRocketKind();
             Vec3d velocity = aim.scale(ModConfig.rocketSpeed).add(carried);
             host.world.spawnEntity(new EntityProjectile(host.world, host, host.getOwner(), muzzle, velocity,
                     kind == RocketType.HEAVY ? EntityProjectile.Kind.HEAVY_ROCKET : EntityProjectile.Kind.ROCKET, (float) kind.getBlastPower(), 0));
             host.world.playSound(null, host.posX, host.posY, host.posZ, ModSounds.WEAPON_ROCKET, SoundCategory.NEUTRAL, 4.5F, kind == RocketType.HEAVY ? 0.8F : 1.0F);
         } else if (weapon == VehicleType.WeaponType.CANNON) {
-            startCooldown(station, ModConfig.cannonCooldownTicks);
+            startCooldown(station, type.getWeaponCooldownTicks(station, loadout));
             Vec3d velocity = spread(aim, ModConfig.cannonSpread).scale(ModConfig.cannonSpeed).add(carried);
             host.world.spawnEntity(new EntityProjectile(host.world, host, host.getOwner(), muzzle, velocity, EntityProjectile.Kind.CANNON_SHELL,
                     (float) ModConfig.cannonBlastPower, (float) ModConfig.cannonDamage));
             EffectPacket.gunShot(host.world, host.getPositionVector(), false);
         } else if (weapon == VehicleType.WeaponType.HOWITZER) {
-            startCooldown(station, ModConfig.howitzerCooldownTicks);
+            startCooldown(station, type.getWeaponCooldownTicks(station, loadout));
             Vec3d velocity = spread(aim, ModConfig.howitzerSpread).scale(ModConfig.howitzerSpeed).add(carried);
             host.world.spawnEntity(new EntityProjectile(host.world, host, host.getOwner(), muzzle, velocity, EntityProjectile.Kind.HOWITZER_SHELL,
                     (float) ModConfig.howitzerBlastPower, (float) ModConfig.howitzerDamage));
             EffectPacket.gunShot(host.world, host.getPositionVector(), true);
         } else {
-            startCooldown(station, ModConfig.gunCooldownTicks);
+            startCooldown(station, type.getWeaponCooldownTicks(station, loadout));
             fireRound(muzzle, aim, blame);
         }
     }

@@ -501,7 +501,7 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
 
     private boolean isDjiScheme() {
         VehicleType type = getVehicleType();
-        return type != null && type.getControlScheme() == VehicleType.ControlScheme.DJI;
+        return type != null && type.getFlightModes().contains(HandFlownFlight.Mode.GPS);
     }
 
     /** Neutral position hold in the drone's own scheme. */
@@ -510,18 +510,19 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
     }
 
     /**
-     * Clients choose the flight mode, so a modified client could ask for any of them; only the modes of this
-     * drone's scheme are allowed (a DJI can't be flown in acro, an FPV quad can't use GPS velocity hold).
+     * Clients choose the flight mode, so a modified client could ask for any of them; only the modes listed in
+     * {@code traits.flightModes} are allowed.
      */
-    public static HandFlownFlight.Mode clampMode(boolean dji, HandFlownFlight.Mode requested) {
-        if (dji == (requested == HandFlownFlight.Mode.GPS)) {
+    public static HandFlownFlight.Mode clampMode(java.util.List<HandFlownFlight.Mode> allowed, HandFlownFlight.Mode requested) {
+        if (allowed.isEmpty() || allowed.contains(requested)) {
             return requested;
         }
-        return dji ? HandFlownFlight.Mode.GPS : HandFlownFlight.Mode.HOVER;
+        return allowed.contains(HandFlownFlight.Mode.HOVER) ? HandFlownFlight.Mode.HOVER : allowed.get(0);
     }
 
     private HandFlownFlight.Input restrictToScheme(HandFlownFlight.Input input) {
-        HandFlownFlight.Mode allowed = clampMode(isDjiScheme(), input.mode);
+        VehicleType type = getVehicleType();
+        HandFlownFlight.Mode allowed = type == null ? input.mode : clampMode(type.getFlightModes(), input.mode);
         if (allowed == input.mode) {
             return input;
         }
@@ -811,7 +812,8 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
 
     @Override
     public LockOnSettings getLockOnSettings() {
-        return ModConfig.droneSettings(getVehicleType()).lockOn;
+        VehicleType type = getVehicleType();
+        return type != null ? type.getLockOnSettings() : ModConfig.droneSettings(null).lockOn;
     }
 
     @Override
@@ -1016,14 +1018,13 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
 
     protected void detonate(VehicleType type) {
         int grenades = type.getPayload() == VehicleType.PayloadKind.GRENADE ? getPayloadCount() : 0;
-        DroneSettings settings = ModConfig.droneSettings(type);
-        float power = type.getBlastPower() + grenades * (float) settings.grenadeBlastBonus;
+        float power = type.getBlastPower() + grenades * (float) type.getGrenadeBlastBonus();
         setDead();
         if (power > 0) {
             // Kamikaze racers also throw shrapnel, so a near miss still hurts; each grenade adds more
-            float shrapnel = (float) (settings.shrapnelDamage + grenades * settings.grenadeShrapnelDamage);
+            float shrapnel = (float) (type.getShrapnelDamage() + grenades * type.getGrenadeShrapnelDamage());
             VehicleExplosion.detonate((WorldServer) world, this, getBlameTarget(), posX, posY + height / 2, posZ, power,
-                    shrapnel, (float) settings.shrapnelRadius);
+                    shrapnel, (float) type.getShrapnelRadius());
         }
     }
 

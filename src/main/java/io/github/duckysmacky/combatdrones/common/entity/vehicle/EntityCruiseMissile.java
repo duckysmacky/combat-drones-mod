@@ -218,8 +218,8 @@ public class EntityCruiseMissile extends EntityAircraft {
     }
 
     private static CruiseMissileFlight.DiveParams diveParams(VehicleType type) {
-        return new CruiseMissileFlight.DiveParams(type.getMaxSpeed(), type.getAcceleration(), ModConfig.missileBoostMultiplier,
-                ModConfig.steerConeDegrees, ModConfig.missileSteerRateDegrees);
+        return new CruiseMissileFlight.DiveParams(type.getMaxSpeed(), type.getAcceleration(), type.getBoostSpeedMultiplier(),
+                type.getSteerConeDegrees(), type.getSteerRateDegrees());
     }
 
     private boolean isPiloted() {
@@ -230,7 +230,7 @@ public class EntityCruiseMissile extends EntityAircraft {
     private void holdTick(VehicleType type) {
         boolean piloted = isPiloted();
         CruiseMissileFlight.steer(dive, piloted ? stickForward : 0, piloted ? stickRight : 0, diveParams(type));
-        int holdTicks = (int) Math.round(ModConfig.strikeHoldSeconds * 20);
+        int holdTicks = (int) Math.round(type.getStrikeHoldSeconds() * 20);
         elapsed++;
         dataManager.set(HOLD_TICKS_LEFT, Math.max(0, holdTicks - elapsed));
         if (elapsed >= holdTicks) {
@@ -238,7 +238,7 @@ public class EntityCruiseMissile extends EntityAircraft {
             dive.speed = type.getMaxSpeed();
             dataManager.set(STAGE, CruiseMissileFlight.Stage.DIVE.ordinal());
             BlockPos ground = world.getHeight(new BlockPos(posX, 0, posZ));
-            EffectPacket.strikeAlert(world, new Vec3d(posX, ground.getY(), posZ), ModConfig.strikeAlertRadius);
+            EffectPacket.strikeAlert(world, new Vec3d(posX, ground.getY(), posZ), type.getStrikeAlertRadius());
         }
         syncDive();
         anchor.hold(posX, posZ);
@@ -292,17 +292,19 @@ public class EntityCruiseMissile extends EntityAircraft {
         MissileStore.get(world).finish(padId, MissileStore.State.IMPACT);
         // The nose leads: blow up at the bottom of the upright box, where it touched
         VehicleExplosion.detonate((WorldServer) world, this, getBlameTarget(), posX, posY + 0.5, posZ, type.getBlastPower(),
-                (float) ModConfig.missileShrapnelDamage, (float) ModConfig.missileShrapnelRadius);
+                (float) type.getShrapnelDamage(), (float) type.getShrapnelRadius());
     }
 
     /** Shot down or crashed: just the fuel goes up, never the warhead. */
     private void fuelBlast() {
+        VehicleType type = getVehicleType();
+        double fuelPower = type != null ? type.getFuelBlastPower() : ModConfig.fuelBlastPower;
         setDead();
         if (padId != null) {
             MissileStore.get(world).finish(padId, MissileStore.State.DESTROYED);
         }
-        if (ModConfig.fuelBlastPower > 0) {
-            VehicleExplosion.detonate((WorldServer) world, this, getBlameTarget(), posX, posY + height / 2, posZ, (float) ModConfig.fuelBlastPower);
+        if (fuelPower > 0) {
+            VehicleExplosion.detonate((WorldServer) world, this, getBlameTarget(), posX, posY + height / 2, posZ, (float) fuelPower);
         } else {
             DamageEffects.wreck(this);
         }

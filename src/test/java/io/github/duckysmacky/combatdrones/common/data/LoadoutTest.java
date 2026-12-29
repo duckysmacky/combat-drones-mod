@@ -6,15 +6,17 @@ import java.io.StringReader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LoadoutTest {
     private static final VehicleType ROCKET_PLANE = VehicleType.parse("striker", new StringReader("{"
-            + "\"category\": \"PLANE\", \"maxSpeed\": 0.9, \"acceleration\": 0.05, \"batteryOrFuelCapacity\": 6000,"
-            + "\"drainRatePerTick\": 1, \"maxHP\": 100, \"defaultCruiseAltitude\": 40, \"controlScheme\": \"STICK\","
-            + "\"weaponType\": \"ROCKET_POD\", \"payloadCapacity\": 192}"));
+            + "\"traits\": {\"category\": \"PLANE\", \"control\": \"STICK\", \"planner\": true, \"hud\": {\"flight\": \"FLIGHT\"}, \"weapons\": [\"ROCKET_POD\"]},"
+            + "\"stats\": {\"maxSpeed\": 0.9, \"acceleration\": 0.05, \"batteryOrFuelCapacity\": 6000,"
+            + "\"drainRatePerTick\": 1, \"maxHP\": 100, \"defaultCruiseAltitude\": 40,"
+            + "\"weapons\": {\"rocket_pod\": {\"capacity\": 192, \"cooldownTicks\": 15}}}}"));
 
     @Test
     void rocketPodCapacityDependsOnTheLoadedSize() {
@@ -28,9 +30,10 @@ class LoadoutTest {
     @Test
     void bombBayCapacityDependsOnTheLoadedSize() {
         VehicleType bomber = VehicleType.parse("stealth_bomber", new StringReader("{"
-                + "\"category\": \"PLANE\", \"maxSpeed\": 0.8, \"acceleration\": 0.04, \"batteryOrFuelCapacity\": 7200,"
-                + "\"drainRatePerTick\": 1, \"maxHP\": 200, \"defaultCruiseAltitude\": 80, \"controlScheme\": \"STICK\","
-                + "\"weaponType\": \"BOMB_BAY\", \"payloadCapacity\": 64}"));
+                + "\"traits\": {\"category\": \"PLANE\", \"control\": \"STICK\", \"planner\": true, \"focus\": \"DROP\", \"hud\": {\"flight\": \"BOMBER\", \"focus\": \"BOMBSIGHT\"}, \"weapons\": [\"BOMB_BAY\"]},"
+                + "\"stats\": {\"maxSpeed\": 0.8, \"acceleration\": 0.04, \"batteryOrFuelCapacity\": 7200,"
+                + "\"drainRatePerTick\": 1, \"maxHP\": 200, \"defaultCruiseAltitude\": 80,"
+                + "\"weapons\": {\"bomb_bay\": {\"capacity\": 64, \"smallCooldownTicks\": 5, \"mediumCooldownTicks\": 20, \"largeCooldownTicks\": 40, \"smallCarpetIntervalTicks\": 4, \"mediumCarpetIntervalTicks\": 10, \"largeCarpetIntervalTicks\": 20}}}}"));
         Loadout loadout = new Loadout();
         assertEquals(64, loadout.capacity(bomber, 0));
         loadout.setBombKind(AerialBombType.MEDIUM);
@@ -40,30 +43,37 @@ class LoadoutTest {
         assertEquals(16, loadout.clampTo(bomber).getAmmo(0));
     }
 
-    private static String gunship(String secondary) {
-        return "{\"category\": \"PLANE\", \"maxSpeed\": 0.6, \"acceleration\": 0.03, \"batteryOrFuelCapacity\": 7200,"
-                + "\"drainRatePerTick\": 1, \"maxHP\": 250, \"defaultCruiseAltitude\": 80, \"controlScheme\": \"GUNNER\","
-                + "\"weaponType\": \"CANNON\", \"payloadCapacity\": 64" + secondary + "}";
+    private static String gunship(String weaponsTrait, String weaponsStats) {
+        return "{\"traits\": {\"category\": \"PLANE\", \"control\": \"STICK\", \"planner\": true, \"focus\": \"GUNNER\", \"hud\": {\"flight\": \"GUNSHIP_FLIGHT\", \"focus\": \"GUNNER\"}, \"weapons\": [" + weaponsTrait + "]},"
+                + "\"stats\": {\"maxSpeed\": 0.6, \"acceleration\": 0.03, \"batteryOrFuelCapacity\": 7200,"
+                + "\"drainRatePerTick\": 1, \"maxHP\": 250, \"defaultCruiseAltitude\": 80,"
+                + "\"weapons\": {" + weaponsStats + "}}}";
     }
 
     @Test
     void secondaryStationHasItsOwnMagazine() {
-        VehicleType type = VehicleType.parse("gunship", new StringReader(gunship(", \"secondaryWeapon\": \"ROCKET_POD\", \"secondaryCapacity\": 96")));
+        VehicleType type = VehicleType.parse("gunship", new StringReader(gunship(
+                "\"CANNON\", \"ROCKET_POD\"",
+                "\"cannon\": {\"capacity\": 64, \"cooldownTicks\": 15}, \"rocket_pod\": {\"capacity\": 96, \"cooldownTicks\": 40}")));
         Loadout loadout = new Loadout();
         loadout.setRocketKind(RocketType.HEAVY);
         assertEquals(64, loadout.capacity(type, 0));
         assertEquals(12, loadout.capacity(type, 1));
         assertEquals(1, type.stationOf(VehicleType.WeaponType.ROCKET_POD));
         assertEquals(-1, type.stationOf(VehicleType.WeaponType.GUN_MOUNT));
-        assertTrue(type.getControlScheme().isFlyable());
+        assertNotNull(type.getControl());
     }
 
     @Test
     void secondaryWeaponNeedsACapacityAndMustDiffer() {
         assertThrows(IllegalArgumentException.class,
-                () -> VehicleType.parse("gunship", new StringReader(gunship(", \"secondaryWeapon\": \"ROCKET_POD\""))));
+                () -> VehicleType.parse("gunship", new StringReader(gunship(
+                        "\"CANNON\", \"ROCKET_POD\"",
+                        "\"cannon\": {\"capacity\": 64, \"cooldownTicks\": 15}"))));
         assertThrows(IllegalArgumentException.class,
-                () -> VehicleType.parse("gunship", new StringReader(gunship(", \"secondaryWeapon\": \"CANNON\", \"secondaryCapacity\": 8"))));
+                () -> VehicleType.parse("gunship", new StringReader(gunship(
+                        "\"CANNON\", \"CANNON\"",
+                        "\"cannon\": {\"capacity\": 64, \"cooldownTicks\": 15}"))));
     }
 
     @Test
@@ -79,25 +89,27 @@ class LoadoutTest {
 
     @Test
     void flaresHaveTheirOwnStation() {
-        String bomber = "{"
-                + "\"category\": \"PLANE\", \"maxSpeed\": 0.8, \"acceleration\": 0.04, \"batteryOrFuelCapacity\": 7200,"
-                + "\"drainRatePerTick\": 1, \"maxHP\": 200, \"defaultCruiseAltitude\": 80, \"controlScheme\": \"STICK\","
-                + "\"weaponType\": \"BOMB_BAY\", \"payloadCapacity\": 48";
-        VehicleType bomberWithFlares = VehicleType.parse("test_bomber", new StringReader(bomber + ", \"flareCapacity\": 5}"));
+        VehicleType bomberWithFlares = VehicleType.parse("test_bomber", new StringReader("{"
+                + "\"traits\": {\"category\": \"PLANE\", \"control\": \"STICK\", \"planner\": true, \"focus\": \"DROP\", \"hud\": {\"flight\": \"BOMBER\", \"focus\": \"BOMBSIGHT\"}, \"weapons\": [\"BOMB_BAY\"]},"
+                + "\"stats\": {\"maxSpeed\": 0.8, \"acceleration\": 0.04, \"batteryOrFuelCapacity\": 7200,"
+                + "\"drainRatePerTick\": 1, \"maxHP\": 200, \"defaultCruiseAltitude\": 80, \"flareCapacity\": 5,"
+                + "\"weapons\": {\"bomb_bay\": {\"capacity\": 48, \"smallCooldownTicks\": 5, \"mediumCooldownTicks\": 20, \"largeCooldownTicks\": 40, \"smallCarpetIntervalTicks\": 4, \"mediumCarpetIntervalTicks\": 10, \"largeCarpetIntervalTicks\": 20}}}}"));
         Loadout loadout = new Loadout();
         assertEquals(Loadout.FLARES, bomberWithFlares.stationOf(VehicleType.WeaponType.FLARE_POD));
         assertEquals(5, loadout.capacity(bomberWithFlares, Loadout.FLARES));
         assertTrue(bomberWithFlares.getWeapon(Loadout.FLARES).isCountermeasure());
 
-        assertThrows(IllegalArgumentException.class, () -> VehicleType.parse("test_bomber",
-                new StringReader(bomber + ", \"secondaryWeapon\": \"FLARE_POD\", \"secondaryCapacity\": 5}")));
+        assertThrows(IllegalArgumentException.class, () -> VehicleType.parse("test_bomber", new StringReader(gunship(
+                "\"CANNON\", \"FLARE_POD\"",
+                "\"cannon\": {\"capacity\": 48, \"cooldownTicks\": 15}, \"flare_pod\": {\"capacity\": 5, \"cooldownTicks\": 1}"))));
     }
 
-    private static VehicleType freighter(int crates, String extra) {
+    private static VehicleType freighter(int crates) {
         return VehicleType.parse("cargo_plane", new StringReader("{"
-                + "\"category\": \"PLANE\", \"maxSpeed\": 1, \"acceleration\": 0.04, \"batteryOrFuelCapacity\": 7200,"
-                + "\"drainRatePerTick\": 1, \"maxHP\": 300, \"defaultCruiseAltitude\": 80, \"controlScheme\": \"STICK\","
-                + "\"weaponType\": \"CARGO_BAY\", \"payloadCapacity\": " + crates + extra + "}"));
+                + "\"traits\": {\"category\": \"PLANE\", \"control\": \"STICK\", \"planner\": true, \"focus\": \"DROP\", \"hud\": {\"flight\": \"BOMBER\", \"focus\": \"BOMBSIGHT\"}, \"weapons\": [\"CARGO_BAY\"]},"
+                + "\"stats\": {\"maxSpeed\": 1, \"acceleration\": 0.04, \"batteryOrFuelCapacity\": 7200,"
+                + "\"drainRatePerTick\": 1, \"maxHP\": 300, \"defaultCruiseAltitude\": 80,"
+                + "\"weapons\": {\"cargo_bay\": {\"capacity\": " + crates + ", \"dropIntervalTicks\": 20}}}}"));
     }
 
     @Test
@@ -124,24 +136,25 @@ class LoadoutTest {
         for (int crate = 0; crate < 3; crate++) {
             loadout.addCrate(new CargoCrate());
         }
-        loadout.clampTo(freighter(1, ""));
+        loadout.clampTo(freighter(1));
         assertEquals(3, loadout.getAmmo(0));
         assertEquals(3, loadout.getCrates().size());
 
         Loadout phantom = new Loadout();
         phantom.setAmmo(0, 5);
-        assertEquals(0, phantom.clampTo(freighter(8, "")).getAmmo(0), "a count without crates");
+        assertEquals(0, phantom.clampTo(freighter(8)).getAmmo(0), "a count without crates");
     }
 
     @Test
     void cargoBayIsThePrimaryStationWithALimitedSize() {
-        assertEquals(8, freighter(8, "").getCrateCapacity());
+        assertEquals(8, freighter(8).getCrateCapacity());
         assertEquals(0, ROCKET_PLANE.getCrateCapacity());
-        assertTrue(freighter(8, "").hasDropBay() && freighter(8, "").hasDualModes());
-        assertFalse(freighter(8, "").isBomber() || ROCKET_PLANE.hasDropBay());
-        assertThrows(IllegalArgumentException.class, () -> freighter(0, ""));
-        assertThrows(IllegalArgumentException.class, () -> freighter(VehicleType.MAX_CRATES + 1, ""));
-        assertThrows(IllegalArgumentException.class, () -> VehicleType.parse("gunship",
-                new StringReader(gunship(", \"secondaryWeapon\": \"CARGO_BAY\", \"secondaryCapacity\": 8"))));
+        assertTrue(freighter(8).hasDropBay() && freighter(8).hasDualModes());
+        assertFalse(freighter(8).isBomber() || ROCKET_PLANE.hasDropBay());
+        assertThrows(IllegalArgumentException.class, () -> freighter(0));
+        assertThrows(IllegalArgumentException.class, () -> freighter(VehicleType.MAX_CRATES + 1));
+        assertThrows(IllegalArgumentException.class, () -> VehicleType.parse("gunship", new StringReader(gunship(
+                "\"CANNON\", \"CARGO_BAY\"",
+                "\"cannon\": {\"capacity\": 64, \"cooldownTicks\": 15}, \"cargo_bay\": {\"capacity\": 8, \"dropIntervalTicks\": 20}"))));
     }
 }

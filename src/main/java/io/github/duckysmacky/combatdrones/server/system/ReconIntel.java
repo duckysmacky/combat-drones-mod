@@ -95,12 +95,16 @@ public final class ReconIntel {
         final int dimension;
         /** Server tick after which the dots are dropped if no update replaced them (the unit is gone). */
         final long until;
+        final boolean forAllies;
+        final boolean live;
         final List<Mark> marks;
 
-        Dots(UUID owner, int dimension, long until, List<Mark> marks) {
+        Dots(UUID owner, int dimension, long until, boolean forAllies, boolean live, List<Mark> marks) {
             this.owner = owner;
             this.dimension = dimension;
             this.until = until;
+            this.forAllies = forAllies;
+            this.live = live;
             this.marks = marks;
         }
     }
@@ -145,32 +149,35 @@ public final class ReconIntel {
             return;
         }
         // No dots without Scan mode or a controlling watcher, at once rather than at the next update
-        if (!ModConfig.trackingDotsEnabled || !unit.isSecondaryMode()
-                || (ModConfig.trackingNeedsPilot && !RemoteSessions.isWatched(unit))) {
+        if (!type.isTrackingDotsEnabled() || !unit.isSecondaryMode()
+                || (type.isTrackingNeedsPilot() && !RemoteSessions.isWatched(unit))) {
             DOTS.remove(unit.getUniqueID());
             return;
         }
-        int interval = sweepInterval();
+        double intervalSeconds = type.getTrackingIntervalSeconds();
+        int interval = sweepInterval(intervalSeconds);
         if (unit.ticksExisted % interval != 0) {
             return;
         }
-        double radius = ModConfig.trackingRange;
+        double radius = type.getTrackingRange();
+        boolean nonPlayers = type.getLockOnSettings().trackNonPlayers;
         Vec3d eye = sensorPosition(unit);
         AxisAlignedBB area = new AxisAlignedBB(eye.x, eye.y, eye.z, eye.x, eye.y, eye.z).grow(radius);
         List<Mark> seen = new ArrayList<>();
-        for (Entity target : unit.world.getEntitiesWithinAABB(Entity.class, area, entity -> isEnemy(owner, entity, ModConfig.uavLockOn.trackNonPlayers))) {
+        for (Entity target : unit.world.getEntitiesWithinAABB(Entity.class, area, entity -> isEnemy(owner, entity, nonPlayers))) {
             double reach = target.isSneaking() ? radius / 2 : radius;
             if (target.getDistanceSq(eye.x, eye.y, eye.z) <= reach * reach
-                    && (!ModConfig.trackingNeedsPilot || RemoteSessions.isOnScreen(unit, eye, target))
+                    && (!type.isTrackingNeedsPilot() || RemoteSessions.isOnScreen(unit, eye, target))
                     && hasLineOfSight(unit.world, eye, target)) {
                 seen.add(Mark.of(target));
             }
         }
-        DOTS.put(unit.getUniqueID(), new Dots(owner, unit.dimension, clock() + interval + SYNC_INTERVAL_TICKS, seen));
+        DOTS.put(unit.getUniqueID(), new Dots(owner, unit.dimension, clock() + interval + SYNC_INTERVAL_TICKS,
+                type.isTrackingDotsForAllies(), intervalSeconds <= 0, seen));
     }
 
-    private static int sweepInterval() {
-        return ModConfig.trackingIntervalSeconds <= 0 ? LIVE_SWEEP_TICKS : Math.max(1, (int) Math.round(ModConfig.trackingIntervalSeconds * 20));
+    private static int sweepInterval(double intervalSeconds) {
+        return intervalSeconds <= 0 ? LIVE_SWEEP_TICKS : Math.max(1, (int) Math.round(intervalSeconds * 20));
     }
 
     static Vec3d sensorPosition(Entity unit) {
@@ -324,10 +331,8 @@ public final class ReconIntel {
                 owners.remove();
             }
         }
-        boolean live = ModConfig.trackingIntervalSeconds <= 0;
-        WARNED_UNTIL.keySet().removeIf(id -> server.getPlayerList().getPlayerByUUID(id) == null);
         for (EntityPlayerMP player : server.getPlayerList().getPlayers()) {
-            sync(player, now, live);
+            sync(player, now);
             warnLocked(player, now);
         }
     }
@@ -348,13 +353,13 @@ public final class ReconIntel {
     }
 
     /** Sends a player the marks they may see: their own UAVs', and their teammates' as far as those are shared. */
-    private static void sync(EntityPlayerMP player, long now, boolean live) {
+    private static void sync(EntityPlayerMP player, long now) {
         // The same target marked by several UAVs shows once; a lock-on beats a dot
         Map<UUID, IntelPacket.Entry> merged = new HashMap<>();
         for (Dots dots : DOTS.values()) {
-            if (dots.dimension == player.dimension && sees(player, dots.owner, ModConfig.trackingDotsForAllies)) {
+            if (dots.dimension == player.dimension && sees(player, dots.owner, dots.forAllies)) {
                 for (Mark mark : dots.marks) {
-                    merged.putIfAbsent(mark.targetId, entry(mark, false, live, 0));
+                    merged.putIfAbsent(mark.targetId, entry(mark, false, dots.live, 0));
                 }
             }
         }

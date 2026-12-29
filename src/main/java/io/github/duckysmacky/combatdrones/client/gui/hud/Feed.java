@@ -4,8 +4,7 @@ import io.github.duckysmacky.combatdrones.common.data.VehicleType;
 
 /**
  * What a vehicle's camera feed looks like to whoever is flying or watching it: the OSD layout and the picture grade.
- * Chosen from data every type already has (its control scheme and whether it's a munition), so a new variant gets
- * a feed without any Java.
+ * Chosen directly from {@code traits.hud} in the vehicle JSON.
  */
 public enum Feed {
     /** Racers: analog FPV goggles. Betaflight-style OSD, a warm, slightly bulged picture with scanlines. */
@@ -41,27 +40,12 @@ public enum Feed {
     }
 
     public static Feed of(VehicleType type) {
-        VehicleType.ControlScheme scheme = type.getControlScheme();
-        if (scheme == null) {
-            return type.getCategory() == VehicleType.Category.DRONE ? ANALOG : FLIGHT;
-        }
-        switch (scheme) {
-            case FPV:
-                return ANALOG;
-            case DJI:
-                return DIGITAL;
-            case CLICK_DESIGNATE:
-                return SEEKER;
-            case GUNNER:
-                return GUNNER;
-            case GIMBAL_OBSERVE:
-                return RECON;
-            case MISSILE:
-                return MISSILE;
-            default:
-                return type.isImpactDetonates() ? NOSECAM
-                        : type.stationOf(VehicleType.WeaponType.AIR_MISSILE) >= 0 ? FIGHTER
-                        : type.hasDropBay() ? BOMBER : FLIGHT;
-        }
+        return of(type, false);
+    }
+
+    public static Feed of(VehicleType type, boolean focus) {
+        VehicleType.Hud hud = type.getHud();
+        String name = focus && hud.focus != null ? hud.focus : hud.flight;
+        return Feed.valueOf(name);
     }
 }

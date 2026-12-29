@@ -100,7 +100,8 @@ public final class RouteNavigator {
     public RouteAutopilot.Command command(VehicleType type, FixedWingFlight.State flight, FixedWingFlight.Params params,
                                           double terrainFloor, double strikeGroundY, double fixedSpeedFraction, WeaponSystem weapons) {
         RouteAutopilot.Situation situation = new RouteAutopilot.Situation(launchY, terrainFloor, host.fuel > 0,
-                host.fuel / type.getBatteryOrFuelCapacity(), ModConfig.lowFuelFraction, type.isArmed() && type.isImpactDetonates(),
+                host.fuel / type.getBatteryOrFuelCapacity(), ModConfig.lowFuelFraction,
+                type.isArmed() && type.getCategory() == VehicleType.Category.MUNITION,
                 strikeGroundY, landingRunway(), runwayFree, fixedSpeedFraction);
         if (recalling) {
             return RouteAutopilot.returnToRunway(flight, situation, params, waypointIndex);

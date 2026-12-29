@@ -100,6 +100,14 @@ public final class VehicleTypes {
         }
     }
 
+    /** Replaces a type's primitive stats (numbers, booleans, strings). Throws if invalid; the old type stays. */
+    public static void overrideAll(String id, Map<String, Object> stats) {
+        VehicleType type = TYPES.get(id);
+        if (type != null && !stats.isEmpty()) {
+            TYPES.put(id, type.withStatOverrides(stats));
+        }
+    }
+
     /** Returns the type ID for a {@code <id>.json} file, or null for anything else. */
     private static String idOf(Path file) {
         String name = file.getFileName().toString();
