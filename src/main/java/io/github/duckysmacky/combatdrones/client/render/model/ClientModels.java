@@ -31,11 +31,15 @@ public final class ClientModels {
                 item.setTileEntityItemStackRenderer(GeoModels.ItemRenderer.INSTANCE);
             }
             ModelLoader.setCustomModelResourceLocation(item, 0, new ModelResourceLocation(item.getRegistryName(), "inventory"));
-            // A launcher's inventory sprite is a second model, <name>_icon, swapped in per view by LauncherModel
-            if (item instanceof ItemLauncher) {
+            // The inventory sprite is a second model, <name>_icon, swapped in per view by LauncherModel
+            if (hasIcon(item)) {
                 ModelBakery.registerItemVariants(item, item.getRegistryName(), icon(item));
             }
         }
+    }
+
+    private static boolean hasIcon(Item item) {
+        return item instanceof ItemLauncher || item == ModItems.repairTool;
     }
 
     private static ResourceLocation icon(Item item) {
@@ -45,7 +49,7 @@ public final class ClientModels {
     @SubscribeEvent
     public static void onModelBake(ModelBakeEvent event) {
         for (Item item : ModItems.ITEMS) {
-            if (!(item instanceof ItemLauncher)) {
+            if (!hasIcon(item)) {
                 continue;
             }
             ModelResourceLocation held = new ModelResourceLocation(item.getRegistryName(), "inventory");

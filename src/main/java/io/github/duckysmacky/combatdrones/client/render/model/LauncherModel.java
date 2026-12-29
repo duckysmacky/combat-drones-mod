@@ -14,9 +14,9 @@ import javax.vecmath.Matrix4f;
 import java.util.List;
 
 /**
- * A launcher's item model: its flat sprite in the inventory and in item frames, its 3D geo model (drawn by
- * {@link GeoModels.ItemRenderer}) everywhere else. Remembers which view was asked for last, so the renderer knows
- * when it is drawing the first-person view.
+ * The item model of a launcher or the Repair Tool: its flat sprite in the inventory and in item frames, its 3D geo
+ * model (drawn by {@link GeoModels.ItemRenderer}) everywhere else. Remembers which view was asked for last, so the
+ * renderer knows when it is drawing the first-person view.
  */
 public final class LauncherModel implements IBakedModel {
     private static ItemCameraTransforms.TransformType lastView = ItemCameraTransforms.TransformType.NONE;
