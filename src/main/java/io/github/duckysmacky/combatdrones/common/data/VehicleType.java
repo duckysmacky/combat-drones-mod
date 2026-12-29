@@ -177,6 +177,7 @@ public final class VehicleType {
         public double motorSoundRange = 64;
         public double hitboxWidth = 0.6;
         public double hitboxHeight = 0.3;
+        public boolean affectedByEmp = true;
 
         // Hand-flown drones
         @Nullable
@@ -681,6 +682,10 @@ public final class VehicleType {
 
     public float getHitboxHeight() {
         return (float) stats.hitboxHeight;
+    }
+
+    public boolean isAffectedByEmp() {
+        return stats.affectedByEmp;
     }
 
     public int getPayloadCapacity() {

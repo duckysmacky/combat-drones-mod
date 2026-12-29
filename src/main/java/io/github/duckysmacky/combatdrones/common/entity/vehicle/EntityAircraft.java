@@ -1055,7 +1055,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         if (state == VehicleState.FLYING) {
             return false;
         }
-        if (state == VehicleState.EMPED && --empTicks <= 0) {
+        if (state == VehicleState.EMPED && (--empTicks <= 0 || !isAffectedByEmp())) {
             empTicks = 0;
             setState(VehicleState.FLYING);
         }

@@ -74,6 +74,21 @@ public abstract class VehicleEntity extends OwnedEntity implements ChunkAnchor.H
         return true;
     }
 
+    /** False for a hand-flown drone sitting on the ground. */
+    public boolean isOffGround() {
+        return true;
+    }
+
+    public boolean isAffectedByEmp() {
+        VehicleType type = getVehicleType();
+        return type == null || type.isAffectedByEmp();
+    }
+
+    @Override
+    public boolean canBeEmped() {
+        return isOffGround() && isAffectedByEmp();
+    }
+
     protected void fitHitbox(@Nullable VehicleType type) {
         if (type != null && (width != type.getHitboxWidth() || height != type.getHitboxHeight())) {
             setSize(type.getHitboxWidth(), type.getHitboxHeight());

@@ -217,7 +217,7 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
     }
 
     @Override
-    public boolean canBeEmped() {
+    public boolean isOffGround() {
         return !onGround;
     }
 
@@ -353,7 +353,7 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
         if (isDisabled()) {
             // The pilot's input still arrives but does nothing; afterwards the motors stay off until a pilot spins them up
             input = HandFlownFlight.Input.MOTORS_OFF;
-            if (isEmpDisabled() && --empTicks <= 0) {
+            if (isEmpDisabled() && (--empTicks <= 0 || !isAffectedByEmp())) {
                 empTicks = 0;
                 setState(VehicleState.FLYING);
             }

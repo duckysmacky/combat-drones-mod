@@ -1,5 +1,6 @@
 package io.github.duckysmacky.combatdrones.common.entity.projectile;
 
+import io.github.duckysmacky.combatdrones.common.entity.base.EmpTarget;
 import io.github.duckysmacky.combatdrones.common.config.ItemsConfig;
 import io.github.duckysmacky.combatdrones.common.config.StatesConfig;
 
@@ -127,7 +128,7 @@ public class EntityEmpOrb extends Entity {
     private Vec3d touchedVehicle(Vec3d from, Vec3d to) {
         AxisAlignedBB sweep = new AxisAlignedBB(from.x, from.y, from.z, to.x, to.y, to.z).grow(width / 2 + 2);
         Vec3d nearest = null;
-        for (Entity entity : world.getEntitiesWithinAABB(Entity.class, sweep, entity -> entity != null && !entity.isDead && Emp.isVehicle(entity)
+        for (Entity entity : world.getEntitiesWithinAABB(Entity.class, sweep, entity -> entity != null && !entity.isDead && Emp.isVehicle(entity) && ((EmpTarget) entity).canBeEmped()
                 && !Emp.spared(owner, Emp.ownerOf(entity), StatesConfig.empedSpares))) {
             RayTraceResult near = entity.getEntityBoundingBox().grow(width / 2).calculateIntercept(from, to);
             if (near != null && (nearest == null || from.squareDistanceTo(near.hitVec) < from.squareDistanceTo(nearest))) {

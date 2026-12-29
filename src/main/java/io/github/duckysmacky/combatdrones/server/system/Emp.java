@@ -35,7 +35,7 @@ import java.util.UUID;
  * {@code [state.emped]} leaves out is destroyed instead. A hand-flown drone sitting on the ground isn't flying and is
  * left alone. A Stinger missile is hit when it touches the field or its shooter does: destroyed, its warhead goes off
  * where it is; disabled, it stops homing and falls for good. A SAM Launcher's radar goes dark for disableSeconds
- * either way.
+ * either way. A vehicle whose type isn't {@code affectedByEmp} is left alone by all of them.
  */
 public final class Emp {
     private Emp() {
@@ -155,9 +155,9 @@ public final class Emp {
                 0, 0, 0, 0.3F + (float) Math.min(Math.max(vehicle.width, vehicle.height), 4) * 0.2F);
     }
 
-    /** Something flying: an aircraft, missile, or hand-flown drone off the ground. */
+    /** Something flying: an aircraft, missile, or hand-flown drone off the ground, whether or not EMPs affect it. */
     public static boolean isVehicle(Entity entity) {
-        return entity instanceof EmpTarget && ((EmpTarget) entity).isEmpVehicle() && ((EmpTarget) entity).canBeEmped();
+        return entity instanceof VehicleEntity && ((VehicleEntity) entity).isOffGround();
     }
 
     @Nullable
