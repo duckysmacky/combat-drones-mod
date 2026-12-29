@@ -229,6 +229,45 @@ class RouteAutopilotTest {
     }
 
     @Test
+    void lowFuelLoopLeavesItsLapAtOnce() {
+        Route route = new Route(Arrays.asList(new Waypoint(0, 150, 30), new Waypoint(150, 150, 30)), TerminalAction.LOOP);
+        FixedWingFlight.State state = launched();
+        state.position.set(150, ORIGIN_Y + 30, 150);
+        RouteAutopilot.Command command = RouteAutopilot.guide(state, route, 0, situation(0.1, false), PLANE);
+        assertEquals(RouteAutopilot.Phase.RETURN, command.phase);
+        assertEquals(0, command.waypointIndex);
+    }
+
+    @Test
+    void continueFliesStraightOnAtTheLastHeightAndSpeed() {
+        FixedWingFlight.State state = launched();
+        state.heading = 90;
+        state.bank = 30;
+        Route route = new Route(Collections.singletonList(new Waypoint(0, 0, 30, Route.Speed.SLOW)), TerminalAction.CONTINUE);
+        double heading = 0;
+        for (int tick = 0; tick < 800; tick++) {
+            RouteAutopilot.Command command = RouteAutopilot.guide(state, route, 1, situation(1, false), PLANE);
+            assertEquals(1, command.waypointIndex);
+            assertEquals(RouteAutopilot.Phase.ROUTE, command.phase);
+            FixedWingFlight.step(state, command.controls, PLANE);
+            if (tick == 100) {
+                heading = state.heading;
+            }
+        }
+        assertEquals(heading, state.heading, 1.0);
+        assertEquals(ORIGIN_Y + 30, state.position.y, 1.5);
+        assertEquals(Route.Speed.SLOW.fraction, state.speed, 0.05);
+    }
+
+    @Test
+    void lowFuelContinueHeadsHome() {
+        Route route = new Route(Collections.singletonList(new Waypoint(0, 150, 30)), TerminalAction.CONTINUE);
+        FixedWingFlight.State state = launched();
+        state.position.set(150, ORIGIN_Y + 30, 150);
+        assertEquals(RouteAutopilot.Phase.RETURN, RouteAutopilot.guide(state, route, 1, situation(0.1, false), PLANE).phase);
+    }
+
+    @Test
     void singleWaypointLoopCirclesAtTheLoiterRadius() {
         FixedWingFlight.State state = launched();
         Route route = new Route(Collections.singletonList(new Waypoint(0, 80, 20)), TerminalAction.LOOP, 50);

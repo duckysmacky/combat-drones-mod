@@ -118,6 +118,8 @@ public class GuiMissionPlanner extends GuiScreen {
     private static final double CARPET_STEP = 16;
     /** A carpet's strip on the map is this many blocks wide per point of blast power, each side of the line. */
     private static final double BLAST_REACH = 1.5;
+    /** Length of the arrow a Continue route ends in, GUI pixels. */
+    private static final double CONTINUE_ARROW = 48;
     /** Half the width of the strip drawn for a run of crates, blocks. */
     private static final double CRATE_REACH = 2;
 
@@ -745,15 +747,16 @@ public class GuiMissionPlanner extends GuiScreen {
         }
         boolean crates = type.getCrateCapacity() > 0;
         double reach = crates ? CRATE_REACH : unit.loadout.getBombKind().getBlastPower() * BLAST_REACH;
-        double fromX = unit.x;
-        double fromZ = unit.z;
-        for (int index = dirty || unit.isGrounded() ? 0 : Math.min(unit.waypointIndex, waypoints.size()); index < waypoints.size(); index++) {
+        int next = dirty || unit.isGrounded() ? 0 : Math.min(unit.waypointIndex, waypoints.size());
+        // A loop drops again on every lap, so the points already passed stay marked
+        for (int index = currentRoute().isCircuit() ? 0 : next; index < waypoints.size(); index++) {
             Route.Waypoint waypoint = waypoints.get(index);
+            Route.Waypoint from = waypoints.get((index + waypoints.size() - 1) % waypoints.size());
+            double fromX = index == next ? unit.x : from.x;
+            double fromZ = index == next ? unit.z : from.z;
             double leg = Math.hypot(waypoint.x - fromX, waypoint.z - fromZ);
             double alongX = leg < 1e-3 ? 0 : (waypoint.x - fromX) / leg;
             double alongZ = leg < 1e-3 ? 0 : (waypoint.z - fromZ) / leg;
-            fromX = waypoint.x;
-            fromZ = waypoint.z;
             if (!waypoint.isDrop() || leg < 1e-3) {
                 continue;
             }
@@ -808,11 +811,11 @@ public class GuiMissionPlanner extends GuiScreen {
         double fromZ = unit.z;
         // Airborne: the path starts at the waypoint the unit is heading for
         int start = dirty || unit.isGrounded() ? 0 : Math.min(unit.waypointIndex, waypoints.size());
-        if (terminal == Route.TerminalAction.LOOP && waypoints.size() > 1) {
+        if (currentRoute().isCircuit()) {
             // A loop is a closed circuit: the leg to where it's heading, then every leg including last -> first
             Route.Waypoint next = waypoints.get(Math.min(start, waypoints.size() - 1));
             clippedLine(buffer, fromX, fromZ, next.x, next.z, ROUTE_COLOR);
-            for (int index = 0; index < waypoints.size() && waypoints.size() > 1; index++) {
+            for (int index = 0; index < waypoints.size(); index++) {
                 Route.Waypoint from = waypoints.get(index);
                 Route.Waypoint to = waypoints.get((index + 1) % waypoints.size());
                 clippedLine(buffer, from.x, from.z, to.x, to.z, index == waypoints.size() - 1 ? ROUTE_FAINT : ROUTE_COLOR);
@@ -824,6 +827,9 @@ public class GuiMissionPlanner extends GuiScreen {
             clippedLine(buffer, fromX, fromZ, waypoint.x, waypoint.z, ROUTE_COLOR);
             fromX = waypoint.x;
             fromZ = waypoint.z;
+        }
+        if (terminal == Route.TerminalAction.CONTINUE && !waypoints.isEmpty() && !unit.recalling) {
+            drawContinue(buffer, unit, start);
         }
         // Loiter circles the last waypoint (so does a one-waypoint loop); shown while setting the radius too
         boolean circles = terminal == Route.TerminalAction.LOITER || (terminal == Route.TerminalAction.LOOP && waypoints.size() == 1);
@@ -840,6 +846,32 @@ public class GuiMissionPlanner extends GuiScreen {
                 previousX = pointX;
                 previousZ = pointZ;
             }
+        }
+    }
+
+    /**
+     * A faint arrow the way a Continue route flies off: on along its last leg from the last waypoint, or ahead of a unit
+     * that is already past it.
+     */
+    private void drawContinue(BufferBuilder buffer, PlannerOpenPacket.UnitView unit, int start) {
+        double x = unit.x;
+        double z = unit.z;
+        double heading = Math.toRadians(unit.heading);
+        if (start < waypoints.size()) {
+            Route.Waypoint last = waypoints.get(waypoints.size() - 1);
+            double fromX = waypoints.size() - 1 > start ? waypoints.get(waypoints.size() - 2).x : unit.x;
+            double fromZ = waypoints.size() - 1 > start ? waypoints.get(waypoints.size() - 2).z : unit.z;
+            heading = Math.atan2(fromX - last.x, last.z - fromZ);
+            x = last.x;
+            z = last.z;
+        }
+        double length = CONTINUE_ARROW / viewport.getScale();
+        double tipX = x - Math.sin(heading) * length;
+        double tipZ = z + Math.cos(heading) * length;
+        clippedLine(buffer, x, z, tipX, tipZ, ROUTE_FAINT);
+        for (double side : new double[] {-0.45, 0.45}) {
+            clippedLine(buffer, tipX, tipZ, tipX + Math.sin(heading + side) * length / 5,
+                    tipZ - Math.cos(heading + side) * length / 5, ROUTE_FAINT);
         }
     }
 
@@ -985,7 +1017,8 @@ public class GuiMissionPlanner extends GuiScreen {
             return;
         }
         VehicleType type = VehicleTypes.get(unit.typeId);
-        double length = currentRoute().length(unit.x, unit.z);
+        Route route = currentRoute();
+        double length = route.length(unit.x, unit.z);
         boolean tooLong = length > view.maxLength;
         String text;
         if (type != null && type.getMaxSpeed() > 0) {
@@ -994,7 +1027,7 @@ public class GuiMissionPlanner extends GuiScreen {
             double fuelTicks = 0;
             double fromX = unit.x;
             double fromZ = unit.z;
-            for (Route.Waypoint waypoint : waypoints) {
+            for (Route.Waypoint waypoint : route.legEnds()) {
                 double legTicks = Math.hypot(waypoint.x - fromX, waypoint.z - fromZ) / (type.getMaxSpeed() * waypoint.speed.fraction);
                 ticks += legTicks;
                 fuelTicks += legTicks * waypoint.speed.fraction * waypoint.speed.fraction;
@@ -1006,6 +1039,9 @@ public class GuiMissionPlanner extends GuiScreen {
             text = I18n.format("gui.combat_drones.planner.stats", Math.round(length), Math.round(seconds), percent(fuelNeeded), percent(unit.fuelFraction));
         } else {
             text = I18n.format("gui.combat_drones.planner.length", Math.round(length));
+        }
+        if (route.isCircuit()) {
+            text = I18n.format("gui.combat_drones.planner.first_lap", text);
         }
         fontRenderer.drawStringWithShadow(fontRenderer.trimStringToWidth(text, mapRight - mapLeft), mapLeft, mapBottom + 5,
                 tooLong || waypoints.size() > view.maxWaypoints ? WARNING : Ui.DIM);

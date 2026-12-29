@@ -11,10 +11,10 @@ import java.util.UUID;
  */
 public final class Route {
     /**
-     * What a unit does once its waypoints are done. Munitions: LOITER / DIVE / DESTROY; gunship planes: LOITER /
-     * RETURN; recon: LOITER / LOOP / RETURN (see {@link RouteValidator#allowedTerminals}).
+     * What a unit does once its waypoints are done. Munitions: LOITER / DIVE / DESTROY; planes and recon: LOITER /
+     * RETURN / LOOP / CONTINUE (see {@link RouteValidator#allowedTerminals}). Sent by ordinal: only append.
      */
-    public enum TerminalAction { LOITER, DIVE, DESTROY, RETURN, LOOP }
+    public enum TerminalAction { LOITER, DIVE, DESTROY, RETURN, LOOP, CONTINUE }
 
     /** Speed to fly a leg at, as a share of the unit's top speed. Slower legs burn less fuel. */
     public enum Speed {
@@ -203,6 +203,21 @@ public final class Route {
         return !waypoints.isEmpty() && (terminal == TerminalAction.LOITER || (terminal == TerminalAction.LOOP && waypoints.size() == 1));
     }
 
+    /** True for a loop that goes round its waypoints (a one-waypoint loop circles it instead). */
+    public boolean isCircuit() {
+        return terminal == TerminalAction.LOOP && waypoints.size() > 1;
+    }
+
+    /** Where each leg ends, in flying order: the waypoints, and for a circuit the first one again. */
+    public List<Waypoint> legEnds() {
+        if (!isCircuit()) {
+            return waypoints;
+        }
+        List<Waypoint> ends = new ArrayList<>(waypoints);
+        ends.add(waypoints.get(0));
+        return ends;
+    }
+
     /** This route with its orbit raised and widened to at least a unit type's minimum height and radius. */
     public Route withLoiterMinimums(double minAltitude, double minRadius) {
         List<Waypoint> raised = waypoints;
@@ -247,12 +262,12 @@ public final class Route {
         return waypoints.get(index);
     }
 
-    /** Horizontal path length from the given start through every waypoint, in blocks. */
+    /** Horizontal path length from the given start through every leg (a circuit's closing one too), in blocks. */
     public double length(double startX, double startZ) {
         double length = 0;
         double x = startX;
         double z = startZ;
-        for (Waypoint waypoint : waypoints) {
+        for (Waypoint waypoint : legEnds()) {
             length += Math.hypot(waypoint.x - x, waypoint.z - z);
             x = waypoint.x;
             z = waypoint.z;

@@ -29,13 +29,11 @@ public final class RouteValidator {
     private RouteValidator() {
     }
 
-    /** Terminal actions a unit may be given: warheads strike, armed planes come home, recon patrols. */
+    /** Terminal actions a unit may be given: warheads strike; planes and recon patrol, fly on or come home. */
     public static Set<Route.TerminalAction> allowedTerminals(boolean armed, boolean hasWeapon) {
-        if (!armed) {
-            return EnumSet.of(Route.TerminalAction.LOITER, Route.TerminalAction.LOOP, Route.TerminalAction.RETURN);
-        }
-        if (hasWeapon) {
-            return EnumSet.of(Route.TerminalAction.LOITER, Route.TerminalAction.RETURN);
+        if (!armed || hasWeapon) {
+            return EnumSet.of(Route.TerminalAction.LOITER, Route.TerminalAction.RETURN, Route.TerminalAction.LOOP,
+                    Route.TerminalAction.CONTINUE);
         }
         return EnumSet.of(Route.TerminalAction.LOITER, Route.TerminalAction.DIVE, Route.TerminalAction.DESTROY);
     }

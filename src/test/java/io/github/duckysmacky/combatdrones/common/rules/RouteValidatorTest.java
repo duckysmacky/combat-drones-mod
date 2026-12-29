@@ -50,6 +50,23 @@ class RouteValidatorTest {
     }
 
     @Test
+    void onlyPlanesAndReconLoopOrContinue() {
+        for (TerminalAction action : Arrays.asList(TerminalAction.LOOP, TerminalAction.CONTINUE)) {
+            assertEquals(false, MUNITION.contains(action));
+            assertEquals(true, RouteValidator.allowedTerminals(true, true).contains(action));
+            assertEquals(true, RouteValidator.allowedTerminals(false, false).contains(action));
+        }
+    }
+
+    @Test
+    void loopLengthCountsTheClosingLeg() {
+        Route route = new Route(Arrays.asList(new Waypoint(30, 40, 20), new Waypoint(30, 0, 20)), TerminalAction.LOOP);
+        assertEquals(90 + 40, route.length(0, 0), 1e-9);
+        Route single = new Route(Collections.singletonList(new Waypoint(30, 40, 20)), TerminalAction.LOOP);
+        assertEquals(50, single.length(0, 0), 1e-9);
+    }
+
+    @Test
     void loiterRadiusMustBeSensible() {
         Route tight = new Route(Collections.singletonList(new Waypoint(10, 10, 30)), TerminalAction.LOITER, 4);
         assertEquals("message.combat_drones.route.loiter_radius", RouteValidator.validate(tight, 0, 0, LIMITS, MUNITION));

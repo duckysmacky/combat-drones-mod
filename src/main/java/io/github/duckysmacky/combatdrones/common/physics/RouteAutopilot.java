@@ -4,8 +4,8 @@ package io.github.duckysmacky.combatdrones.common.physics;
  * Flies a {@link Route} by turning flight state into {@link FixedWingFlight.Controls}: banks toward the next waypoint,
  * pitches toward its altitude (never below the terrain floor it's given) and holds the leg's speed. Once the
  * waypoints are done it carries out the route's terminal action: orbit the last waypoint (loiter), fly the route
- * again (loop), dive onto a point (dive / destroy), or fly back and land on its runway (return, {@link RunwayOps}). Pure;
- * the entity supplies terrain, fuel and the runway in a {@link Situation}.
+ * again (loop), fly straight on (continue), dive onto a point (dive / destroy), or fly back and land on its runway
+ * (return, {@link RunwayOps}). Pure; the entity supplies terrain, fuel and the runway in a {@link Situation}.
  */
 public final class RouteAutopilot {
     static final double BANK_GAIN = 1.5;
@@ -119,16 +119,19 @@ public final class RouteAutopilot {
                     : new Command(hold(state, situation, params), waypointIndex, Phase.ROUTE);
         }
         int index = Math.min(waypointIndex, route.size());
+        boolean lowFuel = situation.fuelFraction < situation.lowFuelFraction;
+        // A circuit never finishes by itself and a lap can outlast the reserve: leave it as soon as fuel runs low
+        if (lowFuel && route.isCircuit() && situation.hasHome()) {
+            return returnHome(state, situation, params, index);
+        }
         if (index < route.size()) {
             Route.Waypoint next = route.get(index);
             if (Math.hypot(next.x - state.position.x, next.z - state.position.z) < acceptRadius(state.speed)) {
                 index++;
             }
         }
-        boolean lowFuel = situation.fuelFraction < situation.lowFuelFraction;
-        // Loop: start over from the first waypoint, until fuel runs low (then the terminal handling below sends it home)
-        // (A one-waypoint loop has nothing to go round: it circles that waypoint instead, like Loiter.)
-        if (index >= route.size() && route.getTerminal() == Route.TerminalAction.LOOP && route.size() > 1 && !lowFuel) {
+        // With fuel low and no runway, a circuit ends with its lap and circles the last waypoint
+        if (index >= route.size() && route.isCircuit() && !lowFuel) {
             index = 0;
         }
         if (index < route.size()) {
@@ -157,7 +160,7 @@ public final class RouteAutopilot {
                 }
                 break;
             default:
-                // LOITER, or LOOP once fuel is low: circle, until fuel runs low / without a home to go to
+                // LOITER, CONTINUE or a finished LOOP: carry on, until fuel runs low / without a home to go to
                 if (lowFuel && situation.warhead) {
                     return new Command(strike(state, last.x, groundY, last.z, situation.minSafeY, params, situation.hasFuel), index, Phase.STRIKE);
                 }
@@ -166,7 +169,18 @@ public final class RouteAutopilot {
                 }
                 break;
         }
+        if (route.getTerminal() == Route.TerminalAction.CONTINUE) {
+            return new Command(flyOn(state, last, situation, params), index, Phase.ROUTE);
+        }
         return new Command(orbit(state, route, last, situation, params), index, Phase.LOITER);
+    }
+
+    /** Wings level on whatever heading it has, at the last waypoint's height and speed. */
+    private static FixedWingFlight.Controls flyOn(FixedWingFlight.State state, Route.Waypoint last, Situation situation,
+                                                  FixedWingFlight.Params params) {
+        double targetY = Math.max(situation.originY + last.altitude, situation.minSafeY);
+        double speed = situation.fixedSpeedFraction > 0 ? situation.fixedSpeedFraction : last.speed.fraction;
+        return controls(state, 0, targetY, speed, params, situation.hasFuel);
     }
 
     /** Circle the last waypoint clockwise, steering in or out to hold the route's loiter radius. */

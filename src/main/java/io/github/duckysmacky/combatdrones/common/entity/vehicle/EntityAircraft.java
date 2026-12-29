@@ -255,7 +255,8 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     public double velocityZ() { return flight.velocity.z; }
 
     public void ensureLoiterOrbit(VehicleType type) {
-        if (!nav.route.endsInOrbit() || modes.isAutoLoiter()) {
+        // A planned orbit or circuit already stays on station
+        if (!(nav.route.endsInOrbit() || nav.route.isCircuit()) || modes.isAutoLoiter()) {
             nav.ensureLoiter(type, flight, paramsOf(type));
             modes.setAutoLoiter(true);
         }

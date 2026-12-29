@@ -108,7 +108,8 @@ public final class RouteNavigator {
             return RouteAutopilot.returnToRunway(flight, situation, params, waypointIndex);
         }
         RouteAutopilot.Command cmd = RouteAutopilot.guide(flight, route, waypointIndex, situation, params);
-        if (cmd.waypointIndex > waypointIndex && waypointIndex < route.size()) {
+        // Any change is a waypoint passed: a loop wraps from its last one back to 0
+        if (cmd.waypointIndex != waypointIndex && waypointIndex < route.size()) {
             weapons.passDropPoint(type, route, waypointIndex, flight.heading);
         }
         waypointIndex = cmd.waypointIndex;

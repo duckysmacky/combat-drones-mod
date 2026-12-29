@@ -55,4 +55,18 @@ class RouteCodecTest {
     void nbtRoundTripKeepsDropPointsAndRunway() {
         assertSame(RouteCodec.fromNbt(RouteCodec.toNbt(ROUTE), Route.TerminalAction.LOITER));
     }
+
+    @Test
+    void endingsRoundTripAndUnknownOnesLoiter() {
+        Route route = new Route(ROUTE.getWaypoints(), Route.TerminalAction.CONTINUE);
+        ByteBuf buf = Unpooled.buffer();
+        RouteCodec.write(buf, route);
+        assertEquals(Route.TerminalAction.CONTINUE, RouteCodec.read(buf).getTerminal());
+        assertEquals(Route.TerminalAction.CONTINUE, RouteCodec.fromNbt(RouteCodec.toNbt(route), Route.TerminalAction.LOITER).getTerminal());
+
+        buf = Unpooled.buffer();
+        RouteCodec.write(buf, route);
+        buf.setByte(0, 200);
+        assertEquals(Route.TerminalAction.LOITER, RouteCodec.read(buf).getTerminal());
+    }
 }
