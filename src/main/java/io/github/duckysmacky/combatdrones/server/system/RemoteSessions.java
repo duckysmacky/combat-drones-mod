@@ -17,11 +17,14 @@ import io.github.duckysmacky.combatdrones.common.network.toclient.RemoteSessionP
 import io.github.duckysmacky.combatdrones.common.rules.CameraView;
 import io.github.duckysmacky.combatdrones.common.rules.LockOnAttempt;
 import io.github.duckysmacky.combatdrones.common.data.VehicleType;
+import net.minecraft.command.CommandEffect;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityAreaEffectCloud;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityTracker;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.projectile.EntityPotion;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.play.server.SPacketSetPassengers;
 import net.minecraft.server.MinecraftServer;
@@ -33,8 +36,10 @@ import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.LivingHealEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.living.LivingSetAttackTargetEvent;
+import net.minecraftforge.event.entity.living.PotionEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -42,6 +47,7 @@ import net.minecraftforge.event.entity.player.PlayerPickupXpEvent;
 import net.minecraftforge.event.world.ChunkWatchEvent;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.eventhandler.Event;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.PlayerEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
@@ -58,7 +64,8 @@ import java.util.UUID;
  * Server side of remote view and "Take control" for ramp units. Vanilla only streams chunks and entities around a
  * player's own entity, so during a session the real player rides the unit, invisible, while an
  * {@link EntityPilotBody} stands in for them at home and takes their hits. Ending a session (exit, death, logout,
- * the unit dying, dropping the Mission Planner) always puts the player back at home first.
+ * the unit dying, dropping the Mission Planner) always puts the player back at home first. Meanwhile nothing around
+ * the unit may affect the rider.
  *
  * <p>The player's home is also written to their persistent NBT, so a server crash mid-session still returns them
  * home on their next login.
@@ -76,6 +83,7 @@ public final class RemoteSessions {
         final boolean control;
         final EntityPilotBody body;
         final boolean wasInvisible;
+        final boolean wasBurning;
         // Sensor units: the latest camera report from the client and the lock-on in progress
         final LockOnAttempt lockOn;
         boolean looking;
@@ -94,13 +102,15 @@ public final class RemoteSessions {
         int lockedShowTicks;
         float sentProgress;
 
-        Session(EntityPlayerMP player, Entity vehicle, boolean drone, boolean control, EntityPilotBody body, boolean wasInvisible) {
+        Session(EntityPlayerMP player, Entity vehicle, boolean drone, boolean control, EntityPilotBody body, boolean wasInvisible,
+                boolean wasBurning) {
             this.player = player;
             this.vehicle = vehicle;
             this.drone = drone;
             this.control = control;
             this.body = body;
             this.wasInvisible = wasInvisible;
+            this.wasBurning = wasBurning;
             LockOnSettings settings = vehicle instanceof LockOnCarrier ? ((LockOnCarrier) vehicle).getLockOnSettings() : new LockOnSettings(5.0, 60.0);
             lockOn = new LockOnAttempt(settings.holdTicks(), LOCK_ON_GRACE_TICKS);
         }
@@ -162,7 +172,7 @@ public final class RemoteSessions {
                 abandonLockOn(current);
                 current.player.dismountRidingEntity();
                 SESSIONS.remove(player.getUniqueID());
-                mount(new Session(player, unit, false, control, current.body, current.wasInvisible));
+                mount(new Session(player, unit, false, control, current.body, current.wasInvisible, current.wasBurning));
                 return null;
             }
         }
@@ -212,7 +222,7 @@ public final class RemoteSessions {
         player.getEntityData().setTag(HOME_TAG, home);
 
         EntityPilotBody body = new EntityPilotBody(player.world, player);
-        Session session = new Session(player, vehicle, drone, control, body, player.isInvisible());
+        Session session = new Session(player, vehicle, drone, control, body, player.isInvisible(), player.isBurning());
         SESSIONS.put(player.getUniqueID(), session);
         player.world.spawnEntity(body);
         player.setInvisible(true);
@@ -276,6 +286,7 @@ public final class RemoteSessions {
             player.getServerWorld().getEntityTracker().sendToTracking(session.vehicle, passengers);
         }
         returnHome(player);
+        clearRiderHazards(session);
         player.setInvisible(session.wasInvisible);
         session.body.setDead();
         if (session.drone && session.vehicle instanceof EntityHandFlownDrone) {
@@ -291,6 +302,14 @@ public final class RemoteSessions {
         if (message != null) {
             player.sendStatusMessage(new TextComponentTranslation(message), true);
         }
+    }
+
+    /** Fire and lost air picked up at the vehicle must not follow the player home. */
+    private static void clearRiderHazards(Session session) {
+        if (!session.wasBurning) {
+            session.player.extinguish();
+        }
+        session.player.setAir(300);
     }
 
     /** Teleports the player to their saved home and forgets it. */
@@ -465,6 +484,7 @@ public final class RemoteSessions {
                     end(player, "message.combat_drones.remote.link_lost");
                 } else {
                     player.setInvisible(true);
+                    clearRiderHazards(session);
                 }
             } else if (!session.drone && !isHoldingPlanner(player)) {
                 // (A drone's own pilot checks run in its tick: goggles, remote, signal from home)
@@ -474,6 +494,7 @@ public final class RemoteSessions {
             } else {
                 // Potion updates reset the invisible flag whenever any effect changes
                 player.setInvisible(true);
+                clearRiderHazards(session);
                 updateLock(session);
             }
         }
@@ -737,6 +758,39 @@ public final class RemoteSessions {
         if (!forwardingBodyDamage && event.getEntityLiving() instanceof EntityPlayer && isRemote((EntityPlayer) event.getEntityLiving())) {
             event.setCanceled(true);
         }
+    }
+
+    /**
+     * Gas clouds, splash potions, beacons and the like find the rider at the unit. Effects from a hit on the body
+     * (a Totem of Undying) and from /effect still apply.
+     */
+    @SubscribeEvent
+    public static void onPotionApplicable(PotionEvent.PotionApplicableEvent event) {
+        if (!forwardingBodyDamage && event.getEntityLiving() instanceof EntityPlayerMP && isRemote((EntityPlayer) event.getEntityLiving())
+                && !isCalledFrom(CommandEffect.class)) {
+            event.setResult(Event.Result.DENY);
+        }
+    }
+
+    /** Instant Health from a splash potion or cloud heals directly, without adding an effect. */
+    @SubscribeEvent
+    public static void onHeal(LivingHealEvent event) {
+        if (event.getEntityLiving() instanceof EntityPlayerMP && isRemote((EntityPlayer) event.getEntityLiving())
+                && isCalledFrom(EntityPotion.class, EntityAreaEffectCloud.class)) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** Whether one of {@code callers} is on the stack: the events above don't say who is applying the effect. */
+    static boolean isCalledFrom(Class<?>... callers) {
+        for (StackTraceElement frame : new Throwable().getStackTrace()) {
+            for (Class<?> caller : callers) {
+                if (frame.getClassName().equals(caller.getName())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @SubscribeEvent
