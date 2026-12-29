@@ -7,10 +7,7 @@ import io.github.duckysmacky.combatdrones.common.item.ItemStinger;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 /**
  * Client to server: a hand-held launcher's trigger pressed or released, or its reload key. Handed to the server
@@ -43,19 +40,12 @@ public class LauncherInputPacket implements IMessage {
         buf.writeByte(action);
     }
 
-    public static class Handler implements IMessageHandler<LauncherInputPacket, IMessage> {
-        @Override
-        public IMessage onMessage(LauncherInputPacket message, MessageContext context) {
-            EntityPlayerMP player = context.getServerHandler().player;
-            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> {
-                Item held = player.getHeldItemMainhand().getItem();
-                if (held instanceof ItemStinger) {
-                    StingerServer.onInput(player, message.action);
-                } else if (held instanceof ItemEmpGun) {
-                    EmpGunServer.onInput(player, message.action);
-                }
-            });
-            return null;
+    public void handle(EntityPlayerMP player) {
+        Item held = player.getHeldItemMainhand().getItem();
+        if (held instanceof ItemStinger) {
+            StingerServer.onInput(player, this.action);
+        } else if (held instanceof ItemEmpGun) {
+            EmpGunServer.onInput(player, this.action);
         }
     }
 }

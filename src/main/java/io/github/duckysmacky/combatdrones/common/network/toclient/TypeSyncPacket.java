@@ -1,6 +1,5 @@
 package io.github.duckysmacky.combatdrones.common.network.toclient;
 
-import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.data.AerialBombType;
 import io.github.duckysmacky.combatdrones.common.data.BatteryPack;
@@ -8,11 +7,8 @@ import io.github.duckysmacky.combatdrones.common.data.DropBombType;
 import io.github.duckysmacky.combatdrones.common.data.VehicleType;
 import io.github.duckysmacky.combatdrones.common.data.RocketType;
 import io.netty.buffer.ByteBuf;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.ByteBufUtils;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -226,11 +222,4 @@ public class TypeSyncPacket implements IMessage {
         buf.writeDouble(crateDropInterval);
     }
 
-    public static class Handler implements IMessageHandler<TypeSyncPacket, IMessage> {
-        @Override
-        public IMessage onMessage(TypeSyncPacket message, MessageContext context) {
-            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> CombatDrones.proxy.handleClientPacket(message));
-            return null;
-        }
-    }
 }

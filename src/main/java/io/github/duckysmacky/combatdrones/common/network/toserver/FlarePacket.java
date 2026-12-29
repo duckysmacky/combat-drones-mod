@@ -4,10 +4,7 @@ import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 /** Client to server: pop flares on a unit, from a session with no stick or gunner input or from the Mission Planner. */
 public class FlarePacket implements IMessage {
@@ -30,17 +27,10 @@ public class FlarePacket implements IMessage {
         buf.writeInt(unitId);
     }
 
-    public static class Handler implements IMessageHandler<FlarePacket, IMessage> {
-        @Override
-        public IMessage onMessage(FlarePacket message, MessageContext context) {
-            EntityPlayerMP player = context.getServerHandler().player;
-            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> {
-                Entity entity = player.world.getEntityByID(message.unitId);
-                if (entity instanceof EntityAircraft) {
-                    ((EntityAircraft) entity).requestFlares(player);
-                }
-            });
-            return null;
+    public void handle(EntityPlayerMP player) {
+        Entity entity = player.world.getEntityByID(this.unitId);
+        if (entity instanceof EntityAircraft) {
+            ((EntityAircraft) entity).requestFlares(player);
         }
     }
 }

@@ -1,15 +1,11 @@
 package io.github.duckysmacky.combatdrones.common.network.toclient;
 
-import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.entity.base.LockOnCarrier;
 import io.github.duckysmacky.combatdrones.common.data.VehicleType;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.Entity;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.ByteBufUtils;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 /**
  * Server to a player a Recon UAV or Recon Drone is after, or whose aircraft a Stinger is ({@code source}). {@code locked} false: a
@@ -106,11 +102,4 @@ public class LockWarningPacket implements IMessage {
         buf.writeInt(launcherId);
     }
 
-    public static class Handler implements IMessageHandler<LockWarningPacket, IMessage> {
-        @Override
-        public IMessage onMessage(LockWarningPacket message, MessageContext context) {
-            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> CombatDrones.proxy.handleClientPacket(message));
-            return null;
-        }
-    }
 }

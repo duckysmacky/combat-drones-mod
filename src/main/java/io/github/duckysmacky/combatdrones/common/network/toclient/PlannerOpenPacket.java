@@ -5,15 +5,11 @@ import io.github.duckysmacky.combatdrones.common.network.RouteCodec;
 import io.github.duckysmacky.combatdrones.common.data.Loadout;
 import io.github.duckysmacky.combatdrones.common.data.AerialBombType;
 import io.github.duckysmacky.combatdrones.common.data.RocketType;
-import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.config.ModConfig;
 import io.github.duckysmacky.combatdrones.common.physics.Route;
 import io.netty.buffer.ByteBuf;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.ByteBufUtils;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -232,11 +228,4 @@ public class PlannerOpenPacket implements IMessage {
         }
     }
 
-    public static class Handler implements IMessageHandler<PlannerOpenPacket, IMessage> {
-        @Override
-        public IMessage onMessage(PlannerOpenPacket message, MessageContext context) {
-            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> CombatDrones.proxy.handleClientPacket(message));
-            return null;
-        }
-    }
 }

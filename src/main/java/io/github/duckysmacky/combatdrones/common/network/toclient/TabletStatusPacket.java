@@ -1,11 +1,7 @@
 package io.github.duckysmacky.combatdrones.common.network.toclient;
 
-import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.netty.buffer.ByteBuf;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 /**
  * Server to client: what the Missile Control Tablet shows. Sent when it's opened ({@code open}: show the screen) and in reply to
@@ -81,11 +77,4 @@ public class TabletStatusPacket implements IMessage {
         buf.writeFloat(minRange);
     }
 
-    public static class Handler implements IMessageHandler<TabletStatusPacket, IMessage> {
-        @Override
-        public IMessage onMessage(TabletStatusPacket message, MessageContext context) {
-            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> CombatDrones.proxy.handleClientPacket(message));
-            return null;
-        }
-    }
 }

@@ -2,15 +2,11 @@ package io.github.duckysmacky.combatdrones.common.network.toclient;
 
 
 import io.github.duckysmacky.combatdrones.common.network.ModNetwork;
-import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.NetworkRegistry;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 /**
  * Server to nearby clients: a one-off visual + sound effect the client builds itself, so it can scale particles and
@@ -163,11 +159,4 @@ public class EffectPacket implements IMessage {
         buf.writeFloat(scale);
     }
 
-    public static class Handler implements IMessageHandler<EffectPacket, IMessage> {
-        @Override
-        public IMessage onMessage(EffectPacket message, MessageContext context) {
-            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> CombatDrones.proxy.handleClientPacket(message));
-            return null;
-        }
-    }
 }

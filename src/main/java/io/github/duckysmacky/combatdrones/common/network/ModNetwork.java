@@ -1,6 +1,8 @@
 package io.github.duckysmacky.combatdrones.common.network;
 
 
+import io.github.duckysmacky.combatdrones.CombatDrones;
+import io.github.duckysmacky.combatdrones.common.data.VehicleTypes;
 import io.github.duckysmacky.combatdrones.common.network.toclient.ClientConfigReloadPacket;
 import io.github.duckysmacky.combatdrones.common.network.toclient.DetectorPacket;
 import io.github.duckysmacky.combatdrones.common.network.toclient.DroneStatePacket;
@@ -35,18 +37,22 @@ import io.github.duckysmacky.combatdrones.common.network.toserver.RemoteRequestP
 import io.github.duckysmacky.combatdrones.common.network.toserver.TabletActionPacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.TogglePilotPacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.TriggerPacket;
-import io.github.duckysmacky.combatdrones.CombatDrones;
-import io.github.duckysmacky.combatdrones.common.data.VehicleTypes;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.PlayerEvent;
 import net.minecraftforge.fml.common.network.NetworkRegistry;
+import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
+import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
+import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 import net.minecraftforge.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import net.minecraftforge.fml.relauncher.Side;
 
+import java.util.function.BiConsumer;
+
 /**
- * The mod's packet channel. Client-bound handlers only schedule work and call into {@code client.ClientPacketHandlers},
+ * The mod's packet channel. Client-bound handlers only schedule work and call into {@code client.network.ClientPacketHandlers},
  * so a dedicated server never has to load a client class while registering them.
  */
 @Mod.EventBusSubscriber(modid = CombatDrones.MOD_ID)
@@ -58,40 +64,48 @@ public final class ModNetwork {
 
     public static void register() {
         int id = 0;
-        CHANNEL.registerMessage(TypeSyncPacket.Handler.class, TypeSyncPacket.class, id++, Side.CLIENT);
-        CHANNEL.registerMessage(TogglePilotPacket.Handler.class, TogglePilotPacket.class, id++, Side.SERVER);
-        CHANNEL.registerMessage(ControlInputPacket.Handler.class, ControlInputPacket.class, id++, Side.SERVER);
-        CHANNEL.registerMessage(DroneStatePacket.Handler.class, DroneStatePacket.class, id++, Side.CLIENT);
-        CHANNEL.registerMessage(TriggerPacket.Handler.class, TriggerPacket.class, id++, Side.SERVER);
-        CHANNEL.registerMessage(PlannerOpenPacket.Handler.class, PlannerOpenPacket.class, id++, Side.CLIENT);
-        CHANNEL.registerMessage(PlannerRequestPacket.Handler.class, PlannerRequestPacket.class, id++, Side.SERVER);
-        CHANNEL.registerMessage(PlannerSubmitPacket.Handler.class, PlannerSubmitPacket.class, id++, Side.SERVER);
-        CHANNEL.registerMessage(RemoteRequestPacket.Handler.class, RemoteRequestPacket.class, id++, Side.SERVER);
-        CHANNEL.registerMessage(RemoteSessionPacket.Handler.class, RemoteSessionPacket.class, id++, Side.CLIENT);
-        CHANNEL.registerMessage(PlaneInputPacket.Handler.class, PlaneInputPacket.class, id++, Side.SERVER);
-        CHANNEL.registerMessage(DesignatePacket.Handler.class, DesignatePacket.class, id++, Side.SERVER);
-        CHANNEL.registerMessage(GunFirePacket.Handler.class, GunFirePacket.class, id++, Side.CLIENT);
-        CHANNEL.registerMessage(PlannerMarkPacket.Handler.class, PlannerMarkPacket.class, id++, Side.SERVER);
-        CHANNEL.registerMessage(IntelPacket.Handler.class, IntelPacket.class, id++, Side.CLIENT);
-        CHANNEL.registerMessage(ReconLookPacket.Handler.class, ReconLookPacket.class, id++, Side.SERVER);
-        CHANNEL.registerMessage(LockProgressPacket.Handler.class, LockProgressPacket.class, id++, Side.CLIENT);
-        CHANNEL.registerMessage(MapTileRequestPacket.Handler.class, MapTileRequestPacket.class, id++, Side.SERVER);
-        CHANNEL.registerMessage(MapTilePacket.Handler.class, MapTilePacket.class, id++, Side.CLIENT);
-        CHANNEL.registerMessage(EngineSoundPacket.Handler.class, EngineSoundPacket.class, id++, Side.CLIENT);
-        CHANNEL.registerMessage(EffectPacket.Handler.class, EffectPacket.class, id++, Side.CLIENT);
-        CHANNEL.registerMessage(ClientConfigReloadPacket.Handler.class, ClientConfigReloadPacket.class, id++, Side.CLIENT);
-        CHANNEL.registerMessage(TabletActionPacket.Handler.class, TabletActionPacket.class, id++, Side.SERVER);
-        CHANNEL.registerMessage(TabletStatusPacket.Handler.class, TabletStatusPacket.class, id++, Side.CLIENT);
-        CHANNEL.registerMessage(GunnerInputPacket.Handler.class, GunnerInputPacket.class, id++, Side.SERVER);
-        CHANNEL.registerMessage(AircraftModePacket.Handler.class, AircraftModePacket.class, id++, Side.SERVER);
-        CHANNEL.registerMessage(LockWarningPacket.Handler.class, LockWarningPacket.class, id++, Side.CLIENT);
-        CHANNEL.registerMessage(DetectorPacket.Handler.class, DetectorPacket.class, id++, Side.CLIENT);
-        CHANNEL.registerMessage(LauncherInputPacket.Handler.class, LauncherInputPacket.class, id++, Side.SERVER);
-        CHANNEL.registerMessage(StingerStatePacket.Handler.class, StingerStatePacket.class, id++, Side.CLIENT);
-        CHANNEL.registerMessage(FiberPacket.Handler.class, FiberPacket.class, id++, Side.CLIENT);
-        CHANNEL.registerMessage(FlarePacket.Handler.class, FlarePacket.class, id++, Side.SERVER);
-        CHANNEL.registerMessage(RadarRequestPacket.Handler.class, RadarRequestPacket.class, id++, Side.SERVER);
-        CHANNEL.registerMessage(RadarScanPacket.Handler.class, RadarScanPacket.class, id++, Side.CLIENT);
+        toClient(TypeSyncPacket.class, id++);
+        toServer(TogglePilotPacket.class, id++, TogglePilotPacket::handle);
+        toServer(ControlInputPacket.class, id++, ControlInputPacket::handle);
+        toClient(DroneStatePacket.class, id++);
+        toServer(TriggerPacket.class, id++, TriggerPacket::handle);
+        toClient(PlannerOpenPacket.class, id++);
+        toServer(PlannerRequestPacket.class, id++, PlannerRequestPacket::handle);
+        toServer(PlannerSubmitPacket.class, id++, PlannerSubmitPacket::handle);
+        toServer(RemoteRequestPacket.class, id++, RemoteRequestPacket::handle);
+        toClient(RemoteSessionPacket.class, id++);
+        toServer(PlaneInputPacket.class, id++, PlaneInputPacket::handle);
+        toServer(DesignatePacket.class, id++, DesignatePacket::handle);
+        toClient(GunFirePacket.class, id++);
+        toServer(PlannerMarkPacket.class, id++, PlannerMarkPacket::handle);
+        toClient(IntelPacket.class, id++);
+        toServer(ReconLookPacket.class, id++, ReconLookPacket::handle);
+        toClient(LockProgressPacket.class, id++);
+        toServer(MapTileRequestPacket.class, id++, MapTileRequestPacket::handle);
+        toClient(MapTilePacket.class, id++);
+        toClient(EngineSoundPacket.class, id++);
+        toClient(EffectPacket.class, id++);
+        toClient(ClientConfigReloadPacket.class, id++);
+        toServer(TabletActionPacket.class, id++, TabletActionPacket::handle);
+        toClient(TabletStatusPacket.class, id++);
+        toServer(GunnerInputPacket.class, id++, GunnerInputPacket::handle);
+        toServer(AircraftModePacket.class, id++, AircraftModePacket::handle);
+        toClient(LockWarningPacket.class, id++);
+        toClient(DetectorPacket.class, id++);
+        toServer(LauncherInputPacket.class, id++, LauncherInputPacket::handle);
+        toClient(StingerStatePacket.class, id++);
+        toClient(FiberPacket.class, id++);
+        toServer(FlarePacket.class, id++, FlarePacket::handle);
+        toServer(RadarRequestPacket.class, id++, RadarRequestPacket::handle);
+        toClient(RadarScanPacket.class, id++);
+    }
+
+    private static <T extends IMessage> void toClient(Class<T> type, int id) {
+        CHANNEL.registerMessage(new ClientHandler<>(), type, id, Side.CLIENT);
+    }
+
+    private static <T extends IMessage> void toServer(Class<T> type, int id, BiConsumer<T, EntityPlayerMP> action) {
+        CHANNEL.registerMessage(new ServerHandler<>(action), type, id, Side.SERVER);
     }
 
     /** After a config reload: everyone gets the new stats right away. */
@@ -104,6 +118,31 @@ public final class ModNetwork {
     public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.player instanceof EntityPlayerMP) {
             CHANNEL.sendTo(new TypeSyncPacket(VehicleTypes.all()), (EntityPlayerMP) event.player);
+        }
+    }
+
+    private static final class ClientHandler<T extends IMessage> implements IMessageHandler<T, IMessage> {
+        @Override
+        public IMessage onMessage(T message, MessageContext context) {
+            FMLCommonHandler.instance().getWorldThread(context.netHandler)
+                    .addScheduledTask(() -> CombatDrones.proxy.handleClientPacket(message));
+            return null;
+        }
+    }
+
+    private static final class ServerHandler<T extends IMessage> implements IMessageHandler<T, IMessage> {
+        private final BiConsumer<T, EntityPlayerMP> action;
+
+        private ServerHandler(BiConsumer<T, EntityPlayerMP> action) {
+            this.action = action;
+        }
+
+        @Override
+        public IMessage onMessage(T message, MessageContext context) {
+            EntityPlayerMP player = context.getServerHandler().player;
+            FMLCommonHandler.instance().getWorldThread(context.netHandler)
+                    .addScheduledTask(() -> action.accept(message, player));
+            return null;
         }
     }
 }

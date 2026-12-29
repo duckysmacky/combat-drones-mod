@@ -3,10 +3,7 @@ package io.github.duckysmacky.combatdrones.common.network.toserver;
 import io.github.duckysmacky.combatdrones.common.world.MapTiles;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -59,12 +56,7 @@ public class MapTileRequestPacket implements IMessage {
         }
     }
 
-    public static class Handler implements IMessageHandler<MapTileRequestPacket, IMessage> {
-        @Override
-        public IMessage onMessage(MapTileRequestPacket message, MessageContext context) {
-            EntityPlayerMP player = context.getServerHandler().player;
-            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> MapTiles.answer(player, message.regions));
-            return null;
-        }
+    public void handle(EntityPlayerMP player) {
+        MapTiles.answer(player, this.regions);
     }
 }

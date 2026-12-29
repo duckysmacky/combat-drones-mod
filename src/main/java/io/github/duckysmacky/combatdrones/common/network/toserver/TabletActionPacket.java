@@ -3,10 +3,7 @@ package io.github.duckysmacky.combatdrones.common.network.toserver;
 import io.github.duckysmacky.combatdrones.server.system.MissileServer;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 /**
  * Client to server, from the Missile Control Tablet screen: poll the status, launch, or order the strike on a point. Intent
@@ -43,13 +40,7 @@ public class TabletActionPacket implements IMessage {
         buf.writeDouble(targetZ);
     }
 
-    public static class Handler implements IMessageHandler<TabletActionPacket, IMessage> {
-        @Override
-        public IMessage onMessage(TabletActionPacket message, MessageContext context) {
-            EntityPlayerMP player = context.getServerHandler().player;
-            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(
-                    () -> MissileServer.onTabletAction(player, message.action, message.targetX, message.targetZ));
-            return null;
-        }
+    public void handle(EntityPlayerMP player) {
+        MissileServer.onTabletAction(player, this.action, this.targetX, this.targetZ);
     }
 }

@@ -1,13 +1,9 @@
 package io.github.duckysmacky.combatdrones.common.network.toclient;
 
-import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityHandFlownDrone;
 import io.github.duckysmacky.combatdrones.common.physics.HandFlownFlight;
 import io.netty.buffer.ByteBuf;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 /**
  * Server to pilot, every tick: authoritative flight state plus the last input sequence it reflects. Full precision
@@ -75,11 +71,4 @@ public class DroneStatePacket implements IMessage {
         buf.writeFloat(batteryFraction);
     }
 
-    public static class Handler implements IMessageHandler<DroneStatePacket, IMessage> {
-        @Override
-        public IMessage onMessage(DroneStatePacket message, MessageContext context) {
-            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> CombatDrones.proxy.handleClientPacket(message));
-            return null;
-        }
-    }
 }

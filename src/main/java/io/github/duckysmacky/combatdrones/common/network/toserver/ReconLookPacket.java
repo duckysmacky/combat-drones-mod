@@ -3,10 +3,7 @@ package io.github.duckysmacky.combatdrones.common.network.toserver;
 import io.github.duckysmacky.combatdrones.server.system.RemoteSessions;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 /**
  * Client to server, every couple of ticks while watching a sensor unit's camera: where the camera points, how much of
@@ -53,14 +50,8 @@ public class ReconLookPacket implements IMessage {
         buf.writeBoolean(trigger);
     }
 
-    public static class Handler implements IMessageHandler<ReconLookPacket, IMessage> {
-        @Override
-        public IMessage onMessage(ReconLookPacket message, MessageContext context) {
-            EntityPlayerMP player = context.getServerHandler().player;
-            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(
-                    () -> RemoteSessions.onReconLook(player, message.unitId, message.yaw, message.pitch, message.halfWidth,
-                            message.halfHeight, message.trigger));
-            return null;
-        }
+    public void handle(EntityPlayerMP player) {
+        RemoteSessions.onReconLook(player, this.unitId, this.yaw, this.pitch, this.halfWidth,
+                            this.halfHeight, this.trigger);
     }
 }

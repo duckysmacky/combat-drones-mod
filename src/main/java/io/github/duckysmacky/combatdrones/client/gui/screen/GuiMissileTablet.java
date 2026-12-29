@@ -1,6 +1,7 @@
 package io.github.duckysmacky.combatdrones.client.gui.screen;
 
 
+import io.github.duckysmacky.combatdrones.client.gui.map.MapViewport;
 import io.github.duckysmacky.combatdrones.client.gui.map.PlannerTerrainMap;
 import io.github.duckysmacky.combatdrones.client.gui.hud.UiSounds;
 import io.github.duckysmacky.combatdrones.client.gui.hud.Ui;
@@ -78,9 +79,7 @@ public class GuiMissileTablet extends GuiScreen {
     private boolean strikeSent;
     private boolean cursorHidden;
 
-    private double centerX;
-    private double centerZ;
-    private double scale = TARGET_SCALE;
+    private final MapViewport viewport = new MapViewport(0, 0, TARGET_SCALE, MIN_SCALE, MAX_SCALE);
     private int screenLeft;
     private int screenTop;
     private int screenRight;
@@ -364,10 +363,9 @@ public class GuiMissileTablet extends GuiScreen {
     private void openTargetView() {
         targetView = true;
         strikeSent = false;
-        scale = TARGET_SCALE;
+        viewport.setScale(TARGET_SCALE);
         boolean playerInRange = mc.player != null && distanceFromPad(mc.player.posX, mc.player.posZ) <= status.strikeRange;
-        centerX = playerInRange ? mc.player.posX : status.padX + 0.5;
-        centerZ = playerInRange ? mc.player.posZ : status.padZ + 0.5;
+        viewport.centerOn(playerInRange ? mc.player.posX : status.padX + 0.5, playerInRange ? mc.player.posZ : status.padZ + 0.5);
     }
 
     private void closeTargetView() {
@@ -398,8 +396,9 @@ public class GuiMissileTablet extends GuiScreen {
         if (terrain == null) {
             terrain = new PlannerTerrainMap();
         }
-        terrain.update(mc.world, centerX, centerZ, (screenRight - screenLeft) / scale);
-        terrain.draw(screenLeft, mapTop, screenRight, screenBottom, centerX, centerZ, scale);
+        double scale = viewport.getScale();
+        terrain.update(mc.world, viewport.centerX, viewport.centerZ, (screenRight - screenLeft) / scale);
+        terrain.draw(screenLeft, mapTop, screenRight, screenBottom, viewport.centerX, viewport.centerZ, scale);
         beginLines();
         Tessellator tessellator = Tessellator.getInstance();
         BufferBuilder buffer = tessellator.getBuffer();
@@ -432,7 +431,7 @@ public class GuiMissileTablet extends GuiScreen {
         line(buffer, mouseX + gap, mouseY, mouseX + gap + arm, mouseY, color);
         line(buffer, mouseX, mouseY - gap - arm, mouseX, mouseY - gap, color);
         line(buffer, mouseX, mouseY + gap, mouseX, mouseY + gap + arm, color);
-        circle(buffer, mouseX, mouseY, status.steerReach * scale, 48, (color & 0xFFFFFF) | 0x70000000);
+        circle(buffer, mouseX, mouseY, status.steerReach * viewport.getScale(), 48, (color & 0xFFFFFF) | 0x70000000);
         tessellator.draw();
         endLines();
         Ui.endClip();
@@ -491,19 +490,19 @@ public class GuiMissileTablet extends GuiScreen {
     }
 
     private double toScreenX(double worldX) {
-        return width / 2.0 + (worldX - centerX) * scale;
+        return viewport.toScreenX(worldX, width / 2.0);
     }
 
     private double toScreenY(double worldZ) {
-        return (mapTop + screenBottom) / 2.0 + (worldZ - centerZ) * scale;
+        return viewport.toScreenY(worldZ, (mapTop + screenBottom) / 2.0);
     }
 
     private double toWorldX(int screenX) {
-        return centerX + (screenX - width / 2.0) / scale;
+        return viewport.toWorldX(screenX, width / 2.0);
     }
 
     private double toWorldZ(int screenY) {
-        return centerZ + (screenY - (mapTop + screenBottom) / 2.0) / scale;
+        return viewport.toWorldZ(screenY, (mapTop + screenBottom) / 2.0);
     }
 
     private boolean insideMap(int screenX, int screenY) {
@@ -545,8 +544,7 @@ public class GuiMissileTablet extends GuiScreen {
     @Override
     protected void mouseClickMove(int mouseX, int mouseY, int button, long timeSinceLastClick) {
         if (panning) {
-            centerX -= (mouseX - lastMouseX) / scale;
-            centerZ -= (mouseY - lastMouseY) / scale;
+            viewport.pan(mouseX - lastMouseX, mouseY - lastMouseY);
             lastMouseX = mouseX;
             lastMouseY = mouseY;
         }
@@ -562,7 +560,7 @@ public class GuiMissileTablet extends GuiScreen {
         super.handleMouseInput();
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0 && targetView) {
-            scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale * (wheel > 0 ? 1.25 : 0.8)));
+            viewport.zoom(wheel);
         }
     }
 

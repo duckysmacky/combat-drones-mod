@@ -3,6 +3,7 @@ package io.github.duckysmacky.combatdrones.client.gui.screen;
 
 import io.github.duckysmacky.combatdrones.client.cache.ClientIntel;
 import io.github.duckysmacky.combatdrones.client.gui.map.LineClip;
+import io.github.duckysmacky.combatdrones.client.gui.map.MapViewport;
 import io.github.duckysmacky.combatdrones.client.gui.map.PlannerTerrainMap;
 import io.github.duckysmacky.combatdrones.client.input.RemoteController;
 import io.github.duckysmacky.combatdrones.client.render.model.GeoModels;
@@ -143,9 +144,7 @@ public class GuiMissionPlanner extends GuiScreen {
     private int selectedWaypoint = -1;
 
     // Map view
-    private double centerX;
-    private double centerZ;
-    private double scale = 1.0;
+    private final MapViewport viewport = new MapViewport(0, 0, 1.0, MIN_SCALE, MAX_SCALE);
     private int mapLeft;
     private int mapTop;
     private int mapRight;
@@ -245,12 +244,10 @@ public class GuiMissionPlanner extends GuiScreen {
         PlannerOpenPacket.UnitView unit = currentUnit();
         lastSelected = unit;
         if (unit != null) {
-            centerX = unit.x;
-            centerZ = unit.z;
+            viewport.centerOn(unit.x, unit.z);
         } else if (Minecraft.getMinecraft().player != null) {
             // Nothing linked yet: start over the player (also called from the constructor, before mc is set)
-            centerX = Minecraft.getMinecraft().player.posX;
-            centerZ = Minecraft.getMinecraft().player.posZ;
+            viewport.centerOn(Minecraft.getMinecraft().player.posX, Minecraft.getMinecraft().player.posZ);
         }
     }
 
@@ -594,8 +591,9 @@ public class GuiMissionPlanner extends GuiScreen {
         if (terrain == null) {
             terrain = new PlannerTerrainMap();
         }
-        terrain.update(mc.world, centerX, centerZ, (mapRight - mapLeft) / scale);
-        terrain.draw(mapLeft, mapTop, mapRight, mapBottom, centerX, centerZ, scale);
+        double scale = viewport.getScale();
+        terrain.update(mc.world, viewport.centerX, viewport.centerZ, (mapRight - mapLeft) / scale);
+        terrain.draw(mapLeft, mapTop, mapRight, mapBottom, viewport.centerX, viewport.centerZ, scale);
         PlannerOpenPacket.UnitView unit = currentUnit();
 
         GlStateManager.disableTexture2D();
@@ -698,7 +696,7 @@ public class GuiMissionPlanner extends GuiScreen {
     private void drawGrid(BufferBuilder buffer) {
         // One square per chunk, coarser when zoomed out so lines don't merge
         int spacing = 16;
-        while (spacing * scale < 8) {
+        while (spacing * viewport.getScale() < 8) {
             spacing *= 2;
         }
         double firstX = Math.floor(toWorldX(mapLeft) / spacing) * spacing;
@@ -725,7 +723,7 @@ public class GuiMissionPlanner extends GuiScreen {
         if (target == null) {
             return;
         }
-        double arm = 5 / scale;
+        double arm = 5 / viewport.getScale();
         clippedLine(buffer, target.x - arm, target.z - arm, target.x + arm, target.z + arm, TARGET_COLOR);
         clippedLine(buffer, target.x - arm, target.z + arm, target.x + arm, target.z - arm, TARGET_COLOR);
         if (terminal == Route.TerminalAction.DESTROY && !waypoints.isEmpty()) {
@@ -773,7 +771,7 @@ public class GuiMissionPlanner extends GuiScreen {
                 landZ = releaseZ + alongZ * thrown;
             }
             clippedLine(buffer, waypoint.x, waypoint.z, landX, landZ, DROP_FAINT);
-            double arm = 4 / scale;
+            double arm = 4 / viewport.getScale();
             clippedLine(buffer, landX - arm, landZ - arm, landX + arm, landZ + arm, TARGET_COLOR);
             clippedLine(buffer, landX - arm, landZ + arm, landX + arm, landZ - arm, TARGET_COLOR);
             if (waypoint.dropLength <= 0) {
@@ -857,6 +855,7 @@ public class GuiMissionPlanner extends GuiScreen {
             boolean target = landing != null && strip.id.equals(landing.id) && terminal == Route.TerminalAction.RETURN;
             int color = target ? Ui.SELECT : view.free ? RUNWAY_COLOR : RUNWAY_TAKEN;
             // At least a few pixels wide, so a runway still shows zoomed out
+            double scale = viewport.getScale();
             double half = Math.max(strip.width / 2, 2 / scale);
             double length = Math.max(strip.length, 6 / scale);
             double[][] corners = {{0, -half}, {length, -half}, {length, half}, {0, half}};
@@ -886,7 +885,7 @@ public class GuiMissionPlanner extends GuiScreen {
     private PlannerOpenPacket.RunwayView runwayAt(int screenX, int screenY) {
         double worldX = toWorldX(screenX);
         double worldZ = toWorldZ(screenY);
-        double slack = PICK_RADIUS_PX / scale;
+        double slack = PICK_RADIUS_PX / viewport.getScale();
         for (PlannerOpenPacket.RunwayView view : this.view.runways) {
             double along = view.runway.along(worldX, worldZ);
             if (along > -slack && along < view.runway.length + slack && Math.abs(view.runway.cross(worldX, worldZ)) < view.runway.width / 2 + slack) {
@@ -943,6 +942,7 @@ public class GuiMissionPlanner extends GuiScreen {
     /** An arrowhead around an airborne unit's icon, pointing the way it's heading. */
     private void drawUnitMarker(BufferBuilder buffer, PlannerOpenPacket.UnitView unit) {
         double radians = Math.toRadians(unit.heading);
+        double scale = viewport.getScale();
         double noseX = unit.x - Math.sin(radians) * 14 / scale;
         double noseZ = unit.z + Math.cos(radians) * 14 / scale;
         double leftX = unit.x - Math.sin(radians + 0.45) * 10 / scale;
@@ -1022,19 +1022,19 @@ public class GuiMissionPlanner extends GuiScreen {
     // ---- Coordinates ----
 
     private int toScreenX(double worldX) {
-        return (int) Math.round((mapLeft + mapRight) / 2.0 + (worldX - centerX) * scale);
+        return viewport.screenX(worldX, (mapLeft + mapRight) / 2.0);
     }
 
     private int toScreenY(double worldZ) {
-        return (int) Math.round((mapTop + mapBottom) / 2.0 + (worldZ - centerZ) * scale);
+        return viewport.screenY(worldZ, (mapTop + mapBottom) / 2.0);
     }
 
     private double toWorldX(int screenX) {
-        return centerX + (screenX - (mapLeft + mapRight) / 2.0) / scale;
+        return viewport.toWorldX(screenX, (mapLeft + mapRight) / 2.0);
     }
 
     private double toWorldZ(int screenY) {
-        return centerZ + (screenY - (mapTop + mapBottom) / 2.0) / scale;
+        return viewport.toWorldZ(screenY, (mapTop + mapBottom) / 2.0);
     }
 
     private boolean insideMap(int screenX, int screenY) {
@@ -1324,8 +1324,7 @@ public class GuiMissionPlanner extends GuiScreen {
             waypoints.set(dragWaypoint, old.withPosition(Math.round(toWorldX(mouseX)), Math.round(toWorldZ(mouseY))));
             dirty = true;
         } else if (panning) {
-            centerX -= (mouseX - lastMouseX) / scale;
-            centerZ -= (mouseY - lastMouseY) / scale;
+            viewport.pan(mouseX - lastMouseX, mouseY - lastMouseY);
         }
         lastMouseX = mouseX;
         lastMouseY = mouseY;
@@ -1341,11 +1340,7 @@ public class GuiMissionPlanner extends GuiScreen {
     @Override
     public void handleMouseInput() throws IOException {
         super.handleMouseInput();
-        int wheel = Mouse.getEventDWheel();
-        if (wheel != 0) {
-            double factor = wheel > 0 ? 1.25 : 0.8;
-            scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale * factor));
-        }
+        viewport.zoom(Mouse.getEventDWheel());
     }
 
     @Override

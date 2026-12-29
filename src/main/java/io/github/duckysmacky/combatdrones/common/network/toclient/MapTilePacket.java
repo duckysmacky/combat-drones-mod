@@ -2,13 +2,9 @@ package io.github.duckysmacky.combatdrones.common.network.toclient;
 
 
 import io.github.duckysmacky.combatdrones.common.network.toserver.MapTileRequestPacket;
-import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.world.MapColors;
 import io.netty.buffer.ByteBuf;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -89,11 +85,4 @@ public class MapTilePacket implements IMessage {
         }
     }
 
-    public static class Handler implements IMessageHandler<MapTilePacket, IMessage> {
-        @Override
-        public IMessage onMessage(MapTilePacket message, MessageContext context) {
-            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> CombatDrones.proxy.handleClientPacket(message));
-            return null;
-        }
-    }
 }

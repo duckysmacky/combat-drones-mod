@@ -5,10 +5,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.math.Vec3d;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 import javax.annotation.Nullable;
 
@@ -65,17 +62,10 @@ public class GunnerInputPacket implements IMessage {
         buf.writeBoolean(flare);
     }
 
-    public static class Handler implements IMessageHandler<GunnerInputPacket, IMessage> {
-        @Override
-        public IMessage onMessage(GunnerInputPacket message, MessageContext context) {
-            EntityPlayerMP player = context.getServerHandler().player;
-            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> {
-                Entity entity = player.world.getEntityByID(message.unitId);
-                if (entity instanceof EntityAircraft) {
-                    ((EntityAircraft) entity).acceptGunnerInput(player, message.aim, message.target, message.trigger, message.station, message.flare);
-                }
-            });
-            return null;
+    public void handle(EntityPlayerMP player) {
+        Entity entity = player.world.getEntityByID(this.unitId);
+        if (entity instanceof EntityAircraft) {
+            ((EntityAircraft) entity).acceptGunnerInput(player, this.aim, this.target, this.trigger, this.station, this.flare);
         }
     }
 }

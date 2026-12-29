@@ -5,10 +5,7 @@ import io.github.duckysmacky.combatdrones.common.physics.HandFlownFlight;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 /** Client to server, once per tick while flying: stick positions and switches. Pure intent, never state. */
 public class ControlInputPacket implements IMessage {
@@ -62,18 +59,11 @@ public class ControlInputPacket implements IMessage {
         buf.writeBoolean(input.motorsOn);
     }
 
-    public static class Handler implements IMessageHandler<ControlInputPacket, IMessage> {
-        @Override
-        public IMessage onMessage(ControlInputPacket message, MessageContext context) {
-            EntityPlayerMP player = context.getServerHandler().player;
-            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> {
-                Entity entity = player.world.getEntityByID(message.droneId);
-                if (entity instanceof EntityHandFlownDrone) {
-                    // The drone itself rejects senders that aren't its pilot
-                    ((EntityHandFlownDrone) entity).queueInput(player, message.sequence, message.input);
-                }
-            });
-            return null;
+    public void handle(EntityPlayerMP player) {
+        Entity entity = player.world.getEntityByID(this.droneId);
+        if (entity instanceof EntityHandFlownDrone) {
+            // The drone itself rejects senders that aren't its pilot
+            ((EntityHandFlownDrone) entity).queueInput(player, this.sequence, this.input);
         }
     }
 }

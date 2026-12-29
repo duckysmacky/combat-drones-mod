@@ -1,12 +1,8 @@
 package io.github.duckysmacky.combatdrones.common.network.toclient;
 
-import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.util.math.Vec3d;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 /**
  * Server to nearby clients: one gun-mount round, from the muzzle to where it hit (or ran out), for the muzzle flash,
@@ -65,11 +61,4 @@ public class GunFirePacket implements IMessage {
         buf.writeInt(shooter);
     }
 
-    public static class Handler implements IMessageHandler<GunFirePacket, IMessage> {
-        @Override
-        public IMessage onMessage(GunFirePacket message, MessageContext context) {
-            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> CombatDrones.proxy.handleClientPacket(message));
-            return null;
-        }
-    }
 }

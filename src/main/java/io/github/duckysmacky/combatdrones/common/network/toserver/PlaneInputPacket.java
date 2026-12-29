@@ -4,10 +4,7 @@ import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 /**
  * Client to server, once per tick under "Take control": stick, throttle, trigger, stick mode (assisted: the stick
@@ -80,19 +77,12 @@ public class PlaneInputPacket implements IMessage {
         buf.writeBoolean(flare);
     }
 
-    public static class Handler implements IMessageHandler<PlaneInputPacket, IMessage> {
-        @Override
-        public IMessage onMessage(PlaneInputPacket message, MessageContext context) {
-            EntityPlayerMP player = context.getServerHandler().player;
-            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> {
-                Entity entity = player.world.getEntityByID(message.unitId);
-                if (entity instanceof EntityAircraft) {
-                    // The unit itself rejects anyone who isn't its controller
-                    ((EntityAircraft) entity).acceptManualInput(player, message.pitch, message.roll, message.throttle, message.trigger, message.free, message.boost,
-                            message.sight, message.station, message.flare);
-                }
-            });
-            return null;
+    public void handle(EntityPlayerMP player) {
+        Entity entity = player.world.getEntityByID(this.unitId);
+        if (entity instanceof EntityAircraft) {
+            // The unit itself rejects anyone who isn't its controller
+            ((EntityAircraft) entity).acceptManualInput(player, this.pitch, this.roll, this.throttle, this.trigger, this.free, this.boost,
+                    this.sight, this.station, this.flare);
         }
     }
 }

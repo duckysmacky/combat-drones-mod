@@ -1,11 +1,7 @@
 package io.github.duckysmacky.combatdrones.common.network.toclient;
 
-import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.netty.buffer.ByteBuf;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 /**
  * Server to client: a remote session started (the vehicle ridden, whether it's under manual control, whether it's a
@@ -75,11 +71,4 @@ public class RemoteSessionPacket implements IMessage {
         buf.writeDouble(homeZ);
     }
 
-    public static class Handler implements IMessageHandler<RemoteSessionPacket, IMessage> {
-        @Override
-        public IMessage onMessage(RemoteSessionPacket message, MessageContext context) {
-            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> CombatDrones.proxy.handleClientPacket(message));
-            return null;
-        }
-    }
 }

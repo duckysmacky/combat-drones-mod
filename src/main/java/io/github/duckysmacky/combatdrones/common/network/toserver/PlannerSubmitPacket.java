@@ -6,10 +6,7 @@ import io.github.duckysmacky.combatdrones.server.system.PlannerServer;
 import io.github.duckysmacky.combatdrones.common.physics.Route;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
-import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 /**
  * Client to server: a route for a ramp's unit (optionally launching it, or launching and flying it) or for an airborne
@@ -74,12 +71,7 @@ public class PlannerSubmitPacket implements IMessage {
         route = RouteCodec.read(buf);
     }
 
-    public static class Handler implements IMessageHandler<PlannerSubmitPacket, IMessage> {
-        @Override
-        public IMessage onMessage(PlannerSubmitPacket message, MessageContext context) {
-            EntityPlayerMP player = context.getServerHandler().player;
-            FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() -> PlannerServer.submit(player, message));
-            return null;
-        }
+    public void handle(EntityPlayerMP player) {
+        PlannerServer.submit(player, this);
     }
 }

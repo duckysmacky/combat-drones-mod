@@ -2,7 +2,7 @@ package io.github.duckysmacky.combatdrones.client.gui.screen;
 
 
 import io.github.duckysmacky.combatdrones.client.gui.map.PlannerTerrainMap;
-import io.github.duckysmacky.combatdrones.client.gui.map.RadarViewport;
+import io.github.duckysmacky.combatdrones.client.gui.map.MapViewport;
 import io.github.duckysmacky.combatdrones.client.render.model.GeoModels;
 import io.github.duckysmacky.combatdrones.client.gui.hud.Ui;
 import io.github.duckysmacky.combatdrones.client.gui.hud.UiSounds;
@@ -24,7 +24,7 @@ import java.util.Locale;
 public final class GuiDroneRadar extends GuiScreen {
     private static final int ICON_SIZE = 18;
     private final PlannerTerrainMap terrain = new PlannerTerrainMap();
-    private final RadarViewport viewport;
+    private final MapViewport viewport;
     private RadarScanPacket scan;
     private int age;
     private int mapSize;
@@ -35,7 +35,7 @@ public final class GuiDroneRadar extends GuiScreen {
     private int lastMouseY;
 
     public GuiDroneRadar(RadarScanPacket scan) {
-        viewport = new RadarViewport(scan.x, scan.z);
+        viewport = new MapViewport(scan.x, scan.z, 1, 0.25, 16);
         update(scan);
     }
 
