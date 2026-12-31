@@ -707,26 +707,15 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
         return height / 2 - 0.55;
     }
 
-    public static void togglePilot(EntityPlayerMP player) {
+    public static boolean leavePilot(EntityPlayerMP player) {
         if (player.getRidingEntity() instanceof EntityHandFlownDrone) {
             EntityHandFlownDrone drone = (EntityHandFlownDrone) player.getRidingEntity();
             if (drone.pilot == player) {
                 drone.clearPilot(LinkLoss.NONE);
-                return;
+                return true;
             }
         }
-        for (EnumHand hand : EnumHand.values()) {
-            ItemStack stack = player.getHeldItem(hand);
-            UUID link = ItemRemoteController.heldLink(stack, false);
-            if (link != null) {
-                String problem = connect(player, link, ItemRemoteController.advanced(stack));
-                if (problem != null) {
-                    player.sendStatusMessage(new TextComponentTranslation(problem), true);
-                }
-                return;
-            }
-        }
-        player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.need_remote"), true);
+        return false;
     }
 
     @Nullable

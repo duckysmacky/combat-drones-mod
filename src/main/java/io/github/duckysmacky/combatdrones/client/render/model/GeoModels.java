@@ -5,6 +5,7 @@ import io.github.duckysmacky.combatdrones.client.input.LauncherController;
 import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.item.ItemEmpGun;
 import io.github.duckysmacky.combatdrones.common.item.ItemLauncher;
+import io.github.duckysmacky.combatdrones.common.item.ItemRemoteController;
 import io.github.duckysmacky.combatdrones.common.item.ItemRepairTool;
 import io.github.duckysmacky.combatdrones.common.item.ItemStinger;
 import io.github.duckysmacky.combatdrones.common.data.VehicleType;
@@ -406,6 +407,9 @@ public final class GeoModels implements IGeoRenderer<Object> {
             spinProps(name, 0, 0);
             if (stack.getItem() instanceof ItemLauncher) {
                 poseLauncher(name, stack, stack.getItem() instanceof ItemStinger ? "missile" : "cell");
+            }
+            if (stack.getItem() instanceof ItemRemoteController) {
+                show(name, "glow_screen", true);
             }
             if (stack.getItem() instanceof ItemRepairTool) {
                 World world = Minecraft.getMinecraft().world;

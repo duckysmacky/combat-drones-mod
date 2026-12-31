@@ -4,6 +4,7 @@ import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.common.registry.ModItems;
 import io.github.duckysmacky.combatdrones.common.item.ItemVehicle;
 import io.github.duckysmacky.combatdrones.common.item.ItemLauncher;
+import io.github.duckysmacky.combatdrones.common.item.ItemRemoteController;
 import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.ModelBakery;
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
@@ -27,7 +28,7 @@ public final class ClientModels {
         for (Item item : ModItems.ITEMS) {
             if (item instanceof ItemVehicle || item == ModItems.launchRamp || item == ModItems.lightRunway || item == ModItems.heavyRunway || item == ModItems.missilePad
                     || item == ModItems.rocketArtillery || item == ModItems.samLauncher || item == ModItems.empStation || item == ModItems.cargoCrate
-                    || item instanceof ItemLauncher || item == ModItems.repairTool) {
+                    || item instanceof ItemLauncher || item == ModItems.repairTool || item instanceof ItemRemoteController) {
                 item.setTileEntityItemStackRenderer(GeoModels.ItemRenderer.INSTANCE);
             }
             ModelLoader.setCustomModelResourceLocation(item, 0, new ModelResourceLocation(item.getRegistryName(), "inventory"));
@@ -39,7 +40,7 @@ public final class ClientModels {
     }
 
     private static boolean hasIcon(Item item) {
-        return item instanceof ItemLauncher || item == ModItems.repairTool;
+        return item instanceof ItemLauncher || item == ModItems.repairTool || item instanceof ItemRemoteController;
     }
 
     private static ResourceLocation icon(Item item) {

@@ -58,6 +58,27 @@ public class ItemRemoteController extends Item {
         return tag == null ? null : tag.getUniqueId(TAG_LINK);
     }
 
+    public static boolean hasLink(ItemStack stack) {
+        if (stack.getItem() != ModItems.remoteController && !advanced(stack)) {
+            return false;
+        }
+        int limit = advanced(stack) ? SLOTS : 1;
+        for (int slot = 1; slot <= limit; slot++) {
+            if (slotTag(stack, slot) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Nullable
+    public static EnumHand linkedHand(ItemStack main, ItemStack off) {
+        if (hasLink(main)) {
+            return EnumHand.MAIN_HAND;
+        }
+        return hasLink(off) ? EnumHand.OFF_HAND : null;
+    }
+
     public static boolean select(ItemStack stack, int slot) {
         if (!advanced(stack) || slotTag(stack, slot) == null) {
             return false;
@@ -207,9 +228,9 @@ public class ItemRemoteController extends Item {
     @Override
     public ActionResult<ItemStack> onItemRightClick(World world, EntityPlayer player, EnumHand hand) {
         ItemStack stack = player.getHeldItem(hand);
-        if (advanced(stack) && !player.isSneaking()) {
+        if (!player.isSneaking() && (advanced(stack) || heldLink(stack, true) != null)) {
             if (!world.isRemote) {
-                RemoteSessions.connectAdvanced((EntityPlayerMP) player, stack);
+                RemoteSessions.connectHeld((EntityPlayerMP) player, stack, false);
             }
             return new ActionResult<>(EnumActionResult.SUCCESS, stack);
         }
@@ -218,17 +239,6 @@ public class ItemRemoteController extends Item {
                 selectNext(stack, selected(stack));
                 player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.remote.selected",
                         new TextComponentTranslation(slotTag(stack, selected(stack)).getString(TAG_NAME)), selected(stack)), true);
-            }
-            return new ActionResult<>(EnumActionResult.SUCCESS, stack);
-        }
-
-        UUID linked = heldLink(stack, true);
-        if (linked != null && !player.isSneaking()) {
-            if (!world.isRemote) {
-                String problem = RemoteSessions.startLinked((EntityPlayerMP) player, linked);
-                if (problem != null) {
-                    player.sendStatusMessage(new TextComponentTranslation(problem), true);
-                }
             }
             return new ActionResult<>(EnumActionResult.SUCCESS, stack);
         }

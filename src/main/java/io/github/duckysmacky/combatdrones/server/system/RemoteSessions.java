@@ -246,6 +246,47 @@ public final class RemoteSessions {
         connectSlot(player, stack, ItemRemoteController.selected(stack), true);
     }
 
+    /** Connects using {@code stack}: advanced uses its selected slot with fallback, normal handles aircraft and optional drones. */
+    public static boolean connectHeld(EntityPlayerMP player, ItemStack stack, boolean allowDrone) {
+        if (ItemRemoteController.advanced(stack)) {
+            connectAdvanced(player, stack);
+            return true;
+        }
+        UUID aircraft = ItemRemoteController.heldLink(stack, true);
+        if (aircraft != null) {
+            String problem = startLinked(player, aircraft);
+            if (problem != null) {
+                player.sendStatusMessage(new TextComponentTranslation(problem), true);
+            }
+            return true;
+        }
+        if (allowDrone) {
+            UUID drone = ItemRemoteController.heldLink(stack, false);
+            if (drone != null) {
+                String problem = EntityHandFlownDrone.connect(player, drone, false);
+                if (problem != null) {
+                    player.sendStatusMessage(new TextComponentTranslation(problem), true);
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static void togglePilot(EntityPlayerMP player) {
+        if (isRemote(player) && !isDroneSession(player)) {
+            end(player, null);
+            return;
+        }
+        if (EntityHandFlownDrone.leavePilot(player)) {
+            return;
+        }
+        EnumHand hand = ItemRemoteController.linkedHand(player.getHeldItemMainhand(), player.getHeldItemOffhand());
+        if (hand == null || !connectHeld(player, player.getHeldItem(hand), true)) {
+            player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.need_remote"), true);
+        }
+    }
+
     public static void switchSlot(EntityPlayerMP player, int slot) {
         Session session = SESSIONS.get(player.getUniqueID());
         if (session == null || session.source != Source.ADVANCED || slot < 1 || slot > ItemRemoteController.SLOTS) {

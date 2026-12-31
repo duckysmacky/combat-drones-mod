@@ -7,6 +7,7 @@ import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.EnumHand;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -163,6 +164,58 @@ class RemoteControllerTest {
             ModItems.remoteController = oldRemote;
             ModItems.missionPlanner = oldPlanner;
             ModItems.fpvGoggles = oldGoggles;
+        }
+    }
+
+    @Test
+    void linkedHandFindsFirstLinkedControllerAcrossBothHands() {
+        Bootstrap.register();
+        Item oldAdvanced = ModItems.advancedRemoteController;
+        Item oldRemote = ModItems.remoteController;
+        Item oldPlanner = ModItems.missionPlanner;
+        try {
+            ModItems.advancedRemoteController = Items.BLAZE_ROD;
+            ModItems.remoteController = Items.STICK;
+            ModItems.missionPlanner = Items.MAP;
+
+            ItemStack empty = ItemStack.EMPTY;
+            ItemStack planner = new ItemStack(ModItems.missionPlanner);
+            ItemStack unlinked = new ItemStack(ModItems.remoteController);
+            ItemStack emptyAdvanced = new ItemStack(ModItems.advancedRemoteController);
+
+            ItemStack droneRemote = new ItemStack(ModItems.remoteController);
+            ItemRemoteController.link(droneRemote, UUID.randomUUID(), "drone.name", false);
+            ItemStack planeRemote = new ItemStack(ModItems.remoteController);
+            ItemRemoteController.link(planeRemote, UUID.randomUUID(), "plane.name", true);
+
+            // Advanced controller with slot 1 empty (selected) and slot 2 occupied.
+            ItemStack fallbackAdvanced = new ItemStack(ModItems.advancedRemoteController);
+            ItemRemoteController.link(fallbackAdvanced, UUID.randomUUID(), "slot1", false);
+            ItemRemoteController.link(fallbackAdvanced, UUID.randomUUID(), "slot2", true);
+            ItemRemoteController.remove(fallbackAdvanced, 1);
+            fallbackAdvanced.getTagCompound().setInteger("SelectedSlot", 1);
+
+            assertFalse(ItemRemoteController.hasLink(empty));
+            assertFalse(ItemRemoteController.hasLink(planner));
+            assertFalse(ItemRemoteController.hasLink(unlinked));
+            assertFalse(ItemRemoteController.hasLink(emptyAdvanced));
+            assertTrue(ItemRemoteController.hasLink(droneRemote));
+            assertTrue(ItemRemoteController.hasLink(planeRemote));
+            assertTrue(ItemRemoteController.hasLink(fallbackAdvanced));
+
+            assertNull(ItemRemoteController.linkedHand(empty, empty));
+            assertNull(ItemRemoteController.linkedHand(planner, empty));
+            assertNull(ItemRemoteController.linkedHand(unlinked, emptyAdvanced));
+            assertEquals(EnumHand.OFF_HAND, ItemRemoteController.linkedHand(planner, planeRemote));
+            assertEquals(EnumHand.OFF_HAND, ItemRemoteController.linkedHand(planner, droneRemote));
+            assertEquals(EnumHand.OFF_HAND, ItemRemoteController.linkedHand(emptyAdvanced, planeRemote));
+            assertEquals(EnumHand.OFF_HAND, ItemRemoteController.linkedHand(unlinked, fallbackAdvanced));
+            assertEquals(EnumHand.MAIN_HAND, ItemRemoteController.linkedHand(planeRemote, droneRemote));
+            assertEquals(EnumHand.MAIN_HAND, ItemRemoteController.linkedHand(fallbackAdvanced, planeRemote));
+        } finally {
+            ModItems.advancedRemoteController = oldAdvanced;
+            ModItems.remoteController = oldRemote;
+            ModItems.missionPlanner = oldPlanner;
         }
     }
 }
