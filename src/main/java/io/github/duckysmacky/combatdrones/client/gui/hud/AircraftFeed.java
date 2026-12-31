@@ -57,7 +57,7 @@ public final class AircraftFeed {
         double heading = MathHelper.positiveModulo(unit.rotationYaw + 180, 360);
         double fuel = unit.getFuelFraction();
         float health = unit.getHealthFraction();
-        int fuelColor = fuel < Widgets.LOW ? Ui.DANGER : Ui.TEXT;
+        int fuelColor = !unit.isParked() && fuel < Widgets.LOW ? Ui.DANGER : Ui.TEXT;
         int healthColor = health < 0.5F ? Ui.DANGER : Ui.TEXT;
         String fuelText = I18n.format("hud.combat_drones.percent", Ui.percent(fuel));
         String healthText = I18n.format("hud.combat_drones.percent", Ui.percent(health));
@@ -105,6 +105,9 @@ public final class AircraftFeed {
                     centerX, bottom + 16 + Ui.LINE, Ui.alpha(Ui.HUD_GREEN, 0.7F));
         }
         Widgets.lock(centerX, centerY);
+        if (unit.isParked()) {
+            return;
+        }
         if (fuel <= 0) {
             Ui.textCentered(I18n.format("hud.combat_drones.warning.fuel_empty"), warningX, warningY, Ui.DANGER);
         } else if (fuel < Widgets.LOW) {

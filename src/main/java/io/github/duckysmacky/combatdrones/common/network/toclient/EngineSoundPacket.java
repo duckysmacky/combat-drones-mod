@@ -5,6 +5,7 @@ import net.minecraftforge.fml.common.network.ByteBufUtils;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -46,6 +47,11 @@ public class EngineSoundPacket implements IMessage {
 
     public EngineSoundPacket(List<Entry> entries) {
         this.entries = entries;
+    }
+
+    /** An empty type ID stops a distant voice immediately, before its next position update. */
+    public static EngineSoundPacket stop(int entityId) {
+        return new EngineSoundPacket(Collections.singletonList(new Entry(entityId, "", 0, 0, 0, 0, 0, 0, false)));
     }
 
     public List<Entry> getEntries() {

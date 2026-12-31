@@ -1,10 +1,12 @@
 package io.github.duckysmacky.combatdrones.client.render.entity;
 
 
+import io.github.duckysmacky.combatdrones.client.input.RemoteController;
 import io.github.duckysmacky.combatdrones.client.render.model.GeoModels;
 import io.github.duckysmacky.combatdrones.common.util.Feedback;
 import io.github.duckysmacky.combatdrones.common.entity.station.EntityLaunchRamp;
 import io.github.duckysmacky.combatdrones.common.entity.station.EntityRunway;
+import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
 import io.github.duckysmacky.combatdrones.common.physics.RunwayOps;
 import io.github.duckysmacky.combatdrones.common.data.VehicleType;
 import net.minecraft.client.renderer.GlStateManager;
@@ -94,7 +96,7 @@ public class RenderLaunchRamp extends Render<EntityLaunchRamp> {
         GeoModels.show(kind.getName(), "glow_screen", powered);
         GeoModels.show(kind.getName(), "glow_ready", powered && unit != null);
         GeoModels.render(kind.getName(), 1.0F, 1.0F, 1.0F);
-        if (unit == null) {
+        if (unit == null || isViewedFrom(runway)) {
             return;
         }
         double length = kind.getLengthBlocks();
@@ -104,6 +106,12 @@ public class RenderLaunchRamp extends Render<EntityLaunchRamp> {
         double along = (length - 1) + (seat - (length - 1)) * eased;
         GlStateManager.translate(0, EntityRunway.DECK_HEIGHT - GeoModels.bounds(GeoModels.nameFor(unit))[1], -length / 2 + along);
         RenderAircraft.renderStill(unit);
+    }
+
+    /** The local player looks out of the plane parked here, so drawing it would put the camera inside its fuselage. */
+    private static boolean isViewedFrom(EntityRunway runway) {
+        EntityAircraft viewed = RemoteController.getUnit();
+        return viewed != null && viewed.isParked() && viewed.getDistance(runway) < runway.getKind().getLengthBlocks();
     }
 
     /** Ticks a landed plane takes to taxi back from the far end to its seat. */

@@ -149,7 +149,7 @@ public final class ModeController {
             }
         } else {
             double restored = state.restoreSpeed(type.getMaxSpeed());
-            if (restored > 0) {
+            if (restored > 0 && host.hasPower()) {
                 flight.speed = restored;
             }
             holdHeading = flight.heading;

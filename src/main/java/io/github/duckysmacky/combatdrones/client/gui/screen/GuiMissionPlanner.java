@@ -63,7 +63,7 @@ import java.util.Map;
 
 /**
  * Mission Planner: an abstract grid map (north up, one grid square per chunk) of the player's units: grounded on
- * linked ramps (plan, save with Apply, Launch or Launch &amp; Fly) and in flight (watch, re-route, View or Take control).
+ * linked ramps (plan, save with Apply, Launch or Take control) and in flight (watch, re-route, View or Take control).
  * The client only proposes; the server validates every route.
  *
  * <p>Map controls (like the reference mod): left-drag pans, or moves a waypoint when grabbed on one; right-click opens
@@ -191,9 +191,8 @@ public class GuiMissionPlanner extends GuiScreen {
         selectUnit(Math.max(0, index));
     }
 
-    /** Entity ID of the last selected unit if it was in flight, else -1. */
     static int lastUnitEntityId() {
-        return lastSelected == null ? -1 : lastSelected.entityId;
+        return lastSelected == null ? -1 : unitId(lastSelected);
     }
 
     /** Shift+right-click with the planner: take control of the last selected unit, else the first flyable one. */
@@ -319,7 +318,7 @@ public class GuiMissionPlanner extends GuiScreen {
         String apply = I18n.format("gui.combat_drones.planner.apply");
         addButton(new UiButton(BUTTON_SEND, x, y, fit(apply), 20, apply));
         x += fit(apply) + 4;
-        // Same slot, swapped by refreshButtons: Launch / Launch & Fly for a grounded unit, View / Take control /
+        // Same slot, swapped by refreshButtons: Launch / Take control for a parked plane, View / Take control /
         // Return to runway in flight
         String launch = I18n.format("gui.combat_drones.planner.launch");
         String launchFly = I18n.format("gui.combat_drones.planner.launch_fly");
@@ -391,10 +390,12 @@ public class GuiMissionPlanner extends GuiScreen {
         boolean fueled = grounded && unit.fuelFraction >= view.minLaunchFuel;
         launchButton.visible = grounded;
         launchButton.enabled = fueled && (!waypoints.isEmpty() || terminal == Route.TerminalAction.RETURN);
-        // Hand-flown straight off the ramp/runway: stick planes and dual-mode aircraft (which start in Flight mode)
+        boolean plane = type != null && type.getCategory() == VehicleType.Category.PLANE;
         launchFlyButton.visible = grounded && type != null
                 && (type.getControl() == VehicleType.Control.STICK || type.hasDualModes());
-        launchFlyButton.enabled = fueled && !inSession;
+        launchFlyButton.displayString = I18n.format(plane ? "gui.combat_drones.planner.take_control" : "gui.combat_drones.planner.launch_fly");
+        launchFlyButton.width = fit(launchFlyButton.displayString);
+        launchFlyButton.enabled = (plane || fueled) && !inSession;
         returnButton.visible = !grounded && unit != null && unit.allowedTerminals.contains(Route.TerminalAction.RETURN);
         returnButton.enabled = returnButton.visible && !unit.recalling && landingRunway(unit) != null
                 && !(inSession && RemoteController.isControl());

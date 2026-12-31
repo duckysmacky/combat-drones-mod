@@ -37,6 +37,7 @@ public class EntityRunway extends EntityLaunchRamp {
 
     /** Client: {@code ticksExisted} when a plane last landed on it, for the taxi back. */
     public int dockedAt = -1000;
+    private EntityAircraft parked;
 
     public EntityRunway(World world) {
         super(world);
@@ -83,10 +84,35 @@ public class EntityRunway extends EntityLaunchRamp {
                 rotationYaw, kind.getLengthBlocks(), kind.getWidthBlocks());
     }
 
-    /** Server: the plane rolls out from the tail and takes off; returns it, or null if empty. */
+    public boolean isParking(EntityAircraft unit) {
+        return !isDead && parked == unit && isLoaded() && world.getEntityByID(getEntityId()) == this;
+    }
+
+    public void releasePilot(EntityAircraft unit) {
+        if (parked == unit) {
+            parked = null;
+        }
+    }
+
     @Nullable
-    @Override
-    public EntityAircraft launch() {
+    public EntityAircraft park() {
+        if (parked != null && !parked.isDead) {
+            return null;
+        }
+        EntityAircraft unit = createPlane();
+        if (unit == null) {
+            return null;
+        }
+        unit.parkOn(this);
+        if (!world.spawnEntity(unit)) {
+            return null;
+        }
+        parked = unit;
+        return unit;
+    }
+
+    @Nullable
+    private EntityAircraft createPlane() {
         VehicleType type = getUnitType();
         if (type == null) {
             return null;
@@ -95,11 +121,29 @@ public class EntityRunway extends EntityLaunchRamp {
         double seat = RunwayOps.seat(runway);
         double x = runway.pointX(seat, 0);
         double z = runway.pointZ(seat, 0);
-        EntityAircraft unit = new EntityAircraft(world, type, owner, getRoute(), getFuel(), getLoadout(), getUnitHealth(), x, runway.y, z, rotationYaw);
-        unit.startTakeoff(runway);
-        world.spawnEntity(unit);
+        return new EntityAircraft(world, type, owner, getRoute(), getFuel(), getLoadout(), getUnitHealth(), x, runway.y, z, rotationYaw);
+    }
+
+    @Nullable
+    @Override
+    public EntityAircraft launch() {
+        boolean spawn = parked == null || parked.isDead;
+        EntityAircraft unit = spawn ? createPlane() : parked;
+        if (unit == null) {
+            return null;
+        }
+        unit.startTakeoff(geometry());
+        if (spawn && !world.spawnEntity(unit)) {
+            return null;
+        }
         clearUnit();
         return unit;
+    }
+
+    @Override
+    public void clearUnit() {
+        parked = null;
+        super.clearUnit();
     }
 
     /** Takes {@code type} from {@code unitOwner}: free, theirs, and the right size. */

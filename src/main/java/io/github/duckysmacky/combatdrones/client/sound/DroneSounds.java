@@ -51,6 +51,12 @@ public final class DroneSounds {
     public static void onFarEngines(EngineSoundPacket packet) {
         for (EngineSoundPacket.Entry entry : packet.getEntries()) {
             FarEngineSound known = FAR_ENGINES.get(entry.entityId);
+            if (entry.typeId.isEmpty()) {
+                if (known != null) {
+                    known.stop();
+                }
+                continue;
+            }
             if (known != null && !known.isDone()) {
                 known.refresh(entry);
                 continue;

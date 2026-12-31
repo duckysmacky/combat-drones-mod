@@ -2,6 +2,7 @@ package io.github.duckysmacky.combatdrones.server.system;
 
 
 import io.github.duckysmacky.combatdrones.common.entity.base.LockOnCarrier;
+import io.github.duckysmacky.combatdrones.common.entity.station.EntityRunway;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityCruiseMissile;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityHandFlownDrone;
@@ -155,6 +156,26 @@ public final class RemoteSessions {
         VEHICLE_HITS.clear();
     }
 
+    /** Take control on the runway, leaving launch checks until the pilot presses the motors key. */
+    @Nullable
+    public static String startParked(EntityPlayerMP player, EntityRunway runway) {
+        if (!PlannerServer.isFlyable(player, runway)) {
+            return "message.combat_drones.planner.unit_gone";
+        }
+        if (!isHoldingPlanner(player)) {
+            return "message.combat_drones.remote.need_planner";
+        }
+        EntityAircraft unit = runway.park();
+        if (unit == null) {
+            return "message.combat_drones.planner.blocked";
+        }
+        String problem = start(player, unit, true);
+        if (problem != null) {
+            unit.setDead();
+        }
+        return problem;
+    }
+
     /**
      * Starts viewing (or, with {@code control}, flying) {@code unit}. Returns why it can't, as a translation key, or
      * null on success. Ownership and the held planner are checked here; the caller only finds the unit.
@@ -188,6 +209,7 @@ public final class RemoteSessions {
                 abandonLockOn(current);
                 current.player.dismountRidingEntity();
                 SESSIONS.remove(player.getUniqueID());
+                endControl(current);
                 mount(new Session(player, unit, false, control, current.body, current.wasInvisible, current.wasBurning));
                 return null;
             }
@@ -304,6 +326,7 @@ public final class RemoteSessions {
             player.connection.sendPacket(passengers);
             player.getServerWorld().getEntityTracker().sendToTracking(session.vehicle, passengers);
         }
+        endControl(session);
         returnHome(player);
         clearRiderHazards(session);
         player.setInvisible(session.wasInvisible);
@@ -320,6 +343,12 @@ public final class RemoteSessions {
         ModNetwork.CHANNEL.sendTo(new RemoteSessionPacket(-1, false, false, 0, 0, 0), player);
         if (message != null) {
             player.sendStatusMessage(new TextComponentTranslation(message), true);
+        }
+    }
+
+    private static void endControl(Session session) {
+        if (session.control && session.vehicle instanceof EntityAircraft && !session.vehicle.isDead) {
+            ((EntityAircraft) session.vehicle).endControl();
         }
     }
 

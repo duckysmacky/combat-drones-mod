@@ -1,6 +1,7 @@
 package io.github.duckysmacky.combatdrones.common.entity.station;
 
 import io.github.duckysmacky.combatdrones.common.config.AmmunitionConfig;
+import io.github.duckysmacky.combatdrones.common.config.GeneralConfig;
 import io.github.duckysmacky.combatdrones.common.config.StationsConfig;
 
 import io.github.duckysmacky.combatdrones.common.entity.base.EmpTarget;
@@ -574,6 +575,26 @@ public class EntityLaunchRamp extends LaunchStationEntity implements ChunkAnchor
         route = unitRoute;
     }
 
+    @Nullable
+    public String launchProblem(EntityPlayer player) {
+        if (isDead || !isLoaded() || getUnitHealth() <= 0) {
+            return "message.combat_drones.planner.unit_gone";
+        }
+        if (!isOwnedBy(player)) {
+            return "message.combat_drones.ramp.not_owner";
+        }
+        if (!isLinked()) {
+            return "message.combat_drones.ramp.not_linked";
+        }
+        if (isEmpDisabled()) {
+            return getKind().isRunway() ? "message.combat_drones.runway.emp_disabled" : "message.combat_drones.ramp.emp_disabled";
+        }
+        if (fuel <= 0 || getFuelFraction() < GeneralConfig.minLaunchFuel) {
+            return "message.combat_drones.planner.low_fuel";
+        }
+        return null;
+    }
+
     /** Server: launches the unit from the end of the rail along the ramp's heading; returns it, or null if empty. */
     @Nullable
     public EntityAircraft launch() {
@@ -587,7 +608,9 @@ public class EntityLaunchRamp extends LaunchStationEntity implements ChunkAnchor
         double z = posZ + Math.cos(radians) * RAIL_END * scale;
         double y = posY + LAUNCH_HEIGHT * scale + LAUNCH_CLEARANCE;
         EntityAircraft unit = new EntityAircraft(world, type, owner, route, fuel, loadout, getUnitHealth(), x, y, z, rotationYaw);
-        world.spawnEntity(unit);
+        if (!world.spawnEntity(unit)) {
+            return null;
+        }
         world.playSound(null, posX, posY, posZ, ModSounds.UNIT_LAUNCH, SoundCategory.NEUTRAL, 3.0F, 1.0F);
         EffectPacket.launch(world, new Vec3d(posX, posY, posZ), Vec3d.fromPitchYaw(0, rotationYaw));
         clearUnit();

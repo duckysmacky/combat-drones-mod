@@ -2,6 +2,7 @@ package io.github.duckysmacky.combatdrones.common.network.toserver;
 
 
 import io.github.duckysmacky.combatdrones.server.system.PlannerServer;
+import io.github.duckysmacky.combatdrones.common.entity.station.EntityRunway;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
 import io.github.duckysmacky.combatdrones.server.system.RemoteSessions;
 import io.netty.buffer.ByteBuf;
@@ -11,7 +12,7 @@ import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 
 /**
- * Client to server: view a unit in flight, or take manual control of it (Mission Planner buttons, or Shift+right-click
+ * Client to server: view a unit in flight, or take control of a unit or parked plane (Mission Planner buttons, or Shift+right-click
  * with the planner, which falls back to the first flyable unit when the requested one can't be flown).
  */
 public class RemoteRequestPacket implements IMessage {
@@ -54,9 +55,12 @@ public class RemoteRequestPacket implements IMessage {
         if (this.fallback && !PlannerServer.isFlyable(player, entity)) {
             entity = PlannerServer.firstFlyable(player);
         }
-        String problem = entity instanceof EntityAircraft
-                ? RemoteSessions.start(player, (EntityAircraft) entity, this.control)
-                : "this.combat_drones.planner.unit_gone";
+        String problem = "message.combat_drones.planner.unit_gone";
+        if (entity instanceof EntityAircraft && !((EntityAircraft) entity).isParked()) {
+            problem = RemoteSessions.start(player, (EntityAircraft) entity, this.control);
+        } else if (control && entity instanceof EntityRunway) {
+            problem = RemoteSessions.startParked(player, (EntityRunway) entity);
+        }
         if (problem != null) {
             player.sendStatusMessage(new TextComponentTranslation(problem), true);
         }

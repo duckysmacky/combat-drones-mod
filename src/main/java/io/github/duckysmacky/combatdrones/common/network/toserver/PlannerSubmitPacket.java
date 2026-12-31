@@ -17,7 +17,7 @@ public class PlannerSubmitPacket implements IMessage {
     public int unitId = -1;
     public Route route;
     public boolean launch;
-    /** With launch: take manual control the moment it leaves the ramp. */
+    /** With launch: take control on the runway or launch and fly a stick munition. */
     public boolean fly;
     /** "Return to runway" for an airborne unit: no route, it sets its own aside and lands. */
     public boolean recall;

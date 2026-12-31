@@ -39,6 +39,7 @@ import io.github.duckysmacky.combatdrones.common.network.toclient.GunFirePacket;
 import io.github.duckysmacky.combatdrones.common.network.toclient.EffectPacket;
 import io.github.duckysmacky.combatdrones.common.network.toclient.LockWarningPacket;
 import io.github.duckysmacky.combatdrones.common.network.ModNetwork;
+import io.github.duckysmacky.combatdrones.common.network.toclient.EngineSoundPacket;
 import io.github.duckysmacky.combatdrones.server.system.PlannerServer;
 import io.github.duckysmacky.combatdrones.common.network.RouteCodec;
 import io.github.duckysmacky.combatdrones.common.rules.AirSeeker;
@@ -88,9 +89,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * A ramp-launched fixed-wing unit in flight: loitering munition, gunship plane or recon UAV, depending on its
- * {@link VehicleType}. Flies its {@link Route} on autopilot until fuel runs out; before launch the unit lives inside
- * the Launch Ramp's tile entity instead.
+ * A fixed-wing unit in flight or under remote control on its runway. While parked, the runway owns the plane
+ * and its contents, and this entity provides the pilot's camera.
  */
 public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     /** Blocks the autopilot keeps above the terrain it's about to fly over. */
@@ -113,6 +113,23 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     private static final double POSITION_CORRECTION = 0.3;
     private static final double SNAP_DISTANCE = 8.0;
 
+    enum Power {
+        PARKED, ON, OFF;
+
+        Power toggle(double fuel) {
+            if (fuel <= 0) {
+                return this;
+            }
+            return this == ON ? OFF : ON;
+        }
+
+        static Power read(NBTTagCompound tag) {
+            return tag.getBoolean("EngineOff") ? OFF : ON;
+        }
+    }
+
+    private static final Power[] POWERS = Power.values();
+    private static final DataParameter<Integer> POWER = EntityDataManager.createKey(EntityAircraft.class, DataSerializers.VARINT);
     private static final DataParameter<Float> BANK = EntityDataManager.createKey(EntityAircraft.class, DataSerializers.FLOAT);
     private static final DataParameter<Float> FUEL_FRACTION = EntityDataManager.createKey(EntityAircraft.class, DataSerializers.FLOAT);
     // Exact flight state for clients: vanilla sends rotations as bytes (1.4° steps), which made the camera judder
@@ -169,6 +186,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     private final AirSeekerComponent seeker = new AirSeekerComponent(this, SEEKER_TARGET, SEEKER_PROGRESS);
     private final WeaponSystem weapons = new WeaponSystem(this, COOLDOWN_READY_TICK, COOLDOWN_LENGTH);
     public double fuel;
+    private EntityRunway parkedOn;
     protected float health;
     // Manual control ("Take control"): the controller's latest input, and when it arrived
     private double manualPitch;
@@ -244,10 +262,94 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         syncPresentation();
     }
 
-    /** Server, before spawning: start on {@code runway}'s deck, standing, and roll out from there. */
+    public void parkOn(EntityRunway runway) {
+        parkedOn = runway;
+        nav.homeRunway = runway.geometry();
+        flight.speed = 0;
+        flight.pitch = 0;
+        setPower(Power.PARKED);
+        syncPresentation();
+    }
+
     public void startTakeoff(Route.Runway runway) {
+        if (isParked()) {
+            syncParkedPlane();
+            parkedOn = null;
+        }
+        setPower(Power.ON);
         nav.startTakeoff(runway, flight);
         syncPresentation();
+    }
+
+    private Power power() {
+        return POWERS[dataManager.get(POWER)];
+    }
+
+    private void setPower(Power power) {
+        dataManager.set(POWER, power.ordinal());
+        if (power != Power.ON) {
+            setBoosting(false);
+        }
+    }
+
+    public boolean isParked() {
+        return power() == Power.PARKED;
+    }
+
+    @Override
+    public boolean isOffGround() {
+        return !isParked();
+    }
+
+    @Override
+    public boolean writeToNBTOptional(NBTTagCompound compound) {
+        return !isParked() && super.writeToNBTOptional(compound);
+    }
+
+    public void endControl() {
+        if (isParked()) {
+            if (parkedOn.isParking(this)) {
+                setDead();
+            }
+        } else if (power() == Power.OFF && fuel > 0) {
+            setPower(Power.ON);
+        }
+    }
+
+    public void toggleEngine(EntityPlayerMP sender) {
+        VehicleType type = getVehicleType();
+        if (type == null || type.getCategory() != VehicleType.Category.PLANE || RemoteSessions.controllerOf(this) != sender
+                || sender.getRidingEntity() != this || !RemoteSessions.isHoldingPlanner(sender)) {
+            return;
+        }
+        String message;
+        if (isDead || getHealthFraction() <= 0) {
+            message = "message.combat_drones.planner.unit_gone";
+        } else if (isDisabled()) {
+            message = disabledMessage();
+        } else if (isParked()) {
+            message = parkedOn.isParking(this) ? parkedOn.launchProblem(sender) : "message.combat_drones.planner.unit_gone";
+            if (message == null) {
+                message = parkedOn.launch() == this ? "message.combat_drones.planner.launched" : "message.combat_drones.planner.blocked";
+            }
+        } else {
+            message = switchEngine();
+        }
+        sender.sendStatusMessage(new TextComponentTranslation(message), true);
+    }
+
+    private String switchEngine() {
+        Power current = power();
+        Power next = current.toggle(fuel);
+        if (next == current) {
+            return "message.combat_drones.engine.no_fuel";
+        }
+        setPower(next);
+        if (next == Power.OFF) {
+            ModNetwork.CHANNEL.sendToDimension(EngineSoundPacket.stop(getEntityId()), dimension);
+            return "message.combat_drones.engine.off";
+        }
+        return "message.combat_drones.engine.on";
     }
 
     public double velocityX() { return flight.velocity.x; }
@@ -265,6 +367,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     @Override
     protected void entityInit() {
         super.entityInit();
+        dataManager.register(POWER, Power.ON.ordinal());
         dataManager.register(BANK, 0.0F);
         dataManager.register(FUEL_FRACTION, 1.0F);
         LOCK_KEYS.register(dataManager);
@@ -387,7 +490,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     }
 
     public void requestModeToggle(EntityPlayerMP sender, boolean fromPlanner) {
-        modes.requestToggle(sender, fromPlanner, flight, isDisabled() || nav.takingOff || nav.rollingOutOn != null);
+        modes.requestToggle(sender, fromPlanner, flight, isParked() || isDisabled() || nav.takingOff || nav.rollingOutOn != null);
     }
 
     public void setLoadout(Loadout loadout) {
@@ -428,7 +531,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
 
     @Override
     public float repairableHealth() {
-        return isDead || isShotDown() ? -1 : getHealthFraction();
+        return isDead || isParked() || isShotDown() ? -1 : getHealthFraction();
     }
 
     @Override
@@ -480,11 +583,33 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         serverUpdate(type);
     }
 
+    private void syncParkedPlane() {
+        fuel = parkedOn.getFuel();
+        setHealth(parkedOn.getUnitHealth() * parkedOn.getUnitType().getMaxHP());
+        setLoadout(parkedOn.getLoadout());
+        nav.route = parkedOn.getRoute();
+        syncPresentation();
+    }
+
     /** Server tick of a unit with a known type: route autopilot or manual flight, fuel, movement and collisions. */
     protected void serverUpdate(VehicleType type) {
+        if (isParked()) {
+            if (!parkedOn.isParking(this) || RemoteSessions.controllerOf(this) == null) {
+                setDead();
+                return;
+            }
+            syncParkedPlane();
+            return;
+        }
+        // A saved flight can resume without a live pilot session.
+        if (power() == Power.OFF && RemoteSessions.controllerOf(this) == null) {
+            endControl();
+        }
         if (nav.takingOff && !isDisabled()) {
             flareRequester = null;
-            nav.takeoffRoll(type, flight);
+            if (power() == Power.ON) {
+                nav.takeoffRoll(type, flight);
+            }
             syncPresentation();
             anchor.hold(posX + flight.velocity.x * 20, posZ + flight.velocity.z * 20);
             return;
@@ -539,26 +664,26 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         nav.landingApproach = false;
         Vec3d strikePoint = null;
         if (controls == null && designatedTarget != null) {
-            controls = RouteAutopilot.pursue(flight, designatedTarget.x, designatedTarget.y, designatedTarget.z, terrainFloor(), params, fuel > 0);
+            controls = RouteAutopilot.pursue(flight, designatedTarget.x, designatedTarget.y, designatedTarget.z, terrainFloor(), params, hasPower());
             strikePoint = designatedTarget;
         }
         if (controls != null) {
             weapons.resetBombRun();
         } else if (weapons.isBombRunActive()) {
-            controls = weapons.flyBombRun(type, flight, params, nav.launchY, terrainFloor(), fuel > 0);
+            controls = weapons.flyBombRun(type, flight, params, nav.launchY, terrainFloor(), hasPower());
         }
         if (nav.climbingOut && nav.homeRunway != null) {
             double climbOutY = nav.homeRunway.y + StationsConfig.runwayClimbOutHeight;
             nav.climbingOut = posY < climbOutY;
             if (controls == null && nav.climbingOut) {
-                controls = RouteAutopilot.holdCourse(flight, nav.homeRunway.heading, climbOutY + 2, Route.Speed.FAST.fraction, params, fuel > 0);
+                controls = RouteAutopilot.holdCourse(flight, nav.homeRunway.heading, climbOutY + 2, Route.Speed.FAST.fraction, params, hasPower());
             }
         }
         if (controls == null) {
             if (type.hasDualModes() && isModeSwitching() && (!isSecondaryMode() || type.getFocus().holdsCourse())) {
                 double restored = modes.restoreSpeed(type.getMaxSpeed());
                 double holdSpeed = restored > 0 ? Math.min(1.0, restored / type.getMaxSpeed()) : Route.Speed.FAST.fraction;
-                controls = RouteAutopilot.holdCourse(flight, modes.getHoldHeading(), Math.max(modes.getHoldAltitude(), terrainFloor()), holdSpeed, params, fuel > 0);
+                controls = RouteAutopilot.holdCourse(flight, modes.getHoldHeading(), Math.max(modes.getHoldAltitude(), terrainFloor()), holdSpeed, params, hasPower());
             } else {
                 double fixedSpeedFraction = 0;
                 if (isSecondaryMode() && type.getFocus() != null && type.getFocus().orbitsAutopilot()) {
@@ -646,12 +771,12 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     /** Boost: a remotely controlled munition, afterburner jet, or Stealth Bomber in Flight mode while Space is held. */
     private boolean isBoosting(VehicleType type) {
         boolean canBoost = type.hasBoost() && (type.getFocus() != VehicleType.Focus.DROP || (!isSecondaryMode() && !isModeSwitching()));
-        return manualBoost && canBoost && fuel > 0 && RemoteSessions.controllerOf(this) != null
+        return manualBoost && canBoost && hasPower() && RemoteSessions.controllerOf(this) != null
                 && world.getTotalWorldTime() - manualInputTick <= STALE_INPUT_TICKS;
     }
 
     public boolean isBoosting() {
-        return dataManager.get(BOOSTING);
+        return dataManager.get(BOOSTING) && isEngineRunning();
     }
 
     protected void setBoosting(boolean boosting) {
@@ -763,12 +888,12 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
             }
             // A/D at the bombsight turn the held heading (roll input: positive = right, heading grows clockwise)
             sightHeading = MathHelper.wrapDegrees(sightHeading + manualRoll * SIGHT_STEER_DEG_PER_TICK);
-            return RouteAutopilot.holdHeading(flight, sightHeading, Math.max(sightAltitude, terrainFloor()), manualThrottle, fuel > 0);
+            return RouteAutopilot.holdHeading(flight, sightHeading, Math.max(sightAltitude, terrainFloor()), manualThrottle, hasPower());
         }
         sightHolding = false;
         double throttle = boosting ? 1 : manualThrottle;
-        return manualFree ? FixedWingFlight.fromRates(flight, params, manualPitch, manualRoll, throttle, fuel > 0)
-                : FixedWingFlight.fromStick(manualPitch, manualRoll, throttle, fuel > 0);
+        return manualFree ? FixedWingFlight.fromRates(flight, params, manualPitch, manualRoll, throttle, hasPower())
+                : FixedWingFlight.fromStick(manualPitch, manualRoll, throttle, hasPower());
     }
 
     /**
@@ -824,7 +949,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     /** Server: latest manual input from the network. Only the current controller's input counts; values arrive clamped. */
     public void acceptManualInput(EntityPlayerMP sender, double pitch, double roll, double throttle, boolean trigger, boolean free, boolean boost,
                                   boolean sight, int station, boolean flare) {
-        if (RemoteSessions.controllerOf(this) != sender) {
+        if (isParked() || RemoteSessions.controllerOf(this) != sender) {
             return;
         }
         VehicleType type = getVehicleType();
@@ -850,8 +975,8 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
      * the Mission Planner.
      */
     public void requestFlares(EntityPlayerMP sender) {
-        if (RemoteSessions.sessionPlayerOf(this) == sender
-                || sender.getUniqueID().equals(getOwner()) && RemoteSessions.isHoldingPlanner(sender)) {
+        if (!isParked() && (RemoteSessions.sessionPlayerOf(this) == sender
+                || sender.getUniqueID().equals(getOwner()) && RemoteSessions.isHoldingPlanner(sender))) {
             flareRequester = sender;
         }
     }
@@ -917,6 +1042,9 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         if (!world.isRemote) {
             seeker.clear();
             stopFlareProgram();
+            if (isParked()) {
+                parkedOn.releasePilot(this);
+            }
             RemoteSessions.onUnitRemoved(this); // rider home before any explosion
         }
         super.setDead();
@@ -972,7 +1100,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         dataManager.set(BANK, (float) flight.bank);
         dataManager.set(HEADING, (float) flight.heading);
         dataManager.set(PITCH, (float) flight.pitch);
-        dataManager.set(SPEED, (float) flight.speed);
+        dataManager.set(SPEED, nav.takingOff && power() == Power.OFF ? 0.0F : (float) flight.speed);
         VehicleType type = getVehicleType();
         dataManager.set(FUEL_FRACTION, type == null ? 0 : (float) Math.min(1, fuel / type.getBatteryOrFuelCapacity()));
     }
@@ -1011,9 +1139,12 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         return isShotDown() ? "message.combat_drones.shot_down" : "message.combat_drones.emp.disabled";
     }
 
-    /** Engine running: fuel in the tank, not knocked out by an EMP and not shot down. */
+    public boolean hasPower() {
+        return power() == Power.ON && fuel > 0 && !isDisabled();
+    }
+
     public boolean isEngineRunning() {
-        return getFuelFraction() > 0 && !isDisabled();
+        return power() == Power.ON && getFuelFraction() > 0 && !isDisabled();
     }
 
     /** Server: an EMP knocks it out for good: only a small blast, no warhead or fuel going off. */
@@ -1097,7 +1228,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
 
     @Override
     public boolean attackEntityFrom(DamageSource source, float amount) {
-        if (isEntityInvulnerable(source) || isDead || (isShotDown() && world.getTotalWorldTime() < graceUntil)) {
+        if (isParked() || isEntityInvulnerable(source) || isDead || (isShotDown() && world.getTotalWorldTime() < graceUntil)) {
             return false;
         }
         if (!world.isRemote) {
@@ -1166,7 +1297,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
 
     @Override
     public boolean canBeCollidedWith() {
-        return !isDead;
+        return !isDead && !isParked();
     }
 
     @Override
@@ -1230,6 +1361,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         }
         nav.write(compound);
         compound.setDouble("Fuel", fuel);
+        compound.setBoolean("EngineOff", power() == Power.OFF);
         compound.setFloat("Health", health);
         lockCharges.write(compound);
         ItemVehicle.writeLoadout(compound, getLoadout());
@@ -1255,6 +1387,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         owner = compound.hasUniqueId("Owner") ? compound.getUniqueId("Owner") : null;
         nav.read(compound);
         fuel = compound.getDouble("Fuel");
+        setPower(Power.read(compound));
         setHealth(compound.getFloat("Health"));
         lockCharges.read(compound);
         Loadout loadout = ItemVehicle.readLoadout(compound);
@@ -1269,5 +1402,6 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         flight.speed = compound.getDouble("Speed");
         flight.position.set(posX, posY, posZ);
         modes.read(compound);
+        syncPresentation();
     }
 }

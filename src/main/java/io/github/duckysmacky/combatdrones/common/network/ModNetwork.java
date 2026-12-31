@@ -20,6 +20,7 @@ import io.github.duckysmacky.combatdrones.common.network.toclient.RemoteSessionP
 import io.github.duckysmacky.combatdrones.common.network.toclient.StingerStatePacket;
 import io.github.duckysmacky.combatdrones.common.network.toclient.TabletStatusPacket;
 import io.github.duckysmacky.combatdrones.common.network.toclient.TypeSyncPacket;
+import io.github.duckysmacky.combatdrones.common.network.toserver.AircraftEnginePacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.AircraftModePacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.ControlInputPacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.DesignatePacket;
@@ -98,6 +99,7 @@ public final class ModNetwork {
         toServer(FlarePacket.class, id++, FlarePacket::handle);
         toServer(RadarRequestPacket.class, id++, RadarRequestPacket::handle);
         toClient(RadarScanPacket.class, id++);
+        toServer(AircraftEnginePacket.class, id++, AircraftEnginePacket::handle);
     }
 
     private static <T extends IMessage> void toClient(Class<T> type, int id) {

@@ -18,6 +18,7 @@ import io.github.duckysmacky.combatdrones.common.network.toserver.PlannerRequest
 import io.github.duckysmacky.combatdrones.common.network.toserver.PlaneInputPacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.ReconLookPacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.TogglePilotPacket;
+import io.github.duckysmacky.combatdrones.common.network.toserver.AircraftEnginePacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.AircraftModePacket;
 import io.github.duckysmacky.combatdrones.common.physics.BombBallistics;
 import io.github.duckysmacky.combatdrones.common.rules.StallWatch;
@@ -151,7 +152,7 @@ public final class RemoteController {
     }
 
     public static boolean canOpenPlanner() {
-        return isActive() && unit != null && !isMissile();
+        return isActive() && unit != null && !unit.isParked() && !isMissile();
     }
 
     /** Flying the unit by hand (stick scheme, dual-mode aircraft in Flight mode, or steering a missile's dive): camera fixed to the nose. */
@@ -368,6 +369,17 @@ public final class RemoteController {
         }
         // The unit only appears once the server has moved us next to it and started tracking it
         Entity entity = minecraft.world.getEntityByID(unitId);
+        if (control && unit != null && unit.getVehicleType() != null && unit.getVehicleType().getCategory() == VehicleType.Category.PLANE
+                && DroneKeys.MOTORS.isPressed() && minecraft.currentScreen == null) {
+            ModNetwork.CHANNEL.sendToServer(new AircraftEnginePacket(unitId));
+        }
+        if (unit != null && unit == entity && unit.isParked()) {
+            takeMouseMovement();
+            DroneKeys.BOMB_SIGHT.isPressed();
+            consumeFlareTrigger();
+            isTriggerHeld(minecraft);
+            return;
+        }
         if (entity instanceof EntityAircraft && !entity.isDead && unit != entity) {
             unit = (EntityAircraft) entity;
             stallWatch = new StallWatch(20, 1200);

@@ -56,7 +56,7 @@ final class FlightDisplay {
         flares = unit.isDispensingFlares() ? I18n.format("hud.combat_drones.flares_active") : null;
         zoom = RemoteController.getZoom() > 1 ? I18n.format("hud.combat_drones.zoom", RemoteController.getZoom()) : null;
         striking = unit.isStrikingDesignated() ? I18n.format("hud.combat_drones.striking") : null;
-        warning = unit.getFuelFraction() >= Widgets.LOW ? null : I18n.format(unit.getFuelFraction() <= 0
+        warning = unit.isParked() || unit.getFuelFraction() >= Widgets.LOW ? null : I18n.format(unit.getFuelFraction() <= 0
                 ? "hud.combat_drones.warning.fuel_empty" : "hud.combat_drones.warning.low_fuel");
 
         if (feed == Feed.NOSECAM) {
@@ -104,7 +104,7 @@ final class FlightDisplay {
         int top = y - 72;
         int color = feed == Feed.GUNSHIP_FLIGHT ? AMBER : feed == Feed.STEALTH ? MINT : feed == Feed.UAV_FLIGHT ? ICE
                 : feed == Feed.CARGO ? ORANGE : Ui.SELECT;
-        int fuelColor = unit.getFuelFraction() < Widgets.LOW ? Ui.DANGER : color;
+        int fuelColor = !unit.isParked() && unit.getFuelFraction() < Widgets.LOW ? Ui.DANGER : color;
 
         if (feed == Feed.UAV_FLIGHT) {
             Ui.panel(left - 4, top - 4, right - left + 8, 15);

@@ -3,6 +3,12 @@ package io.github.duckysmacky.combatdrones.common.entity.vehicle;
 import io.github.duckysmacky.combatdrones.common.data.AerialBombType;
 import io.github.duckysmacky.combatdrones.common.data.Loadout;
 import io.github.duckysmacky.combatdrones.common.data.VehicleType;
+import io.github.duckysmacky.combatdrones.common.data.VehicleTypes;
+import io.github.duckysmacky.combatdrones.common.entity.station.EntityRunway;
+import io.github.duckysmacky.combatdrones.common.physics.Route;
+import io.github.duckysmacky.combatdrones.server.system.Emp;
+import net.minecraft.init.Bootstrap;
+import net.minecraft.nbt.NBTTagCompound;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -10,6 +16,8 @@ import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Collections;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -21,6 +29,85 @@ class AircraftBehaviourTest {
     private static VehicleType load(String id) throws IOException {
         try (Reader reader = Files.newBufferedReader(VEHICLES.resolve(id + ".json"))) {
             return VehicleType.parse(id, reader);
+        }
+    }
+
+    @Test
+    void parkedPlaneIsGroundedUntilTakeoff() throws IOException {
+        Bootstrap.register();
+        VehicleType type = load("striker");
+        Map<String, VehicleType> previous = VehicleTypes.snapshot();
+        VehicleTypes.restore(Collections.singletonMap(type.getId(), type));
+        try {
+            Route route = Route.empty(Route.TerminalAction.LOITER);
+            EntityRunway runway = new EntityRunway(null) {
+                {
+                    putUnit(type, null, 100, 1, new Loadout(), route);
+                }
+            };
+            EntityAircraft plane = new EntityAircraft(null, type, null, route, 100, new Loadout(), 1, 0, 0, 0, 0);
+            plane.parkOn(runway);
+            assertTrue(plane.isParked());
+            assertFalse(Emp.isVehicle(plane));
+            assertFalse(plane.isEngineRunning());
+            assertFalse(plane.writeToNBTOptional(new NBTTagCompound()));
+            assertEquals(0, plane.getSyncedSpeed());
+
+            plane.startTakeoff(runway.geometry());
+            assertFalse(plane.isParked());
+            assertTrue(Emp.isVehicle(plane));
+            assertTrue(plane.isEngineRunning());
+            assertEquals(100, plane.fuel);
+        } finally {
+            VehicleTypes.restore(previous);
+        }
+    }
+
+    @Test
+    void engineRequiresFuelAndOldSavesDefaultToOn() {
+        NBTTagCompound tag = new NBTTagCompound();
+        EntityAircraft.Power running = EntityAircraft.Power.read(tag);
+        assertEquals(EntityAircraft.Power.ON, running);
+        EntityAircraft.Power stopped = running.toggle(100);
+        assertEquals(EntityAircraft.Power.OFF, stopped);
+        assertEquals(stopped, stopped.toggle(0));
+        assertEquals(running, stopped.toggle(1));
+        tag.setBoolean("EngineOff", true);
+        assertEquals(stopped, EntityAircraft.Power.read(tag));
+    }
+
+    @Test
+    void stoppedEngineSurvivesSaveAndRestartsOnHandover() throws IOException {
+        Bootstrap.register();
+        VehicleType type = load("viper");
+        Map<String, VehicleType> previous = VehicleTypes.snapshot();
+        VehicleTypes.restore(Collections.singletonMap(type.getId(), type));
+        try {
+            NBTTagCompound tag = new NBTTagCompound();
+            tag.setString("Type", type.getId());
+            tag.setFloat("Health", type.getMaxHP());
+            tag.setDouble("Fuel", 100);
+            EntityAircraft plane = new EntityAircraft(null);
+            plane.readEntityFromNBT(tag);
+            assertTrue(plane.isEngineRunning());
+
+            tag.setBoolean("EngineOff", true);
+            plane.readEntityFromNBT(tag);
+            plane.setBoosting(true);
+            assertFalse(plane.hasPower());
+            assertFalse(plane.isEngineRunning());
+            assertFalse(plane.isBoosting());
+
+            NBTTagCompound saved = new NBTTagCompound();
+            plane.writeEntityToNBT(saved);
+            EntityAircraft loaded = new EntityAircraft(null);
+            loaded.readEntityFromNBT(saved);
+            assertFalse(loaded.isEngineRunning());
+            assertEquals(100, loaded.fuel);
+            loaded.endControl();
+            assertTrue(loaded.isEngineRunning());
+        } finally {
+            VehicleTypes.restore(previous);
         }
     }
 

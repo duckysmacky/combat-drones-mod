@@ -51,7 +51,7 @@ public class RenderAircraft extends Render<EntityAircraft> {
     @Override
     public void doRender(EntityAircraft unit, double x, double y, double z, float entityYaw, float partialTicks) {
         VehicleType type = unit.getVehicleType();
-        if (type == null) {
+        if (type == null || unit.isParked()) {
             return;
         }
         GlStateManager.pushMatrix();

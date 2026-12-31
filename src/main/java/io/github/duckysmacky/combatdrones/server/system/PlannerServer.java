@@ -114,7 +114,7 @@ public final class PlannerServer {
             }
             EntityAircraft unit = (EntityAircraft) entity;
             VehicleType type = unit.getVehicleType();
-            if (type == null) {
+            if (type == null || unit.isParked()) {
                 continue;
             }
             PlannerOpenPacket.UnitView view = new PlannerOpenPacket.UnitView();
@@ -146,21 +146,27 @@ public final class PlannerServer {
     /** Shift+right-click fallback: the first of the player's units in flight that can be flown by hand, or null. */
     public static EntityAircraft firstFlyable(EntityPlayerMP player) {
         for (Entity entity : player.world.loadedEntityList) {
-            if (isFlyable(player, entity)) {
+            if (entity instanceof EntityAircraft && isFlyable(player, entity)) {
                 return (EntityAircraft) entity;
             }
         }
         return null;
     }
 
-    /** {@code entity} is one of the player's ramp units in flight that can be flown by hand. */
+    /** A flyable airborne unit or a linked runway holding the player's plane. */
     public static boolean isFlyable(EntityPlayerMP player, Entity entity) {
+        if (entity instanceof EntityRunway) {
+            EntityRunway runway = (EntityRunway) entity;
+            VehicleType type = runway.getUnitType();
+            return !runway.isDead && runway.world == player.world && runway.isOwnedBy(player) && runway.isLinked()
+                    && type != null && type.getCategory() == VehicleType.Category.PLANE && type.getControl() != null;
+        }
         if (!(entity instanceof EntityAircraft) || entity instanceof EntityCruiseMissile || entity.isDead
                 || !player.getUniqueID().equals(((EntityAircraft) entity).getOwner())) {
             return false;
         }
         VehicleType type = ((EntityAircraft) entity).getVehicleType();
-        return type != null && type.hasPlanner() && type.getControl() != null;
+        return type != null && type.hasPlanner() && type.getControl() != null && !((EntityAircraft) entity).isParked();
     }
 
     /** A linked ramp's unit, still on the ground. */
@@ -184,7 +190,7 @@ public final class PlannerServer {
 
     public static void submit(EntityPlayerMP player, PlannerSubmitPacket packet) {
         EntityAircraft activeUnit = RemoteSessions.plannerUnit(player);
-        if (activeUnit != null && !packet.allowedDuringSession(RemoteSessions.controllerOf(activeUnit) == player)) {
+        if (activeUnit != null && (activeUnit.isParked() || !packet.allowedDuringSession(RemoteSessions.controllerOf(activeUnit) == player))) {
             return;
         }
         if (packet.rampId >= 0) {
@@ -195,17 +201,22 @@ public final class PlannerServer {
     }
 
     /**
-     * A route for a linked ramp's unit: saved ("Apply"), launched, or launched straight into the owner's hands
-     * ({@code fly}, stick types only, where an empty route is fine: with nothing to follow it flies straight on).
+     * Save a route, launch it, or take control. Manual control accepts an empty route and starts planes on
+     * the runway and stick munitions in flight.
      */
     private static void submitToRamp(EntityPlayerMP player, PlannerSubmitPacket packet) {
         Entity entity = player.world.getEntityByID(packet.rampId);
         if (!(entity instanceof EntityLaunchRamp) || entity.isDead) {
+            status(player, "message.combat_drones.planner.unit_gone");
             return;
         }
         EntityLaunchRamp ramp = (EntityLaunchRamp) entity;
         VehicleType type = ramp.getUnitType();
-        if (type == null || !ramp.isOwnedBy(player)) {
+        if (type == null) {
+            status(player, "message.combat_drones.planner.unit_gone");
+            return;
+        }
+        if (!ramp.isOwnedBy(player)) {
             status(player, "message.combat_drones.ramp.not_owner");
             return;
         }
@@ -231,23 +242,31 @@ public final class PlannerServer {
             refresh(player, ramp.getEntityId());
             return;
         }
-        if (ramp.isEmpDisabled()) {
-            status(player, ramp instanceof EntityRunway ? "message.combat_drones.runway.emp_disabled" : "message.combat_drones.ramp.emp_disabled");
-            refresh(player, ramp.getEntityId());
+        if (fly && ramp instanceof EntityRunway) {
+            String problem = RemoteSessions.startParked(player, (EntityRunway) ramp);
+            if (problem != null) {
+                status(player, problem);
+            }
             return;
         }
-        if (ramp.getFuelFraction() < GeneralConfig.minLaunchFuel) {
-            status(player, "message.combat_drones.planner.low_fuel");
+        String problem = ramp.launchProblem(player);
+        if (problem != null) {
+            status(player, problem);
             refresh(player, ramp.getEntityId());
             return;
         }
         EntityAircraft unit = ramp.launch();
-        if (unit != null && type.hasDualModes()) {
+        if (unit == null) {
+            status(player, "message.combat_drones.planner.blocked");
+            refresh(player, ramp.getEntityId());
+            return;
+        }
+        if (type.hasDualModes()) {
             unit.setInitialMode(!fly && type.defaultSecondaryOnAutoLaunch());
         }
-        String problem = fly && unit != null ? RemoteSessions.start(player, unit, true) : null;
+        problem = fly ? RemoteSessions.start(player, unit, true) : null;
         status(player, problem != null ? problem : "message.combat_drones.planner.launched");
-        if (!fly && unit != null) {
+        if (!fly) {
             refresh(player, unit.getEntityId()); // the open planner follows it into the air
         }
     }
