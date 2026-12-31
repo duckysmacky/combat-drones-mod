@@ -307,6 +307,16 @@ public final class RouteAutopilot {
         return situation.hasHome() ? returnHome(state, situation, params, index) : new Command(hold(state, situation, params), index, Phase.ROUTE);
     }
 
+    /** A steady bank keeps an unplanned plane nearby without adding a route point. */
+    public static Command circle(FixedWingFlight.State state, Situation situation, FixedWingFlight.Params params) {
+        if (situation.hasHome() && situation.fuelFraction < situation.lowFuelFraction) {
+            return returnHome(state, situation, params, 0);
+        }
+        double speed = situation.fixedSpeedFraction > 0 ? situation.fixedSpeedFraction : Route.Speed.MEDIUM.fraction;
+        double height = Math.max(state.position.y, situation.minSafeY);
+        return new Command(controls(state, 30, height, speed, params, situation.hasFuel), 0, Phase.LOITER);
+    }
+
     /** No route: fly straight and level (above the floor). */
     private static FixedWingFlight.Controls hold(FixedWingFlight.State state, Situation situation, FixedWingFlight.Params params) {
         return controls(state, 0, Math.max(state.position.y, situation.minSafeY), Route.Speed.FAST.fraction, params, situation.hasFuel);

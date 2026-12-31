@@ -33,6 +33,7 @@ public final class RouteNavigator {
     public int takeoffTicks;
     public boolean climbingOut;
     public boolean recalling;
+    public boolean controllerFlight;
     @Nullable
     public Route.Runway rollingOutOn;
     public boolean runwayFree = true;
@@ -107,6 +108,10 @@ public final class RouteNavigator {
         if (recalling) {
             return RouteAutopilot.returnToRunway(flight, situation, params, waypointIndex);
         }
+        if (controllerFlight && route.size() == 0 && route.getTerminal() != Route.TerminalAction.RETURN
+                && type.getCategory() == VehicleType.Category.PLANE) {
+            return RouteAutopilot.circle(flight, situation, params);
+        }
         RouteAutopilot.Command cmd = RouteAutopilot.guide(flight, route, waypointIndex, situation, params);
         // Any change is a waypoint passed: a loop wraps from its last one back to 0
         if (cmd.waypointIndex != waypointIndex && waypointIndex < route.size()) {
@@ -148,6 +153,7 @@ public final class RouteNavigator {
         compound.setInteger("TakeoffTicks", takeoffTicks);
         compound.setBoolean("ClimbingOut", climbingOut);
         compound.setBoolean("Recalling", recalling);
+        compound.setBoolean("ControllerFlight", controllerFlight);
         if (rollingOutOn != null) {
             compound.setTag("RollingOutOn", RouteCodec.runwayToNbt(rollingOutOn));
         }
@@ -162,6 +168,7 @@ public final class RouteNavigator {
         takeoffTicks = compound.getInteger("TakeoffTicks");
         climbingOut = compound.getBoolean("ClimbingOut");
         recalling = compound.getBoolean("Recalling");
+        controllerFlight = compound.getBoolean("ControllerFlight");
         rollingOutOn = RouteCodec.runwayFromNbt(compound.getCompoundTag("RollingOutOn"));
     }
 }

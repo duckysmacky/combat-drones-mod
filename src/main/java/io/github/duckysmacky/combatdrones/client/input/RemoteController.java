@@ -87,6 +87,7 @@ public final class RemoteController {
     @Nullable
     private static Vec3d droneHome;
     private static boolean control;
+    private static boolean usesController;
     @Nullable
     private static EntityAircraft unit;
     /** Notices when the client stops ticking the unit the camera rides. */
@@ -152,7 +153,7 @@ public final class RemoteController {
     }
 
     public static boolean canOpenPlanner() {
-        return isActive() && unit != null && !unit.isParked() && !isMissile();
+        return isActive() && !usesController && unit != null && !unit.isParked() && !isMissile();
     }
 
     /** Flying the unit by hand (stick scheme, dual-mode aircraft in Flight mode, or steering a missile's dive): camera fixed to the nose. */
@@ -270,7 +271,7 @@ public final class RemoteController {
      * From the server: a session started ({@code id} >= 0) or ended. Hand-flown drone sessions are driven by
      * {@link PilotController}; here we only keep where the body stands, for the signal readout.
      */
-    public static void onSession(int id, boolean underControl, boolean drone, Vec3d home) {
+    public static void onSession(int id, boolean underControl, boolean drone, boolean controller, Vec3d home) {
         Minecraft minecraft = Minecraft.getMinecraft();
         if (id < 0) {
             droneHome = null;
@@ -287,6 +288,12 @@ public final class RemoteController {
         }
         unitId = id;
         control = underControl;
+        usesController = controller;
+        if (controller) {
+            while (DroneKeys.MOTORS.isPressed()) {
+                // A press queued before connecting must not launch a parked unit.
+            }
+        }
         anchorEntity = null;
         anchorPoint = null;
         ClientIntel.resetLock();
@@ -369,7 +376,8 @@ public final class RemoteController {
         }
         // The unit only appears once the server has moved us next to it and started tracking it
         Entity entity = minecraft.world.getEntityByID(unitId);
-        if (control && unit != null && unit.getVehicleType() != null && unit.getVehicleType().getCategory() == VehicleType.Category.PLANE
+        if (control && unit != null && unit.getVehicleType() != null
+                && (unit.isParked() || unit.getVehicleType().getCategory() == VehicleType.Category.PLANE)
                 && DroneKeys.MOTORS.isPressed() && minecraft.currentScreen == null) {
             ModNetwork.CHANNEL.sendToServer(new AircraftEnginePacket(unitId));
         }
@@ -791,7 +799,7 @@ public final class RemoteController {
             }
             // Click-designate: strike whatever the camera is looking at; the server traces it from the unit
             if (event.getButton() == 0 && event.isButtonstate() && control && unit != null
-                    && control() == VehicleType.Control.DESIGNATE) {
+                    && !unit.isParked() && control() == VehicleType.Control.DESIGNATE) {
                 Vec3d direction = Vec3d.fromPitchYaw(cameraPitch, cameraYaw);
                 ModNetwork.CHANNEL.sendToServer(new DesignatePacket(unitId, direction));
             }

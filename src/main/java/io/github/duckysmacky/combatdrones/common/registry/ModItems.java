@@ -22,7 +22,7 @@ import io.github.duckysmacky.combatdrones.common.item.ItemMissilePad;
 import io.github.duckysmacky.combatdrones.common.item.ItemRocketArtillery;
 import io.github.duckysmacky.combatdrones.common.item.ItemMissionPlanner;
 import io.github.duckysmacky.combatdrones.common.item.ItemPilotDetector;
-import io.github.duckysmacky.combatdrones.common.item.ItemRemote;
+import io.github.duckysmacky.combatdrones.common.item.ItemRemoteController;
 import io.github.duckysmacky.combatdrones.common.item.ItemStinger;
 import io.github.duckysmacky.combatdrones.common.item.ItemMissileTablet;
 import io.github.duckysmacky.combatdrones.common.item.ItemWithTooltip;
@@ -58,10 +58,20 @@ import java.util.Map;
 /** Registers every item and block. Placeholder plain items until each one gets behaviour. */
 @Mod.EventBusSubscriber(modid = CombatDrones.MOD_ID)
 public final class ModItems {
+    @SubscribeEvent
+    public static void remapItems(RegistryEvent.MissingMappings<Item> event) {
+        ResourceLocation oldId = new ResourceLocation(CombatDrones.MOD_ID, "fpv_remote");
+        for (RegistryEvent.MissingMappings.Mapping<Item> mapping : event.getAllMappings()) {
+            if (oldId.equals(mapping.key)) {
+                mapping.remap(remoteController);
+            }
+        }
+    }
+
     public static final CreativeTabs TAB = new CreativeTabs(CombatDrones.MOD_ID) {
         @Override
         public ItemStack createIcon() {
-            return new ItemStack(fpvRemote);
+            return new ItemStack(remoteController);
         }
 
         /** Grouped by role (see {@link #tabRank}) instead of registry ID order, which existing worlds would keep. */
@@ -100,7 +110,7 @@ public final class ModItems {
         }
         int[] bases = {0, 200, 400, 600, 650, 700};
         List<List<Item>> groups = Arrays.asList(
-                Arrays.asList(fpvRemote, fpvGoggles),
+                Arrays.asList(remoteController, fpvGoggles),
                 Arrays.asList(lightBattery, standardBattery, heavyBattery, fragGrenade, bombLight, bombMedium, bombHeavy),
                 concat(Arrays.asList(launchRamp, lightRunway, heavyRunway, missionPlanner), fuels.values(), Arrays.asList(cargoCrate, missilePad, missileTablet, rocketArtillery)),
                 Arrays.asList(samLauncher),
@@ -136,7 +146,7 @@ public final class ModItems {
     public static Item standardBattery;
     public static Item heavyBattery;
     public static final Map<FuelType, Item> fuels = new EnumMap<>(FuelType.class);
-    public static Item fpvRemote;
+    public static Item remoteController;
     public static Item fpvGoggles;
     public static Item missionPlanner;
     public static Item fragGrenade;
@@ -173,7 +183,7 @@ public final class ModItems {
         launchRamp = register(event, named(new ItemLaunchRamp(EntityLaunchRamp.Kind.MUNITION), EntityLaunchRamp.Kind.MUNITION.getName()));
         lightRunway = register(event, named(new ItemLaunchRamp(EntityLaunchRamp.Kind.LIGHT_RUNWAY), EntityLaunchRamp.Kind.LIGHT_RUNWAY.getName()));
         heavyRunway = register(event, named(new ItemLaunchRamp(EntityLaunchRamp.Kind.HEAVY_RUNWAY), EntityLaunchRamp.Kind.HEAVY_RUNWAY.getName()));
-        fpvRemote = register(event, named(new ItemRemote(), "fpv_remote"));
+        remoteController = register(event, named(new ItemRemoteController(), "remote_controller"));
         fpvGoggles = register(event, named(new ItemGoggles(GOGGLES_MATERIAL), "fpv_goggles"));
         missionPlanner = register(event, named(new ItemMissionPlanner(), "mission_planner"));
         cargoCrate = register(event, named(new ItemCargoCrate(), "cargo_crate"));

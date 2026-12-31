@@ -70,7 +70,7 @@ public class RenderLaunchRamp extends Render<EntityLaunchRamp> {
         GeoModels.show(kind.getName(), "glow_ready", unit != null);
         GeoModels.offset(kind.getName(), "carriage", 0, 0, -CARRIAGE_TRAVEL * kind.railScale() * carriageRun(ramp, partialTicks));
         GeoModels.render(kind.getName(), 1.0F, 1.0F, 1.0F);
-        if (unit != null) {
+        if (unit != null && !isViewedFrom(ramp)) {
             double incline = Math.toRadians(RAIL_ANGLE);
             float seatAlong = SEAT_ALONG * kind.railScale();
             GlStateManager.translate(0, (RAIL_BACK_HEIGHT + Math.sin(incline) * seatAlong) * PIXEL,
@@ -109,7 +109,7 @@ public class RenderLaunchRamp extends Render<EntityLaunchRamp> {
     }
 
     /** The local player looks out of the plane parked here, so drawing it would put the camera inside its fuselage. */
-    private static boolean isViewedFrom(EntityRunway runway) {
+    private static boolean isViewedFrom(EntityLaunchRamp runway) {
         EntityAircraft viewed = RemoteController.getUnit();
         return viewed != null && viewed.isParked() && viewed.getDistance(runway) < runway.getKind().getLengthBlocks();
     }

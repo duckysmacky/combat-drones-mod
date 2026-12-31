@@ -11,6 +11,7 @@ public class RemoteSessionPacket implements IMessage {
     private int unitId;
     private boolean control;
     private boolean drone;
+    private boolean controller;
     private double homeX;
     private double homeY;
     private double homeZ;
@@ -18,10 +19,11 @@ public class RemoteSessionPacket implements IMessage {
     public RemoteSessionPacket() {
     }
 
-    public RemoteSessionPacket(int unitId, boolean control, boolean drone, double homeX, double homeY, double homeZ) {
+    public RemoteSessionPacket(int unitId, boolean control, boolean drone, boolean controller, double homeX, double homeY, double homeZ) {
         this.unitId = unitId;
         this.control = control;
         this.drone = drone;
+        this.controller = controller;
         this.homeX = homeX;
         this.homeY = homeY;
         this.homeZ = homeZ;
@@ -37,6 +39,10 @@ public class RemoteSessionPacket implements IMessage {
 
     public boolean isDrone() {
         return drone;
+    }
+
+    public boolean usesController() {
+        return controller;
     }
 
     public double getHomeX() {
@@ -56,6 +62,7 @@ public class RemoteSessionPacket implements IMessage {
         unitId = buf.readInt();
         control = buf.readBoolean();
         drone = buf.readBoolean();
+        controller = buf.readBoolean();
         homeX = buf.readDouble();
         homeY = buf.readDouble();
         homeZ = buf.readDouble();
@@ -66,6 +73,7 @@ public class RemoteSessionPacket implements IMessage {
         buf.writeInt(unitId);
         buf.writeBoolean(control);
         buf.writeBoolean(drone);
+        buf.writeBoolean(controller);
         buf.writeDouble(homeX);
         buf.writeDouble(homeY);
         buf.writeDouble(homeZ);

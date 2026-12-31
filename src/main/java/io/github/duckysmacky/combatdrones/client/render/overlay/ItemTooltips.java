@@ -24,7 +24,7 @@ import io.github.duckysmacky.combatdrones.common.item.ItemLaunchRamp;
 import io.github.duckysmacky.combatdrones.common.item.ItemLauncher;
 import io.github.duckysmacky.combatdrones.common.item.ItemMissileTablet;
 import io.github.duckysmacky.combatdrones.common.item.ItemPilotDetector;
-import io.github.duckysmacky.combatdrones.common.item.ItemRemote;
+import io.github.duckysmacky.combatdrones.common.item.ItemRemoteController;
 import io.github.duckysmacky.combatdrones.common.item.ItemRepairTool;
 import io.github.duckysmacky.combatdrones.common.item.ItemRocketArtillery;
 import io.github.duckysmacky.combatdrones.common.item.ItemSamLauncher;
@@ -83,7 +83,7 @@ public final class ItemTooltips {
             launcher(stack, (ItemLauncher) item, tooltip);
         } else if (item instanceof ItemMissileTablet) {
             missileTablet(stack, item, tooltip);
-        } else if (item instanceof ItemRemote) {
+        } else if (item instanceof ItemRemoteController) {
             remote(stack, item, tooltip);
         } else if (item instanceof ItemRepairTool) {
             repairTool(item, tooltip);
@@ -217,9 +217,9 @@ public final class ItemTooltips {
     private static void remote(ItemStack stack, Item item, List<String> tooltip) {
         Tooltips.addSummary(item.getTranslationKey(), tooltip);
         NBTTagCompound tag = stack.getTagCompound();
-        boolean linked = ItemRemote.getLinkedDrone(stack) != null && tag != null;
+        boolean linked = ItemRemoteController.getLink(stack) != null && tag != null;
         Tooltips.addState(tooltip, "tooltip.combat_drones.link",
-                linked ? I18n.format(tag.getString(ItemRemote.TAG_DRONE_NAME)) : I18n.format("tooltip.combat_drones.value.none"), linked);
+                linked ? I18n.format(tag.getString(ItemRemoteController.TAG_NAME)) : I18n.format("tooltip.combat_drones.value.none"), linked);
         Tooltips.addDetails(item.getTranslationKey(), tooltip);
     }
 

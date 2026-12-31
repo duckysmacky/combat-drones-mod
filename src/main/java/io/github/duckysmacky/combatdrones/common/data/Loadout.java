@@ -3,6 +3,7 @@ package io.github.duckysmacky.combatdrones.common.data;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * What a ramp unit carries into a fight: rounds or rockets left in each weapon station, and which rocket size its
@@ -14,6 +15,16 @@ public final class Loadout {
     public static final int STATIONS = 4;
     /** The countermeasure flare dispenser's station, present on any type with a 'flareCapacity'. */
     public static final int FLARES = 3;
+
+    /** Assigned on first controller link. Travels with the vehicle even when all stations are empty. */
+    public UUID vehicleId;
+
+    public UUID ensureVehicleId() {
+        if (vehicleId == null) {
+            vehicleId = UUID.randomUUID();
+        }
+        return vehicleId;
+    }
 
     private final int[] ammo = new int[STATIONS];
     private RocketType rocketKind = RocketType.LIGHT;

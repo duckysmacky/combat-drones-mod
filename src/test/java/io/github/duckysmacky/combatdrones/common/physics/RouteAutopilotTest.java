@@ -41,6 +41,21 @@ class RouteAutopilotTest {
     }
 
     @Test
+    void unplannedCircleStaysNearbyAndReturnsOnLowFuel() {
+        FixedWingFlight.State state = launched();
+        RouteAutopilot.Situation clear = RouteAutopilot.Situation.basic(ORIGIN_Y, 0, true);
+        for (int tick = 0; tick < 1000; tick++) {
+            RouteAutopilot.Command command = RouteAutopilot.circle(state, clear, PLANE);
+            assertEquals(0, command.waypointIndex);
+            FixedWingFlight.step(state, command.controls, PLANE);
+            assertTrue(Math.hypot(state.position.x, state.position.z) < 150);
+        }
+        Route.Runway home = new Route.Runway(java.util.UUID.randomUUID(), 500, 60, 500, 0, 10, 3);
+        RouteAutopilot.Situation low = new RouteAutopilot.Situation(ORIGIN_Y, 0, true, 0.05, 0.1, false, 0, home, true);
+        assertEquals(RouteAutopilot.Phase.RETURN, RouteAutopilot.circle(state, low, PLANE).phase);
+    }
+
+    @Test
     void holdHeadingTurnsOntoTheHeadingAndKeepsItsHeight() {
         FixedWingFlight.State state = launched();
         state.bank = 30;

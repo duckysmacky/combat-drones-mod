@@ -1,6 +1,9 @@
 package io.github.duckysmacky.combatdrones.common.network.toserver;
 
+import io.github.duckysmacky.combatdrones.common.item.ItemDroneRadar;
+import io.github.duckysmacky.combatdrones.common.registry.ModItems;
 import io.github.duckysmacky.combatdrones.common.world.MapTiles;
+import io.github.duckysmacky.combatdrones.server.system.RemoteSessions;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
@@ -57,6 +60,13 @@ public class MapTileRequestPacket implements IMessage {
     }
 
     public void handle(EntityPlayerMP player) {
-        MapTiles.answer(player, this.regions);
+        if (RemoteSessions.usesController(player)) {
+            return;
+        }
+        if (RemoteSessions.canUsePlanner(player) || ItemDroneRadar.isHeldBy(player)
+                || player.getHeldItemMainhand().getItem() == ModItems.missileTablet
+                || player.getHeldItemOffhand().getItem() == ModItems.missileTablet) {
+            MapTiles.answer(player, this.regions);
+        }
     }
 }

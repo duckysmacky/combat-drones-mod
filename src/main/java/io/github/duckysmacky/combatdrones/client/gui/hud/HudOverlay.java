@@ -125,7 +125,7 @@ public final class HudOverlay {
                 MissileFeed.draw(resolution, (EntityCruiseMissile) unit);
             } else {
                 AircraftFeed.draw(resolution, unit, unit.getVehicleType(), feed, event.getPartialTicks());
-                if (unit.getVehicleType().getCategory() == VehicleType.Category.PLANE) {
+                if (unit.isParked() || unit.getVehicleType().getCategory() == VehicleType.Category.PLANE) {
                     drawEngine(resolution, unit);
                 }
             }

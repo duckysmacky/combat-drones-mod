@@ -18,7 +18,7 @@ import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityCargoCr
 import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityFlare;
 import io.github.duckysmacky.combatdrones.common.entity.projectile.EntityProjectile;
 import io.github.duckysmacky.combatdrones.common.entity.station.EntityEmpStation;
-import io.github.duckysmacky.combatdrones.common.entity.station.EntityRunway;
+import io.github.duckysmacky.combatdrones.common.entity.station.EntityLaunchRamp;
 import io.github.duckysmacky.combatdrones.common.entity.station.EntitySamLauncher;
 import io.github.duckysmacky.combatdrones.common.util.DamageEffects;
 import io.github.duckysmacky.combatdrones.common.util.Exhaust;
@@ -89,7 +89,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * A fixed-wing unit in flight or under remote control on its runway. While parked, the runway owns the plane
+ * A fixed-wing unit in flight or under remote control on its station. While parked, the station owns the unit
  * and its contents, and this entity provides the pilot's camera.
  */
 public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
@@ -186,7 +186,8 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     private final AirSeekerComponent seeker = new AirSeekerComponent(this, SEEKER_TARGET, SEEKER_PROGRESS);
     private final WeaponSystem weapons = new WeaponSystem(this, COOLDOWN_READY_TICK, COOLDOWN_LENGTH);
     public double fuel;
-    private EntityRunway parkedOn;
+    private EntityLaunchRamp parkedOn;
+    private UUID vehicleId;
     protected float health;
     // Manual control ("Take control"): the controller's latest input, and when it arrived
     private double manualPitch;
@@ -255,29 +256,36 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         setPosition(x, y, z);
         flight.position.set(x, y, z);
         flight.heading = heading;
-        flight.pitch = -10;
-        flight.speed = type.getMaxSpeed() * 0.8;
+        setRailSpeed(type);
         rotationYaw = heading;
         launchGrace = (int) Math.round(GeneralConfig.launchGraceSeconds * 20);
         syncPresentation();
     }
 
-    public void parkOn(EntityRunway runway) {
-        parkedOn = runway;
-        nav.homeRunway = runway.geometry();
+    private void setRailSpeed(VehicleType type) {
+        flight.pitch = -10;
+        flight.speed = type.getMaxSpeed() * 0.8;
+    }
+
+    public void parkOn(EntityLaunchRamp station) {
+        parkedOn = station;
         flight.speed = 0;
         flight.pitch = 0;
         setPower(Power.PARKED);
         syncPresentation();
     }
 
-    public void startTakeoff(Route.Runway runway) {
+    public void startTakeoff(@Nullable Route.Runway runway) {
         if (isParked()) {
-            syncParkedPlane();
+            syncParkedUnit();
             parkedOn = null;
         }
         setPower(Power.ON);
-        nav.startTakeoff(runway, flight);
+        if (runway != null) {
+            nav.startTakeoff(runway, flight);
+        } else {
+            setRailSpeed(getVehicleType());
+        }
         syncPresentation();
     }
 
@@ -318,8 +326,8 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
 
     public void toggleEngine(EntityPlayerMP sender) {
         VehicleType type = getVehicleType();
-        if (type == null || type.getCategory() != VehicleType.Category.PLANE || RemoteSessions.controllerOf(this) != sender
-                || sender.getRidingEntity() != this || !RemoteSessions.isHoldingPlanner(sender)) {
+        if (type == null || (!isParked() && type.getCategory() != VehicleType.Category.PLANE)
+                || RemoteSessions.controllerOf(this) != sender || sender.getRidingEntity() != this) {
             return;
         }
         String message;
@@ -356,7 +364,14 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     public double velocityY() { return flight.velocity.y; }
     public double velocityZ() { return flight.velocity.z; }
 
+    public void setControllerFlight(boolean controllerFlight) {
+        nav.controllerFlight = controllerFlight;
+    }
+
     public void ensureLoiterOrbit(VehicleType type) {
+        if (nav.controllerFlight) {
+            return;
+        }
         // A planned orbit or circuit already stays on station
         if (!(nav.route.endsInOrbit() || nav.route.isCircuit()) || modes.isAutoLoiter()) {
             nav.ensureLoiter(type, flight, paramsOf(type));
@@ -422,9 +437,15 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         return dataManager.get(STRIKING);
     }
 
+    @Nullable
+    public UUID getVehicleId() {
+        return vehicleId;
+    }
+
     /** Rockets and rounds left (synced for the HUD). A copy: change it through {@link #setLoadout}. */
     public Loadout getLoadout() {
         Loadout loadout = new Loadout();
+        loadout.vehicleId = vehicleId;
         loadout.setCrates(weapons.crates);
         loadout.setAmmo(0, dataManager.get(AMMO));
         loadout.setAmmo(1, dataManager.get(AMMO_SECONDARY));
@@ -494,6 +515,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     }
 
     public void setLoadout(Loadout loadout) {
+        vehicleId = loadout.vehicleId;
         weapons.crates = loadout.getCrates();
         dataManager.set(AMMO, loadout.getAmmo(0));
         dataManager.set(AMMO_SECONDARY, loadout.getAmmo(1));
@@ -513,6 +535,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
 
     /** Server: replace the route in flight (Mission Planner "Apply"). The unit heads for the new first waypoint. */
     public void setRoute(Route newRoute) {
+        nav.controllerFlight = false;
         nav.route = newRoute;
         modes.setAutoLoiter(false);
         nav.recalling = false;
@@ -583,7 +606,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         serverUpdate(type);
     }
 
-    private void syncParkedPlane() {
+    private void syncParkedUnit() {
         fuel = parkedOn.getFuel();
         setHealth(parkedOn.getUnitHealth() * parkedOn.getUnitType().getMaxHP());
         setLoadout(parkedOn.getLoadout());
@@ -594,11 +617,11 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     /** Server tick of a unit with a known type: route autopilot or manual flight, fuel, movement and collisions. */
     protected void serverUpdate(VehicleType type) {
         if (isParked()) {
-            if (!parkedOn.isParking(this) || RemoteSessions.controllerOf(this) == null) {
+            if (!parkedOn.isParking(this) || !isBeingRidden()) {
                 setDead();
                 return;
             }
-            syncParkedPlane();
+            syncParkedUnit();
             return;
         }
         // A saved flight can resume without a live pilot session.
@@ -976,7 +999,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
      */
     public void requestFlares(EntityPlayerMP sender) {
         if (!isParked() && (RemoteSessions.sessionPlayerOf(this) == sender
-                || sender.getUniqueID().equals(getOwner()) && RemoteSessions.isHoldingPlanner(sender))) {
+                || sender.getUniqueID().equals(getOwner()) && RemoteSessions.canUsePlanner(sender))) {
             flareRequester = sender;
         }
     }
@@ -1015,7 +1038,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
     public void designate(EntityPlayerMP sender, Vec3d direction) {
         VehicleType type = getVehicleType();
         if (RemoteSessions.controllerOf(this) != sender || type == null || type.getControl() != VehicleType.Control.DESIGNATE
-                || isDisabled() || designateCooldown > 0 || !(direction.lengthSquared() > 1e-6) || !Double.isFinite(direction.lengthSquared())) {
+                || isParked() || isDisabled() || designateCooldown > 0 || !(direction.lengthSquared() > 1e-6) || !Double.isFinite(direction.lengthSquared())) {
             return;
         }
         designateCooldown = DESIGNATE_COOLDOWN_TICKS;

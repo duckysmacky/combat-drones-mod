@@ -48,7 +48,7 @@ public class RemoteRequestPacket implements IMessage {
     }
 
     public void handle(EntityPlayerMP player) {
-        if (RemoteSessions.plannerUnit(player) != null) {
+        if (RemoteSessions.isRemote(player) || !RemoteSessions.canUsePlanner(player)) {
             return;
         }
         Entity entity = player.world.getEntityByID(this.unitId);

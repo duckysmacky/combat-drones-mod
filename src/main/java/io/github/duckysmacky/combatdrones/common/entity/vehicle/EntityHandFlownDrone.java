@@ -23,7 +23,7 @@ import io.github.duckysmacky.combatdrones.common.config.LockOnSettings;
 import io.github.duckysmacky.combatdrones.common.item.ItemBattery;
 import io.github.duckysmacky.combatdrones.common.item.ItemBomb;
 import io.github.duckysmacky.combatdrones.common.item.ItemVehicle;
-import io.github.duckysmacky.combatdrones.common.item.ItemRemote;
+import io.github.duckysmacky.combatdrones.common.item.ItemRemoteController;
 import io.github.duckysmacky.combatdrones.common.network.toclient.DroneStatePacket;
 import io.github.duckysmacky.combatdrones.common.network.ModNetwork;
 import io.github.duckysmacky.combatdrones.common.rules.DroneSystems;
@@ -581,11 +581,10 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
         if (!isOwnedBy(player)) {
             return "message.combat_drones.owned_by_other";
         }
-        if (player.getItemStackFromSlot(EntityEquipmentSlot.HEAD).getItem() != ModItems.fpvGoggles) {
-            return "message.combat_drones.need_goggles";
-        }
-        if (!getUniqueID().equals(heldRemoteLink(player))) {
-            return "message.combat_drones.need_remote";
+        String problem = ItemRemoteController.equipmentProblem(player.getHeldItemMainhand(), player.getHeldItemOffhand(),
+                player.getItemStackFromSlot(EntityEquipmentSlot.HEAD), getUniqueID(), false);
+        if (problem != null) {
+            return problem;
         }
         // Signal runs from where the pilot stands: their body (home) while flying, since they ride the drone
         Vec3d home = RemoteSessions.homeOf(player);
@@ -718,8 +717,9 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
     private static UUID heldRemoteLink(EntityPlayer player) {
         for (EnumHand hand : EnumHand.values()) {
             ItemStack stack = player.getHeldItem(hand);
-            if (stack.getItem() == ModItems.fpvRemote) {
-                return ItemRemote.getLinkedDrone(stack);
+            UUID link = ItemRemoteController.heldLink(stack, false);
+            if (link != null) {
+                return link;
             }
         }
         return null;
@@ -1090,7 +1090,7 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
     public boolean processInitialInteract(EntityPlayer player, EnumHand hand) {
         ItemStack stack = player.getHeldItem(hand);
         if (world.isRemote) {
-            boolean handled = stack.getItem() == ModItems.fpvRemote || stack.getItem() == ModItems.fragGrenade || stack.getItem() instanceof ItemBomb
+            boolean handled = stack.getItem() == ModItems.remoteController || stack.getItem() == ModItems.fragGrenade || stack.getItem() instanceof ItemBomb
                     || stack.getItem() instanceof ItemBattery || (stack.isEmpty() && player.isSneaking());
             if (handled) {
                 player.swingArm(hand);
@@ -1106,10 +1106,10 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
             Feedback.deny(player);
             return true;
         }
-        if (stack.getItem() == ModItems.fpvRemote) {
+        if (stack.getItem() == ModItems.remoteController) {
             owner = player.getUniqueID();
             String nameKey = getDroneItemTranslationKey();
-            ItemRemote.link(stack, getUniqueID(), nameKey);
+            ItemRemoteController.link(stack, getUniqueID(), nameKey, false);
             Feedback.done(this, ModSounds.DRONE_LINK, 1.0F);
             player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.linked", new TextComponentTranslation(nameKey)), true);
             return true;

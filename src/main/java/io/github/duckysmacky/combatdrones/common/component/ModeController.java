@@ -97,9 +97,13 @@ public final class ModeController {
 
     public void requestToggle(EntityPlayerMP sender, boolean fromPlanner, FixedWingFlight.State flight, boolean blocked) {
         VehicleType type = host.getVehicleType();
-        boolean allowed = RemoteSessions.controllerOf(host) == sender || (fromPlanner && sender.getUniqueID().equals(host.getOwner()));
+        boolean allowed = fromPlanner ? RemoteSessions.canUsePlanner(sender) && host.isOwnedBy(sender)
+                : RemoteSessions.controllerOf(host) == sender;
         if (!allowed || type == null || !type.hasDualModes() || blocked || state.isSwitching()) {
             return;
+        }
+        if (fromPlanner) {
+            host.setControllerFlight(false);
         }
         boolean target = !isSecondary();
         holdHeading = flight.heading;

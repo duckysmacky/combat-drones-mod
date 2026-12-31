@@ -5,6 +5,10 @@ import io.github.duckysmacky.combatdrones.common.data.Loadout;
 import io.github.duckysmacky.combatdrones.common.data.VehicleType;
 import io.github.duckysmacky.combatdrones.common.data.VehicleTypes;
 import io.github.duckysmacky.combatdrones.common.entity.station.EntityRunway;
+import io.github.duckysmacky.combatdrones.common.entity.station.EntityLaunchRamp;
+import io.github.duckysmacky.combatdrones.common.item.ItemVehicle;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
 import io.github.duckysmacky.combatdrones.common.physics.Route;
 import io.github.duckysmacky.combatdrones.server.system.Emp;
 import net.minecraft.init.Bootstrap;
@@ -18,10 +22,12 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Collections;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 class AircraftBehaviourTest {
     private static final Path VEHICLES = Paths.get("src/main/resources/assets/combat_drones/vehicles");
@@ -29,6 +35,95 @@ class AircraftBehaviourTest {
     private static VehicleType load(String id) throws IOException {
         try (Reader reader = Files.newBufferedReader(VEHICLES.resolve(id + ".json"))) {
             return VehicleType.parse(id, reader);
+        }
+    }
+
+    @Test
+    void linkFollowsParkedMunitionIntoFlightAndRecoveryButNotAReplacement() throws IOException {
+        Bootstrap.register();
+        VehicleType type = load("loitering_light");
+        Map<String, VehicleType> previous = VehicleTypes.snapshot();
+        VehicleTypes.restore(Collections.singletonMap(type.getId(), type));
+        try {
+            Route route = Route.empty(Route.TerminalAction.LOITER);
+            EntityLaunchRamp ramp = new EntityLaunchRamp(null) {
+                {
+                    putUnit(type, null, 100, 1, new Loadout(), route);
+                }
+            };
+            UUID link = ramp.getLoadout().ensureVehicleId();
+            assertEquals(link, ramp.getLoadout().ensureVehicleId());
+            EntityAircraft unit = new EntityAircraft(null, type, null, route, 100, ramp.getLoadout(), 1, 0, 0, 0, 0);
+            unit.parkOn(ramp);
+            assertTrue(unit.isParked());
+            assertEquals(0, unit.getSyncedSpeed());
+            unit.startTakeoff(null);
+            assertFalse(unit.isParked());
+            assertEquals(type.getMaxSpeed() * 0.8, unit.getSyncedSpeed(), 0.001);
+            ramp.clearUnit();
+            assertNotEquals(link, ramp.getLoadout().ensureVehicleId());
+
+            NBTTagCompound tag = new NBTTagCompound();
+            unit.writeEntityToNBT(tag);
+            EntityAircraft loaded = new EntityAircraft(null);
+            loaded.readEntityFromNBT(tag);
+            assertEquals(link, loaded.getVehicleId());
+            ItemStack recovered = ItemVehicle.withLoadout(new ItemStack(Items.STICK), loaded.getLoadout());
+            assertEquals(link, ItemVehicle.getLoadout(recovered).clampTo(type).vehicleId);
+        } finally {
+            VehicleTypes.restore(previous);
+        }
+    }
+
+    @Test
+    void controllerKeepsTheRunwayLinkAndRouteThroughFlightAndDocking() throws IOException {
+        Bootstrap.register();
+        VehicleType type = load("gunship");
+        Map<String, VehicleType> previous = VehicleTypes.snapshot();
+        VehicleTypes.restore(Collections.singletonMap(type.getId(), type));
+        try {
+            class Runway extends EntityRunway {
+                Runway() {
+                    super(null);
+                }
+
+                void store(EntityAircraft plane) {
+                    putUnit(type, plane.getOwner(), plane.fuel, plane.getHealthFraction(), plane.getLoadout(), plane.getRoute());
+                }
+
+                EntityAircraft reloadAndLaunch() {
+                    NBTTagCompound saved = new NBTTagCompound();
+                    writeEntityToNBT(saved);
+                    clearUnit();
+                    readEntityFromNBT(saved);
+                    EntityAircraft plane = createUnit();
+                    clearUnit();
+                    return plane;
+                }
+            }
+            Runway runway = new Runway();
+            Route route = new Route(Collections.singletonList(new Route.Waypoint(100, 200, 80)), Route.TerminalAction.RETURN);
+            runway.store(new EntityAircraft(null, type, null, route, 100, new Loadout(), 1, 0, 0, 0, 0));
+            UUID link = runway.getLoadout().ensureVehicleId();
+            EntityAircraft plane = runway.reloadAndLaunch();
+            assertEquals(link, plane.getVehicleId());
+            plane.setControllerFlight(true);
+            plane.ensureLoiterOrbit(type);
+            plane.endControl();
+            runway.store(plane);
+            assertEquals(link, runway.getLoadout().vehicleId);
+            assertEquals(Route.TerminalAction.RETURN, runway.getRoute().getTerminal());
+            assertEquals(1, runway.getRoute().size());
+            assertEquals(100, runway.getRoute().get(0).x);
+            assertEquals(200, runway.getRoute().get(0).z);
+
+            plane.setRoute(Route.empty(Route.TerminalAction.LOITER));
+            plane.setControllerFlight(true);
+            plane.ensureLoiterOrbit(type);
+            plane.endControl();
+            assertEquals(0, plane.getRoute().size());
+        } finally {
+            VehicleTypes.restore(previous);
         }
     }
 

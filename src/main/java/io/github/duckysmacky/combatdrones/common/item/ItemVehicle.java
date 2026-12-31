@@ -83,7 +83,7 @@ public class ItemVehicle extends Item {
     }
 
     public static ItemStack withLoadout(ItemStack stack, Loadout loadout) {
-        if (!loadout.isEmpty()) {
+        if (loadout.vehicleId != null || !loadout.isEmpty()) {
             NBTTagCompound tag = stack.hasTagCompound() ? stack.getTagCompound() : new NBTTagCompound();
             writeLoadout(tag, loadout);
             stack.setTagCompound(tag);
@@ -94,6 +94,7 @@ public class ItemVehicle extends Item {
     /** The loadout under the shared keys an item, a ramp and a flying unit all save it with. */
     public static Loadout readLoadout(NBTTagCompound tag) {
         Loadout loadout = new Loadout();
+        loadout.vehicleId = tag.hasUniqueId("VehicleId") ? tag.getUniqueId("VehicleId") : null;
         loadout.setAmmo(0, tag.getInteger(TAG_AMMO));
         loadout.setAmmo(1, tag.getInteger(TAG_AMMO_SECONDARY));
         loadout.setAmmo(2, tag.getInteger(TAG_AMMO_TERTIARY));
@@ -105,6 +106,9 @@ public class ItemVehicle extends Item {
     }
 
     public static void writeLoadout(NBTTagCompound tag, Loadout loadout) {
+        if (loadout.vehicleId != null) {
+            tag.setUniqueId("VehicleId", loadout.vehicleId);
+        }
         tag.setInteger(TAG_AMMO, loadout.getAmmo(0));
         tag.setInteger(TAG_AMMO_SECONDARY, loadout.getAmmo(1));
         tag.setInteger(TAG_AMMO_TERTIARY, loadout.getAmmo(2));

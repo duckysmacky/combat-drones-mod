@@ -18,9 +18,11 @@ import io.github.duckysmacky.combatdrones.common.registry.ModSounds;
 import io.github.duckysmacky.combatdrones.common.inventory.CargoHolder;
 import io.github.duckysmacky.combatdrones.common.inventory.ContainerCargo;
 import io.github.duckysmacky.combatdrones.common.item.ItemVehicle;
+import io.github.duckysmacky.combatdrones.common.item.ItemRemoteController;
 import io.github.duckysmacky.combatdrones.common.item.ItemFuel;
 import io.github.duckysmacky.combatdrones.common.network.toclient.EffectPacket;
 import io.github.duckysmacky.combatdrones.server.system.PlannerServer;
+import io.github.duckysmacky.combatdrones.server.system.RemoteSessions;
 import io.github.duckysmacky.combatdrones.common.network.RouteCodec;
 import io.github.duckysmacky.combatdrones.common.physics.Route;
 import io.github.duckysmacky.combatdrones.common.data.CargoCrate;
@@ -142,9 +144,10 @@ public class EntityLaunchRamp extends LaunchStationEntity implements ChunkAnchor
     /** Knocked out by an EMP field: nothing launches from it until it wears off. */
     private static final DataParameter<Boolean> EMP_DISABLED = EntityDataManager.createKey(EntityLaunchRamp.class, DataSerializers.BOOLEAN);
 
+    private EntityAircraft parked;
     private Loadout loadout = new Loadout();
     private Route route = Route.empty(Route.TerminalAction.LOITER);
-    /** Linked to its owner's Mission Planner; a ramp's link is cleared whenever the unit leaves it, a runway's stays. */
+    /** Station link to the owner's Mission Planner, independent of the installed vehicle. */
     protected boolean linked;
     private final ChunkAnchor anchor = new ChunkAnchor(this);
     /** Ticks left EMP-disabled. */
@@ -271,7 +274,7 @@ public class EntityLaunchRamp extends LaunchStationEntity implements ChunkAnchor
         boolean opensCargo = hand == EnumHand.MAIN_HAND && getCrateCapacity() > 0 && stack.getItem() != ModItems.repairTool;
         if (world.isRemote) {
             boolean handled = opensCargo || stack.getItem() instanceof ItemVehicle || stack.getItem() instanceof ItemFuel || ammoWeapon(stack) != null
-                    || stack.getItem() == ModItems.missionPlanner || (stack.isEmpty() && player.isSneaking());
+                    || stack.getItem() == ModItems.remoteController || stack.getItem() == ModItems.missionPlanner || (stack.isEmpty() && player.isSneaking());
             if (handled) {
                 player.swingArm(hand);
             }
@@ -283,6 +286,17 @@ public class EntityLaunchRamp extends LaunchStationEntity implements ChunkAnchor
             refuel(player, stack);
         } else if (ammoWeapon(stack) != null) {
             loadAmmo(player, stack);
+        } else if (stack.getItem() == ModItems.remoteController) {
+            if (!isOwnedBy(player)) {
+                refuse(player, "message.combat_drones.ramp.not_owner");
+            } else if (!isLoaded()) {
+                refuse(player, "message.combat_drones.ramp.empty");
+            } else {
+                String name = "item.combat_drones." + getHeldTypeId() + ".name";
+                ItemRemoteController.link(stack, loadout.ensureVehicleId(), name, true);
+                Feedback.done(this, ModSounds.DRONE_LINK, 1.0F);
+                status(player, "message.combat_drones.linked", new TextComponentTranslation(name));
+            }
         } else if (stack.getItem() == ModItems.missionPlanner) {
             PlannerServer.linkAndOpen(player, this);
         } else if (stack.isEmpty() && player.isSneaking()) {
@@ -328,7 +342,12 @@ public class EntityLaunchRamp extends LaunchStationEntity implements ChunkAnchor
         linked = true;
         setFuel(Math.min(ItemVehicle.getFuel(stack), type.getBatteryOrFuelCapacity()));
         setUnitHealth(ItemVehicle.getHealth(stack));
-        loadout = ItemVehicle.getLoadout(stack).clampTo(type);
+        Loadout installed = ItemVehicle.getLoadout(stack).clampTo(type);
+        // Creative mode keeps the item, so installing another copy must not duplicate a live link.
+        if (installed.vehicleId != null && RemoteSessions.findLinked(world, installed.vehicleId) != null) {
+            installed.vehicleId = null;
+        }
+        loadout = installed;
         route = Route.empty(Route.TerminalAction.LOITER);
         if (!player.capabilities.isCreativeMode) {
             stack.shrink(1);
@@ -595,9 +614,39 @@ public class EntityLaunchRamp extends LaunchStationEntity implements ChunkAnchor
         return null;
     }
 
-    /** Server: launches the unit from the end of the rail along the ramp's heading; returns it, or null if empty. */
+    public boolean isParking(EntityAircraft unit) {
+        return !isDead && parked == unit && isLoaded() && world.getEntityByID(getEntityId()) == this;
+    }
+
+    public void releasePilot(EntityAircraft unit) {
+        if (parked == unit) {
+            parked = null;
+        }
+    }
+
+    public boolean hasPilot() {
+        return parked != null && !parked.isDead;
+    }
+
     @Nullable
-    public EntityAircraft launch() {
+    public EntityAircraft park() {
+        if (hasPilot()) {
+            return null;
+        }
+        EntityAircraft unit = createUnit();
+        if (unit == null) {
+            return null;
+        }
+        unit.parkOn(this);
+        if (!world.spawnEntity(unit)) {
+            return null;
+        }
+        parked = unit;
+        return unit;
+    }
+
+    @Nullable
+    protected EntityAircraft createUnit() {
         VehicleType type = getUnitType();
         if (type == null) {
             return null;
@@ -607,18 +656,31 @@ public class EntityLaunchRamp extends LaunchStationEntity implements ChunkAnchor
         double x = posX - Math.sin(radians) * RAIL_END * scale;
         double z = posZ + Math.cos(radians) * RAIL_END * scale;
         double y = posY + LAUNCH_HEIGHT * scale + LAUNCH_CLEARANCE;
-        EntityAircraft unit = new EntityAircraft(world, type, owner, route, fuel, loadout, getUnitHealth(), x, y, z, rotationYaw);
-        if (!world.spawnEntity(unit)) {
+        return new EntityAircraft(world, type, owner, route, fuel, loadout, getUnitHealth(), x, y, z, rotationYaw);
+    }
+
+    @Nullable
+    public EntityAircraft launch() {
+        boolean spawn = !hasPilot();
+        EntityAircraft unit = spawn ? createUnit() : parked;
+        if (unit == null) {
             return null;
         }
-        world.playSound(null, posX, posY, posZ, ModSounds.UNIT_LAUNCH, SoundCategory.NEUTRAL, 3.0F, 1.0F);
-        EffectPacket.launch(world, new Vec3d(posX, posY, posZ), Vec3d.fromPitchYaw(0, rotationYaw));
+        unit.startTakeoff(this instanceof EntityRunway ? ((EntityRunway) this).geometry() : null);
+        if (spawn && !world.spawnEntity(unit)) {
+            return null;
+        }
+        if (!getKind().isRunway()) {
+            world.playSound(null, posX, posY, posZ, ModSounds.UNIT_LAUNCH, SoundCategory.NEUTRAL, 3.0F, 1.0F);
+            EffectPacket.launch(world, new Vec3d(posX, posY, posZ), Vec3d.fromPitchYaw(0, rotationYaw));
+        }
         clearUnit();
         return unit;
     }
 
     /** Empties it. It keeps its owner and link: still theirs and on their map for the next unit (or a plane coming back). */
     public void clearUnit() {
+        parked = null;
         clearHeldUnit();
         setUnitHealth(1);
         loadout = new Loadout();
