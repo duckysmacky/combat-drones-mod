@@ -38,6 +38,8 @@ public class RenderAircraft extends Render<EntityAircraft> {
     /** A gun barrel kicks back this many model pixels and returns over this many ticks. */
     private static final float RECOIL_PIXELS = 2.5F;
     private static final float RECOIL_TICKS = 8.0F;
+    /** How far a mode light is drawn in front of its mounting point, blocks. */
+    private static final float LIGHT_PULL = 0.3F;
     /** Per unit: when (entity ticks) each `recoil_*` bone last fired. */
     private static final Map<Entity, Map<String, Float>> RECOIL = new WeakHashMap<>();
 
@@ -63,49 +65,79 @@ public class RenderAircraft extends Render<EntityAircraft> {
         pose(unit, type, model, running, partialTicks);
         float tint = unit.hitFlashTicks > 0 ? 0.35F : 1.0F; // hit flash, like mobs turning red
         GeoModels.render(model, 1.0F, tint, tint);
-        if (type.getFocus() == VehicleType.Focus.GUNNER && unit.isGunneryMode()) {
-            // Below the turret pivot (0, -8, -30) in model pixels, with GeoModels' Z flip.
-            GlStateManager.translate(0, -11.0 / 16, 30.0 / 16);
-            GlStateManager.rotate((float) -Math.toDegrees(rotation.angle), (float) rotation.x, (float) rotation.y, (float) rotation.z);
-            double distance = Math.sqrt(x * x + y * y + z * z);
-            glint(Math.max(0.35, distance * 0.008) * (1 + 0.12 * Math.sin((unit.ticksExisted + partialTicks) * 0.18)));
+        // Not for whoever is looking through this unit, so it can't blind their camera
+        ModeLight light = running && unit.isSecondaryMode() && unit != RemoteController.getUnit() ? modeLight(type) : null;
+        if (light != null) {
+            drawModeLight(light, rotation, Math.sqrt(x * x + y * y + z * z), unit.ticksExisted + partialTicks);
         }
         GlStateManager.popMatrix();
         super.doRender(unit, x, y, z, entityYaw, partialTicks);
     }
 
-    private void glint(double radius) {
+    @Nullable
+    private static ModeLight modeLight(VehicleType type) {
+        if (type.getFocus() == VehicleType.Focus.SCAN) {
+            return ModeLight.SCAN;
+        }
+        return type.getFocus() == VehicleType.Focus.GUNNER ? ModeLight.GUNNER : null;
+    }
+
+    /** Full-bright, camera-facing glows fixed to the airframe. Terrain hides them. */
+    private void drawModeLight(ModeLight light, AxisAngle4d airframe, double distance, float time) {
         boolean custom = CameraHandler.isCustomView();
-        GlStateManager.rotate(-(custom ? CameraHandler.getViewYaw() : renderManager.playerViewY), 0, 1, 0);
-        GlStateManager.rotate(custom ? CameraHandler.getViewPitch() : renderManager.playerViewX, 1, 0, 0);
+        boolean frontal = !custom && renderManager.options.thirdPersonView == 2;
+        float viewYaw = custom ? CameraHandler.getViewYaw() : renderManager.playerViewY;
+        float viewPitch = custom ? CameraHandler.getViewPitch() : renderManager.playerViewX;
+        double pulse = light.pulse(time);
+        double radius = light.radius(distance) * (0.8 + 0.2 * pulse);
+
         float block = OpenGlHelper.lastBrightnessX;
         float sky = OpenGlHelper.lastBrightnessY;
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
         GlStateManager.disableLighting();
         GlStateManager.disableTexture2D();
+        GlStateManager.disableCull();
         GlStateManager.depthMask(false);
         GlStateManager.enableBlend();
-        GlStateManager.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
+        GlStateManager.alphaFunc(GL11.GL_GREATER, 0.004F);
         GlStateManager.shadeModel(GL11.GL_SMOOTH);
-        flare(radius, radius, 0);
-        flare(radius * 1.6, radius * 0.14, 30);
-        flare(radius * 0.12, radius, 70);
+
+        for (double[] point : light.points) {
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(point[0], point[1], point[2]);
+            GlStateManager.rotate((float) -Math.toDegrees(airframe.angle), (float) airframe.x, (float) airframe.y, (float) airframe.z);
+            GlStateManager.rotate(-viewYaw, 0, 1, 0);
+            GlStateManager.rotate(frontal ? -viewPitch : viewPitch, 1, 0, 0);
+            // Toward the viewer, so the part the lamp sits in doesn't swallow its centre
+            GlStateManager.translate(0, 0, -LIGHT_PULL);
+            // The halo is painted over what's behind it, as added light barely shows against a day sky
+            GlStateManager.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
+            flare(radius, radius, light.halo, (int) (220 * pulse));
+            GlStateManager.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
+            flare(radius * 0.5, radius * 0.5, light.core, (int) (255 * pulse));
+            flare(radius * 1.8, radius * 0.12, light.halo, (int) (255 * pulse));
+            GlStateManager.popMatrix();
+        }
+
+        GlStateManager.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
         GlStateManager.shadeModel(GL11.GL_FLAT);
+        GlStateManager.alphaFunc(GL11.GL_GREATER, 0.1F);
         GlStateManager.disableBlend();
         GlStateManager.depthMask(true);
+        GlStateManager.enableCull();
         GlStateManager.enableTexture2D();
         GlStateManager.enableLighting();
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, block, sky);
     }
 
-    private static void flare(double width, double height, int core) {
+    private static void flare(double width, double height, int[] color, int alpha) {
         Tessellator tessellator = Tessellator.getInstance();
         BufferBuilder buffer = tessellator.getBuffer();
         buffer.begin(GL11.GL_TRIANGLE_FAN, DefaultVertexFormats.POSITION_COLOR);
-        buffer.pos(0, 0, 0).color(255, core, core, 255).endVertex();
+        buffer.pos(0, 0, 0).color(color[0], color[1], color[2], alpha).endVertex();
         for (int i = 0; i <= 16; i++) {
             double angle = i * Math.PI / 8;
-            buffer.pos(width * Math.cos(angle), height * Math.sin(angle), 0).color(255, 0, 0, 0).endVertex();
+            buffer.pos(width * Math.cos(angle), height * Math.sin(angle), 0).color(color[0], color[1], color[2], 0).endVertex();
         }
         tessellator.draw();
     }
