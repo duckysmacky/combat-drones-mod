@@ -137,6 +137,9 @@ final class FlightDisplay {
             Ui.labelled(OsdFont.Icon.THROTTLE, throttle, left, y + 66, color);
             Ui.bar(left + 40, y + 68, 40, 3, RemoteController.getThrottle(), color);
         }
+        if (Widgets.showEngineStatus(unit)) {
+            Widgets.engineStatus(throttle != null ? left + 85 : left, y + 66, unit.isEngineRunning());
+        }
 
         if (feed == Feed.NOSECAM) {
             Ui.brackets(x, y, 22, 16, 7, color);

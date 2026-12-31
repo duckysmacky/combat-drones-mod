@@ -86,6 +86,8 @@ public final class RemoteController {
     private static int unitId = -1;
     private static int droneId = -1;
     private static boolean advanced;
+    private static int activeSlot;
+    private static boolean parkedHintSent;
 
     /** Where the body stands during a remote session (signal is measured from here), or null. */
     @Nullable
@@ -306,6 +308,8 @@ public final class RemoteController {
         unitId = id;
         control = underControl;
         usesController = controller;
+        activeSlot = slot;
+        parkedHintSent = false;
         if (controller) {
             while (DroneKeys.MOTORS.isPressed()) {
                 // A press queued before connecting must not launch a parked unit.
@@ -331,6 +335,12 @@ public final class RemoteController {
         }
     }
 
+    static TextComponentTranslation parkedLaunchMessage(int slot, String launchKey, String exitKey) {
+        return slot > 0
+                ? new TextComponentTranslation("message.combat_drones.remote.slot_parked", slot, launchKey)
+                : new TextComponentTranslation("message.combat_drones.remote.parked_started", launchKey, exitKey);
+    }
+
     private static void stop(Minecraft minecraft) {
         stopSeekerTone(minecraft);
         lastSeekerProgress = 0;
@@ -343,6 +353,8 @@ public final class RemoteController {
         unitId = -1;
         unit = null;
         control = false;
+        activeSlot = 0;
+        parkedHintSent = false;
     }
 
     private static void stopSeekerTone(Minecraft minecraft) {
@@ -405,6 +417,11 @@ public final class RemoteController {
             ModNetwork.CHANNEL.sendToServer(new AircraftEnginePacket(unitId));
         }
         if (unit != null && unit == entity && unit.isParked()) {
+            if (control && !parkedHintSent) {
+                parkedHintSent = true;
+                player.sendStatusMessage(parkedLaunchMessage(activeSlot,
+                        Tooltips.keyName(DroneKeys.MOTORS), Tooltips.keyName(DroneKeys.TOGGLE_FPV)), true);
+            }
             takeMouseMovement();
             DroneKeys.BOMB_SIGHT.isPressed();
             consumeFlareTrigger();

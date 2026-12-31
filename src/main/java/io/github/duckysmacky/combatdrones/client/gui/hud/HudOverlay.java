@@ -3,9 +3,7 @@ package io.github.duckysmacky.combatdrones.client.gui.hud;
 import io.github.duckysmacky.combatdrones.common.config.ClientConfig;
 
 import io.github.duckysmacky.combatdrones.client.cache.ClientIntel;
-import io.github.duckysmacky.combatdrones.client.input.DroneKeys;
 import io.github.duckysmacky.combatdrones.client.input.LauncherController;
-import io.github.duckysmacky.combatdrones.client.render.overlay.Tooltips;
 import io.github.duckysmacky.combatdrones.client.input.PilotController;
 import io.github.duckysmacky.combatdrones.client.input.RemoteController;
 import io.github.duckysmacky.combatdrones.CombatDrones;
@@ -125,9 +123,6 @@ public final class HudOverlay {
                 MissileFeed.draw(resolution, (EntityCruiseMissile) unit);
             } else {
                 AircraftFeed.draw(resolution, unit, unit.getVehicleType(), feed, event.getPartialTicks());
-                if (unit.isParked() || unit.getVehicleType().getCategory() == VehicleType.Category.PLANE) {
-                    drawEngine(resolution, unit);
-                }
             }
         } else if (feed != null && drone != null) {
             Widgets.hitFlash(resolution, drone.hitFlashTicks);
@@ -178,18 +173,6 @@ public final class HudOverlay {
         if (instruments && alerts > 0) {
             GlStateManager.popMatrix();
         }
-    }
-
-    private static void drawEngine(ScaledResolution resolution, EntityAircraft unit) {
-        boolean running = unit.isEngineRunning();
-        String key = running ? "hud.combat_drones.engine.on" : "hud.combat_drones.engine.off";
-        String text = I18n.format(key);
-        if (unit.isParked()) {
-            text = I18n.format("hud.combat_drones.engine.parked", Tooltips.keyName(DroneKeys.MOTORS));
-        } else if (RemoteController.isControl() && !unit.isDisabled()) {
-            text = I18n.format("hud.combat_drones.engine.toggle", text, Tooltips.keyName(DroneKeys.MOTORS));
-        }
-        Ui.textCentered(text, resolution.getScaledWidth() / 2, resolution.getScaledHeight() / 2 + 88, running ? Ui.OK : Ui.WARN);
     }
 
     /**

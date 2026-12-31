@@ -226,9 +226,13 @@ public final class AircraftFeed {
         Widgets.horizon(resolution, centerX, centerY, pitch, roll, green, true);
         flightPath(centerX, centerY, green);
 
-        if (RemoteController.isStickControl()) {
+        boolean stick = RemoteController.isStickControl();
+        if (stick) {
             Ui.labelled(OsdFont.Icon.THROTTLE, I18n.format("hud.combat_drones.percent", Ui.percent(RemoteController.getThrottle())), left, bottom + 16, green);
             Ui.bar(left + 40, bottom + 18, 40, 3, RemoteController.getThrottle(), green);
+        }
+        if (Widgets.showEngineStatus(unit)) {
+            Widgets.engineStatus(stick ? left + 85 : left, bottom + 16, unit.isEngineRunning());
         }
         Ui.labelled(OsdFont.Icon.HEALTH, healthText, left, bottom + 16 + Ui.LINE, healthColor == Ui.TEXT ? green : healthColor);
 
@@ -361,7 +365,10 @@ public final class AircraftFeed {
         Ui.text(I18n.format("hud.combat_drones.heading", Math.round(heading)), left, bottom - 4 * Ui.LINE, Ui.DIM);
         Ui.labelled(OsdFont.Icon.ALTITUDE, I18n.format("hud.combat_drones.metres", Widgets.number(altitude)), left, bottom - 3 * Ui.LINE, Ui.TEXT);
         Ui.labelled(OsdFont.Icon.SPEED, I18n.format("hud.combat_drones.blocks_per_second", Math.round(speed)), left, bottom - 2 * Ui.LINE, Ui.TEXT);
-        Ui.labelled(OsdFont.Icon.FUEL, fuelText, left, bottom - Ui.LINE, fuelColor);
+        int fuelWidth = Ui.labelled(OsdFont.Icon.FUEL, fuelText, left, bottom - Ui.LINE, fuelColor);
+        if (Widgets.showEngineStatus(unit)) {
+            Widgets.engineStatus(left + fuelWidth + 5, bottom - Ui.LINE, unit.isEngineRunning());
+        }
         Ui.labelled(OsdFont.Icon.HEALTH, healthText, left, bottom, healthColor);
         if (RemoteController.isGunner()) {
             Ui.textCentered(I18n.format("hud.combat_drones.gunship.controls", GameSettings.getKeyDisplayString(DroneKeys.SWITCH_WEAPON.getKeyCode()),
@@ -459,6 +466,9 @@ public final class AircraftFeed {
             Ui.text(I18n.format("hud.combat_drones.flares_active"), left, top + Ui.LINE * 5, Ui.blink(3) ? Ui.WARN : Ui.alpha(Ui.WARN, 0.55F));
         }
         Ui.labelledRight(OsdFont.Icon.FUEL, fuelText, right, top, fuelColor);
+        if (Widgets.showEngineStatus(unit)) {
+            Widgets.engineStatus(right - Ui.width(fuelText) - 22, top, unit.isEngineRunning());
+        }
         Ui.labelledRight(OsdFont.Icon.HEALTH, healthText, right, top + Ui.LINE, healthColor);
         Widgets.marks(right, top + Ui.LINE * 2);
 
@@ -495,7 +505,10 @@ public final class AircraftFeed {
                 RemoteController.getZoom() > 1 ? Ui.SELECT : Ui.DIM);
         Ui.textRight(I18n.format("hud.combat_drones.position", MathHelper.floor(unit.posX), MathHelper.floor(unit.posZ)), right - 4, bottom + 17, Ui.DIM);
 
-        Ui.labelled(OsdFont.Icon.FUEL, fuelText, left, bottom - 4, fuelColor);
+        int fuelWidth = Ui.labelled(OsdFont.Icon.FUEL, fuelText, left, bottom - 4, fuelColor);
+        if (Widgets.showEngineStatus(unit)) {
+            Widgets.engineStatus(left + fuelWidth + 5, bottom - 4, unit.isEngineRunning());
+        }
         Ui.labelledRight(OsdFont.Icon.HEALTH, healthText, right, bottom - 4, healthColor);
         drawFlares(unit, type, right, bottom - 4 - Ui.LINE - 6, Ui.TEXT);
         if (unit.isDispensingFlares()) {
@@ -529,6 +542,9 @@ public final class AircraftFeed {
         Ui.text(mode, left, top, Ui.TEXT);
         states(unit, left, top + Ui.LINE, Ui.TEXT);
         Ui.labelledRight(OsdFont.Icon.FUEL, fuelText, right, top, fuelColor);
+        if (Widgets.showEngineStatus(unit)) {
+            Widgets.engineStatus(right - Ui.width(fuelText) - 22, top, unit.isEngineRunning());
+        }
         Ui.labelledRight(OsdFont.Icon.HEALTH, healthText, right, top + Ui.LINE, healthColor);
         Widgets.marks(right, top + Ui.LINE * 2);
         Ui.labelled(OsdFont.Icon.SPEED, I18n.format("hud.combat_drones.blocks_per_second", Math.round(speed)), left, bottom + 16, Ui.TEXT);

@@ -1,6 +1,7 @@
 package io.github.duckysmacky.combatdrones.client.gui.hud;
 
 import io.github.duckysmacky.combatdrones.client.cache.ClientIntel;
+import io.github.duckysmacky.combatdrones.common.data.VehicleType;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
 import io.github.duckysmacky.combatdrones.common.entity.base.LockOnCarrier;
 import io.github.duckysmacky.combatdrones.common.util.Raytrace;
@@ -287,6 +288,36 @@ public final class Widgets {
             Ui.textCentered(text, centerX, y, Ui.DANGER);
         }
         return y + Ui.LINE;
+    }
+
+    /** True when the aircraft HUD should show an engine on/off indicator. */
+    static boolean showEngineStatus(EntityAircraft unit) {
+        VehicleType type = unit.getVehicleType();
+        return unit.isParked() || (type != null && type.getCategory() == VehicleType.Category.PLANE);
+    }
+
+    /**
+     * Compact 7x7 engine status symbol: an open power ring with a vertical stem when running,
+     * or a closed ring with a diagonal slash when off or parked.
+     */
+    static void engineStatus(int x, int y, boolean running) {
+        int color = running ? Ui.OK : Ui.WARN;
+        Ui.rect(x - 1, y - 1, x + 8, y + 8, Ui.SHADE);
+        Ui.rect(x, y + 2, x + 1, y + 5, color);
+        Ui.rect(x + 6, y + 2, x + 7, y + 5, color);
+        Ui.rect(x + 1, y + 1, x + 2, y + 2, color);
+        Ui.rect(x + 5, y + 1, x + 6, y + 2, color);
+        Ui.rect(x + 1, y + 5, x + 2, y + 6, color);
+        Ui.rect(x + 5, y + 5, x + 6, y + 6, color);
+        Ui.rect(x + 2, y + 6, x + 5, y + 7, color);
+        if (running) {
+            Ui.rect(x + 3, y, x + 4, y + 4, color);
+        } else {
+            Ui.rect(x + 2, y, x + 5, y + 1, color);
+            Ui.rect(x + 4, y + 2, x + 5, y + 3, color);
+            Ui.rect(x + 3, y + 3, x + 4, y + 4, color);
+            Ui.rect(x + 2, y + 4, x + 3, y + 5, color);
+        }
     }
 
     /** The vehicle was just hit: red closes in from the screen edges and fades over the flash. */
