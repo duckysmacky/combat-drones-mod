@@ -25,6 +25,7 @@ import io.github.duckysmacky.combatdrones.common.item.ItemEmpGun;
 import io.github.duckysmacky.combatdrones.common.data.VehicleType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.Item;
@@ -37,6 +38,7 @@ import net.minecraftforge.fml.relauncher.Side;
 
 import javax.annotation.Nullable;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -140,16 +142,27 @@ public final class HudOverlay {
         }
         int top = 4;
         VehicleState state = viewedState();
+        List<ClientIntel.Warning> warnings = ClientIntel.getWarnings();
+        boolean strike = Minecraft.getSystemTime() < strikeAlertUntil;
+        boolean instruments = FlightDisplay.supports(feed);
+        int alerts = Math.min(warnings.size(), ClientConfig.maxLockWarnings) + (strike ? 1 : 0)
+                + (state == VehicleState.FLYING ? 0 : 1) + (ClientIntel.getScannedMillisLeft() > 0 ? 1 : 0);
+        if (instruments && alerts > 0) {
+            float scale = FlightDisplay.alertScale(resolution.getScaledWidth(), resolution.getScaledHeight(), alerts);
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(resolution.getScaledWidth() / 2 * (1 - scale), 0, 0);
+            GlStateManager.scale(scale, scale, 1);
+        }
         if (state != VehicleState.FLYING) {
             drawDownedAlert(resolution, top, state);
             top += 38;
         }
-        if (Minecraft.getSystemTime() < strikeAlertUntil) {
-            drawStrikeAlert(resolution);
+        if (strike) {
+            drawStrikeAlert(resolution, instruments ? top : 4);
             top += 38;
         }
         int shown = 0;
-        for (ClientIntel.Warning warning : ClientIntel.getWarnings()) {
+        for (ClientIntel.Warning warning : warnings) {
             if (shown++ >= ClientConfig.maxLockWarnings) {
                 break;
             }
@@ -157,6 +170,9 @@ public final class HudOverlay {
             top += 38;
         }
         drawScannedAlert(resolution, top);
+        if (instruments && alerts > 0) {
+            GlStateManager.popMatrix();
+        }
     }
 
     /**
@@ -222,6 +238,10 @@ public final class HudOverlay {
         if (event.phase != TickEvent.Phase.END || Minecraft.getMinecraft().isGamePaused()) {
             return;
         }
+        Feed feed = currentFeed();
+        if (FlightDisplay.supports(feed)) {
+            FlightDisplay.update(RemoteController.getUnit(), feed);
+        }
         VehicleState state = viewedState();
         if (state == VehicleState.FLYING) {
             alarmDelay = 0;
@@ -249,14 +269,14 @@ public final class HudOverlay {
     }
 
     /** Blinking red banner at the top of the screen, double size: a cruise missile is diving on this area. */
-    private static void drawStrikeAlert(ScaledResolution resolution) {
+    private static void drawStrikeAlert(ScaledResolution resolution, int top) {
         int centerX = resolution.getScaledWidth() / 2;
         boolean bright = Ui.blink(2);
         String title = I18n.format("hud.combat_drones.strike_alert");
         int halfWidth = Ui.width(title) + 14;
-        Ui.rect(centerX - halfWidth, 4, centerX + halfWidth, 38, bright ? 0xF08A1F20 : 0xF05E1418);
-        Ui.frame(centerX - halfWidth, 4, halfWidth * 2, 34);
-        Ui.textScaled(title, centerX, 9, 2, bright ? Ui.TEXT : 0xFFEE7A5E);
-        Ui.textCentered(I18n.format("hud.combat_drones.strike_alert.sub"), centerX, 27, Ui.TEXT);
+        Ui.rect(centerX - halfWidth, top, centerX + halfWidth, top + 34, bright ? 0xF08A1F20 : 0xF05E1418);
+        Ui.frame(centerX - halfWidth, top, halfWidth * 2, 34);
+        Ui.textScaled(title, centerX, top + 5, 2, bright ? Ui.TEXT : 0xFFEE7A5E);
+        Ui.textCentered(I18n.format("hud.combat_drones.strike_alert.sub"), centerX, top + 23, Ui.TEXT);
     }
 }

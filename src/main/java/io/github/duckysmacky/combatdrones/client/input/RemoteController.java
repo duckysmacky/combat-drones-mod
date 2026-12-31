@@ -82,7 +82,7 @@ public final class RemoteController {
     private static final double START_THROTTLE = 0.7;
 
     private static int unitId = -1;
-    /** Where the body stands while flying a hand-flown drone (signal is measured from here), or null. */
+    /** Where the body stands during a remote session (signal is measured from here), or null. */
     @Nullable
     private static Vec3d droneHome;
     private static boolean control;
@@ -280,8 +280,8 @@ public final class RemoteController {
             }
             return;
         }
+        droneHome = home;
         if (drone) {
-            droneHome = home;
             return;
         }
         unitId = id;

@@ -24,7 +24,7 @@ public final class ClientConfig {
                 "Mouse sensitivity when flying a ramp unit by hand (1 = default).");
         staticIntensity = defaults.number("client.staticIntensity",
                 (Double) ModConfig.compiledDefault(ClientConfig.class, "staticIntensity"), 0, 1,
-                "Strength of the analog-goggle static while flying (0 = off). Also scales gunner CRT lines.");
+                "Strength of goggle and plane static and gunner CRT lines. 0 also disables camera shaders.");
         maxEngineVoices = (int) defaults.number("client.maxEngineVoices",
                 (Integer) ModConfig.compiledDefault(ClientConfig.class, "maxEngineVoices"), 1, 32,
                 "How many drone/plane engines you hear at once: the nearest ones in earshot.");

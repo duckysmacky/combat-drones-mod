@@ -29,6 +29,7 @@ public final class CameraHandler {
     private static boolean customView;
     private static float viewYaw;
     private static float viewPitch;
+    private static float viewRoll;
 
     private CameraHandler() {
     }
@@ -69,6 +70,7 @@ public final class CameraHandler {
         customView = true;
         viewYaw = yaw;
         viewPitch = pitch;
+        viewRoll = roll;
     }
 
     /** True while this frame's camera is a remote unit's or an FPV drone's (see {@link #getViewYaw}). */
@@ -82,6 +84,10 @@ public final class CameraHandler {
 
     public static float getViewPitch() {
         return viewPitch;
+    }
+
+    public static float getViewRoll() {
+        return viewRoll;
     }
 
     /** Zoomed look camera: narrower field of view. */

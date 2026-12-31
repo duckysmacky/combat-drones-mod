@@ -106,10 +106,22 @@ public final class Ui {
             for (int sideY = -1; sideY <= 1; sideY += 2) {
                 int cornerX = centerX + sideX * halfWidth;
                 int cornerY = centerY + sideY * halfHeight;
-                hline(Math.min(cornerX, cornerX - sideX * arm), Math.max(cornerX, cornerX - sideX * arm) + 1, cornerY, argb);
-                vline(cornerX, Math.min(cornerY, cornerY - sideY * arm), Math.max(cornerY, cornerY - sideY * arm) + 1, argb);
+                corner(cornerX, cornerY, -sideX * arm, -sideY * arm, argb);
             }
         }
+    }
+
+    static void corner(int x, int y, int dx, int dy, int argb) {
+        cornerLayer(x, y, dx, dy, 1, SHADE);
+        cornerLayer(x, y, dx, dy, 0, argb);
+    }
+
+    private static void cornerLayer(int x, int y, int dx, int dy, int pad, int argb) {
+        // The horizontal span owns the entire joint, including its outline.
+        rect(Math.min(x, x + dx) - pad, y - pad, Math.max(x, x + dx) + pad + 1, y + pad + 1, argb);
+        int top = dy < 0 ? y + dy - pad : y + pad + 1;
+        int bottom = dy < 0 ? y - pad : y + dy + pad + 1;
+        rect(x - pad, top, x + pad + 1, bottom, argb);
     }
 
     public static int text(String text, float x, float y, int argb) {
@@ -195,6 +207,11 @@ public final class Ui {
 
     /** A quad whose alpha runs from one edge to the opposite one: screen-edge flashes and vignettes. */
     public static void fade(double x0, double y0, double x1, double y1, int rgb, int alphaStart, int alphaEnd, boolean vertical) {
+        fade(x0, y0, x1, y1, rgb, alphaStart, alphaEnd, vertical, 0, 0);
+    }
+
+    static void fade(double x0, double y0, double x1, double y1, int rgb, int alphaStart, int alphaEnd, boolean vertical,
+                     int startInset, int endInset) {
         int red = rgb >> 16 & 0xFF;
         int green = rgb >> 8 & 0xFF;
         int blue = rgb & 0xFF;
@@ -206,10 +223,14 @@ public final class Ui {
         GlStateManager.shadeModel(GL11.GL_SMOOTH);
         BufferBuilder buffer = Tessellator.getInstance().getBuffer();
         buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
-        buffer.pos(x0, y1, 0).color(red, green, blue, vertical ? alphaEnd : alphaStart).endVertex();
-        buffer.pos(x1, y1, 0).color(red, green, blue, alphaEnd).endVertex();
-        buffer.pos(x1, y0, 0).color(red, green, blue, vertical ? alphaStart : alphaEnd).endVertex();
-        buffer.pos(x0, y0, 0).color(red, green, blue, alphaStart).endVertex();
+        int sx = vertical ? startInset : 0;
+        int sy = vertical ? 0 : startInset;
+        int ex = vertical ? endInset : 0;
+        int ey = vertical ? 0 : endInset;
+        buffer.pos(x0 + ex, y1 - sy, 0).color(red, green, blue, vertical ? alphaEnd : alphaStart).endVertex();
+        buffer.pos(x1 - ex, y1 - ey, 0).color(red, green, blue, alphaEnd).endVertex();
+        buffer.pos(x1 - sx, y0 + ey, 0).color(red, green, blue, vertical ? alphaStart : alphaEnd).endVertex();
+        buffer.pos(x0 + sx, y0 + sy, 0).color(red, green, blue, alphaStart).endVertex();
         Tessellator.getInstance().draw();
         GlStateManager.shadeModel(GL11.GL_FLAT);
         GlStateManager.enableAlpha();

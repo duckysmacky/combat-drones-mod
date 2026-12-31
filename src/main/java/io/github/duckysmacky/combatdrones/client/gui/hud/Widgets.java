@@ -74,8 +74,10 @@ public final class Widgets {
                 Ui.textCentered(compass(degrees), x + 1, y - 9, color);
             }
         }
-        Ui.block(centerX, y + 6, centerX + 1, y + 7, color);
-        Ui.block(centerX - 1, y + 7, centerX + 2, y + 8, color);
+        Ui.rect(centerX - 1, y + 5, centerX + 2, y + 6, Ui.SHADE);
+        Ui.rect(centerX - 2, y + 6, centerX + 3, y + 9, Ui.SHADE);
+        Ui.rect(centerX, y + 6, centerX + 1, y + 7, color);
+        Ui.rect(centerX - 1, y + 7, centerX + 2, y + 8, color);
     }
 
     private static String compass(int degrees) {
@@ -94,7 +96,7 @@ public final class Widgets {
     }
 
     public static void speedLadder(int x, int centerY, double speed, int color) {
-        ladderTicks(x, centerY, speed, SPEED_PIXELS, SPEED_TICK, true, color);
+        ladderTicks(x, centerY, speed, SPEED_PIXELS, SPEED_TICK, true, false, color);
         Ui.text(I18n.format("hud.combat_drones.blocks_per_second", String.format(Locale.ROOT, "%.1f", speed)),
                 x, centerY + LADDER_HALF_HEIGHT + 4, color);
     }
@@ -104,7 +106,7 @@ public final class Widgets {
      * at the centre line, pointing inwards.
      */
     public static void ladder(int x, int centerY, double value, double pixelsPerUnit, int tick, boolean onLeft, int color) {
-        ladderTicks(x, centerY, value, pixelsPerUnit, tick, onLeft, color);
+        ladderTicks(x, centerY, value, pixelsPerUnit, tick, onLeft, true, color);
         String current = String.valueOf(Math.round(value));
         int boxWidth = Ui.width(current) + 7;
         int boxX = onLeft ? x : x - boxWidth;
@@ -115,12 +117,12 @@ public final class Widgets {
         Ui.block(arrowX, centerY - 1, arrowX + 2, centerY + 1, color);
     }
 
-    private static void ladderTicks(int x, int centerY, double value, double pixelsPerUnit, int tick, boolean onLeft, int color) {
+    private static void ladderTicks(int x, int centerY, double value, double pixelsPerUnit, int tick, boolean onLeft, boolean boxed, int color) {
         int visible = (int) (LADDER_HALF_HEIGHT / pixelsPerUnit);
         int first = (int) Math.floor((value - visible) / tick) * tick;
         for (int mark = first; mark <= value + visible; mark += tick) {
             int y = centerY - (int) Math.round((mark - value) * pixelsPerUnit);
-            if (Math.abs(y - centerY) > LADDER_HALF_HEIGHT || mark < 0) {
+            if (Math.abs(y - centerY) > LADDER_HALF_HEIGHT || mark < 0 || (boxed && Math.abs(y - centerY) <= 7)) {
                 continue;
             }
             boolean major = mark % (tick * 2) == 0;
@@ -171,6 +173,27 @@ public final class Widgets {
                 Ui.hline(-34, -18, y, color);
                 Ui.hline(19, 35, y, color);
                 Ui.text(String.valueOf(Math.abs(degrees)), 38, y - 3, color);
+            }
+        }
+        GlStateManager.popMatrix();
+    }
+
+    /** Keep the rotating ladder inside the flight display's central 84 pixels even at full bank. */
+    static void compactHorizon(ScaledResolution resolution, int x, int y, float pitch, float roll, int color, boolean ladder) {
+        double halfFov = Math.toRadians(Minecraft.getMinecraft().gameSettings.fovSetting / 2.0);
+        double scale = resolution.getScaledHeight() / 2.0 / Math.tan(halfFov) * Math.toRadians(1);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(x, y, 0);
+        GlStateManager.rotate(-roll, 0, 0, 1);
+        for (int degrees = -30; degrees <= 30; degrees += 10) {
+            int level = (int) Math.round((-pitch - degrees) * scale);
+            if (degrees == 0 && Math.abs(level) <= 23) {
+                Ui.hline(-34, -15, level, color);
+                Ui.hline(16, 35, level, color);
+            } else if (ladder && degrees != 0 && Math.abs(level) <= 26) {
+                int end = degrees > 0 ? 2 : -2;
+                Ui.corner(-24, level, 8, end, color);
+                Ui.corner(24, level, -8, end, color);
             }
         }
         GlStateManager.popMatrix();
@@ -274,10 +297,10 @@ public final class Widgets {
         int alpha = Math.min(150, flashTicks * 26);
         int width = resolution.getScaledWidth();
         int height = resolution.getScaledHeight();
-        int depth = Math.max(24, height / 5);
-        Ui.fade(0, 0, width, depth, 0xD94F3C, alpha, 0, true);
-        Ui.fade(0, height - depth, width, height, 0xD94F3C, 0, alpha, true);
-        Ui.fade(0, 0, depth, height, 0xD94F3C, alpha, 0, false);
-        Ui.fade(width - depth, 0, width, height, 0xD94F3C, 0, alpha, false);
+        int depth = Math.min(width / 2, Math.max(24, height / 5));
+        Ui.fade(0, 0, width, depth, 0xD94F3C, alpha, 0, true, 0, depth);
+        Ui.fade(0, height - depth, width, height, 0xD94F3C, 0, alpha, true, depth, 0);
+        Ui.fade(0, 0, depth, height, 0xD94F3C, alpha, 0, false, 0, depth);
+        Ui.fade(width - depth, 0, width, height, 0xD94F3C, 0, alpha, false, depth, 0);
     }
 }

@@ -4,7 +4,7 @@
     "control": "STICK",
     "planner": true,
     "hud": {
-      "flight": "FLIGHT"
+      "flight": "STRIKER"
     },
     "weapons": [
       "ROCKET_POD"

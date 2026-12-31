@@ -5,7 +5,7 @@
     "planner": true,
     "focus": "DROP",
     "hud": {
-      "flight": "BOMBER",
+      "flight": "STEALTH",
       "focus": "BOMBSIGHT"
     },
     "weapons": [

@@ -13,14 +13,19 @@ public enum Feed {
     DIGITAL(null),
     /** Light munition: a monochrome electro-optical seeker with a target gate. */
     SEEKER("seeker"),
-    /** Heavy munition: a cheap, noisy nose camera with a bare OSD. */
+    /** Heavy munition: a cheap, noisy nose camera with a dive gate. */
     NOSECAM("nosecam"),
-    /** Striker and Spitfire: a green head-up display over a clear picture. */
+    /** Standard green flight instruments. */
     FLIGHT(null),
+    STRIKER(null),
+    SPITFIRE(null),
+    UAV_FLIGHT(null),
     /** Viper fighter jet: green military HUD with air-to-air / SEAD seeker ring, weapon selector and flare counter. */
     FIGHTER(null),
-    /** Stealth Bomber from the cockpit: the planes' head-up display plus the bay. */
+    /** Standard flight instruments with a drop bay. */
     BOMBER(null),
+    STEALTH(null),
+    CARGO(null),
     /** Stealth Bomber's bombsight: a monochrome look straight down with a drift line and range ladder. */
     BOMBSIGHT("seeker"),
     /** Gunship in Gunnery mode: a white-hot turret sight with fire-control symbology. */

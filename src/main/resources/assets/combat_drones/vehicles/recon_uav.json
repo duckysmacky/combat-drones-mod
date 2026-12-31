@@ -5,7 +5,7 @@
     "planner": true,
     "focus": "SCAN",
     "hud": {
-      "flight": "FLIGHT",
+      "flight": "UAV_FLIGHT",
       "focus": "RECON"
     },
     "sensor": true,

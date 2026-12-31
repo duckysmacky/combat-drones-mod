@@ -1,8 +1,7 @@
 package io.github.duckysmacky.combatdrones.client.gui.hud;
 
-import io.github.duckysmacky.combatdrones.common.config.ClientConfig;
 import io.github.duckysmacky.combatdrones.CombatDrones;
-import io.github.duckysmacky.combatdrones.client.gui.hud.HudOverlay;
+import io.github.duckysmacky.combatdrones.common.config.ClientConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.EntityRenderer;
 import net.minecraft.client.renderer.OpenGlHelper;
@@ -44,7 +43,8 @@ public final class FeedShader {
             return;
         }
         Feed feed = HudOverlay.currentFeed();
-        ResourceLocation wanted = feed == null || feed.shader == null || ClientConfig.staticIntensity <= 0 || !OpenGlHelper.shadersSupported
+        ResourceLocation wanted = feed == null || feed.shader == null || ClientConfig.staticIntensity <= 0
+                || !OpenGlHelper.shadersSupported || !OpenGlHelper.isFramebufferEnabled()
                 || minecraft.gameSettings.thirdPersonView != 0 ? null : new ResourceLocation(CombatDrones.MOD_ID, "shaders/post/" + feed.shader + ".json");
         EntityRenderer renderer = minecraft.entityRenderer;
         if (wanted == null || FAILED.contains(wanted)) {
@@ -57,6 +57,9 @@ public final class FeedShader {
             return;
         }
         if (!wanted.equals(loaded) || !renderer.isShaderActive()) {
+            if (loaded != null && renderer.isShaderActive()) {
+                renderer.stopUseShader();
+            }
             renderer.loadShader(wanted);
             if (renderer.isShaderActive()) {
                 loaded = wanted;

@@ -715,6 +715,7 @@ tooltip.combat_drones.drone.ammo.flare_pod=Flare Salvos
 hud.combat_drones.ammo.air_missile=MSL %s/%s
 hud.combat_drones.ammo.flare_pod=FLR %s/%s
 hud.combat_drones.fighter.flares=FLR %s/%s [%s]
+hud.combat_drones.weapon.flares=FLR %s/%s [%s]
 hud.combat_drones.afterburner=AFTERBURNER
 hud.combat_drones.flares_active=FLARES DISPENSING
 hud.combat_drones.fighter.hint=%s: WEAPON

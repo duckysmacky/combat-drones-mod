@@ -9,6 +9,7 @@ import io.github.duckysmacky.combatdrones.CombatDrones;
 import io.github.duckysmacky.combatdrones.client.gui.hud.Feed;
 import io.github.duckysmacky.combatdrones.client.gui.hud.FeedShader;
 import io.github.duckysmacky.combatdrones.client.gui.hud.Ui;
+import io.github.duckysmacky.combatdrones.common.data.VehicleType;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityCruiseMissile;
 import io.github.duckysmacky.combatdrones.common.entity.vehicle.EntityAircraft;
 import net.minecraft.client.gui.ScaledResolution;
@@ -23,20 +24,23 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.Side;
 import org.lwjgl.opengl.GL11;
 
+import javax.annotation.Nullable;
 import java.util.Random;
 
 /**
- * Analog FPV goggle noise: a low-res random grey texture stretched over the screen, re-rolled every other frame.
- * Faint on a good link, heavy near the edge of signal range. The Gunship's gunner seat gets an old CRT feed instead:
- * light noise, scanlines, a slow rolling band and the odd tear line. Every feed comes up through a short burst of
- * snow. Drawn under the HUD so the OSD stays readable; the colour grade itself is {@link FeedShader}'s.
+ * Analog camera noise: a low-res random grey texture stretched over the screen, re-rolled every other frame.
+ * Faint on a good link; drones grow heavy near the edge of signal range, planes rise moderately with hull damage.
+ * The Gunship's gunner seat gets an old CRT feed instead: light noise, scanlines, a slow rolling band and the odd
+ * tear line. Every feed comes up through a short burst of snow. Drawn under the HUD so the OSD stays readable; the
+ * colour grade itself is {@link FeedShader}'s.
  */
 @Mod.EventBusSubscriber(modid = CombatDrones.MOD_ID, value = Side.CLIENT)
 public final class StaticOverlay {
     private static final int NOISE_WIDTH = 128;
     private static final int NOISE_HEIGHT = 72;
-    private static final double BASE_ALPHA = 0.02;
+    static final double BASE_ALPHA = 0.02;
     private static final double MAX_EXTRA_ALPHA = 0.9;
+    static final double PLANE_MAX_DAMAGE_ALPHA = 0.18;
     /** Gunner CRT: noise strength, one dark scanline every this many real pixels, rolling band period and height. */
     private static final double CRT_NOISE_ALPHA = 0.03;
     private static final int SCANLINE_SPACING_PX = 3;
@@ -93,13 +97,16 @@ public final class StaticOverlay {
             int sweep = Math.round((height + 16) * progress);
             Ui.fade(0, sweep - 16, width, sweep, Ui.TEXT, 0, Math.round(60 * cover), true);
             alpha = Math.max(alpha, 0.12 * cover * Math.min(1, ClientConfig.staticIntensity));
-        } else if (feed == Feed.GUNSHIP_FLIGHT) {
-            Ui.fade(0, 0, event.getResolution().getScaledWidth(), event.getResolution().getScaledHeight() / 6, 0x102338, 65, 0, true);
         }
         if (unit instanceof EntityCruiseMissile && !((EntityCruiseMissile) unit).isDiving()) {
             // The seeker is still finding the ground: snow over the picture until just before the dive, so the
             // pilot doesn't sit watching a missile hang in the air
             alpha = Math.max(alpha, SEEKER_SNOW * Math.min(1, ((EntityCruiseMissile) unit).getHoldTicksLeft() / SEEKER_CLEAR_TICKS));
+        }
+        if (unit != null && unit.getVehicleType() != null
+                && unit.getVehicleType().getCategory() == VehicleType.Category.PLANE
+                && usesPlaneStatic(feed)) {
+            alpha = Math.max(alpha, planeStaticAlpha(unit.getHealthFraction(), ClientConfig.staticIntensity));
         }
         if (PilotController.getPilotedDrone() != null) {
             // Linear in signal loss, which already grows exponentially past half range (75% range -> ~18%, 90% -> ~49%)
@@ -110,6 +117,18 @@ public final class StaticOverlay {
         }
         rollNoise();
         drawFullScreen(event.getResolution().getScaledWidth(), event.getResolution().getScaledHeight(), (float) Math.min(1, alpha));
+    }
+
+    static boolean usesPlaneStatic(@Nullable Feed feed) {
+        return feed != null && feed != Feed.GUNNER && feed != Feed.BOMBSIGHT && feed != Feed.RECON;
+    }
+
+    static double planeStaticAlpha(float healthFraction, double staticIntensity) {
+        if (staticIntensity <= 0) {
+            return 0;
+        }
+        double damage = 1 - Math.max(0, Math.min(1, healthFraction));
+        return Math.min(1, (BASE_ALPHA + damage * PLANE_MAX_DAMAGE_ALPHA) * staticIntensity);
     }
 
     private static void rollNoise() {
