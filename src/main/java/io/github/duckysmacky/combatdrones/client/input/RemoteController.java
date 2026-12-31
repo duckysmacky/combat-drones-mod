@@ -20,6 +20,7 @@ import io.github.duckysmacky.combatdrones.common.network.toserver.ReconLookPacke
 import io.github.duckysmacky.combatdrones.common.network.toserver.TogglePilotPacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.AircraftModePacket;
 import io.github.duckysmacky.combatdrones.common.physics.BombBallistics;
+import io.github.duckysmacky.combatdrones.common.rules.StallWatch;
 import io.github.duckysmacky.combatdrones.common.data.VehicleType;
 import io.github.duckysmacky.combatdrones.common.data.Loadout;
 import net.minecraft.client.Minecraft;
@@ -87,6 +88,8 @@ public final class RemoteController {
     private static boolean control;
     @Nullable
     private static EntityAircraft unit;
+    /** Notices when the client stops ticking the unit the camera rides. */
+    private static StallWatch stallWatch = new StallWatch(20, 1200);
     private static float heldYaw;
     private static float heldPitch;
     /** Look camera direction in world terms (not relative to the unit), so it doesn't swing when the unit turns. */
@@ -345,6 +348,13 @@ public final class RemoteController {
         }
     }
 
+    private static void logStalledView(Minecraft minecraft, @Nullable Entity known) {
+        boolean ticking = minecraft.world.loadedEntityList.stream().anyMatch(entity -> entity == unit);
+        CombatDrones.logger.warn("Camera unit {} is not ticking on the client at {}: dead={}, current copy={}, in tick list={}, chunk loaded={}, player riding it={}",
+                unitId, unit.getPositionVector(), unit.isDead, known == unit, ticking,
+                minecraft.world.isBlockLoaded(new BlockPos(unit), false), minecraft.player.getRidingEntity() == unit);
+    }
+
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.START || unitId < 0) {
@@ -360,6 +370,7 @@ public final class RemoteController {
         Entity entity = minecraft.world.getEntityByID(unitId);
         if (entity instanceof EntityAircraft && !entity.isDead && unit != entity) {
             unit = (EntityAircraft) entity;
+            stallWatch = new StallWatch(20, 1200);
             minecraft.setRenderViewEntity(unit);
             player.rotationPitch = 0;
             player.prevRotationPitch = 0;
@@ -377,6 +388,9 @@ public final class RemoteController {
                 player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.remote.missile_started",
                         Tooltips.keyName(DroneKeys.TOGGLE_FPV)), true);
             }
+        }
+        if (unit != null && !minecraft.isGamePaused() && stallWatch.check(unit.ticksExisted)) {
+            logStalledView(minecraft, entity);
         }
         if (unit != null && isDualMode()) {
             boolean secondary = unit.isSecondaryMode();

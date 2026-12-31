@@ -102,6 +102,10 @@ public abstract class VehicleEntity extends OwnedEntity implements ChunkAnchor.H
         return type == null ? 1.0 : type.getMaxHP();
     }
 
+    public boolean hasChunkTicket() {
+        return anchor.hasTicket();
+    }
+
     @Override
     public void adoptChunkTicket(ForgeChunkManager.Ticket ticket) {
         anchor.adopt(ticket);

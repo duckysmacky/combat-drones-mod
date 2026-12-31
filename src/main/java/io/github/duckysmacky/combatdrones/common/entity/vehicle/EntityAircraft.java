@@ -496,6 +496,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
                 detonate(type);
             } else {
                 syncPresentation();
+                anchor.hold(posX, posZ);
             }
             return;
         }

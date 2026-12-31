@@ -31,6 +31,9 @@ public final class ChunkAnchor {
 
     /** Forces the entity's chunk and the chunk at {@code (aheadX, aheadZ)}; releases chunks it has left behind. */
     public void hold(double aheadX, double aheadZ) {
+        if (entity.isDead) {
+            return; // died earlier in its own tick (fire, the void): a new ticket would never be released
+        }
         if (ticket == null) {
             ticket = ForgeChunkManager.requestTicket(CombatDrones.instance, entity.world, ForgeChunkManager.Type.ENTITY);
             if (ticket == null) {
@@ -51,6 +54,19 @@ public final class ChunkAnchor {
                 ForgeChunkManager.forceChunk(ticket, chunk);
             }
         }
+        loadOwnChunk();
+    }
+
+    /**
+     * Forge keeps a forced chunk loaded but doesn't load it. Below the build height an entity's own block lookups do;
+     * above it nothing does, and an entity that has flown into an unloaded chunk stops ticking until something loads it.
+     */
+    void loadOwnChunk() {
+        entity.world.getChunk(MathHelper.floor(entity.posX) >> 4, MathHelper.floor(entity.posZ) >> 4);
+    }
+
+    public boolean hasTicket() {
+        return ticket != null;
     }
 
     public void release() {

@@ -136,7 +136,7 @@ public final class RouteAutopilot {
         }
         if (index < route.size()) {
             Route.Waypoint target = route.get(index);
-            double bank = bankToward(state, bearing(state, target.x, target.z));
+            double bank = insideTurn(state, target, params) ? 0 : bankToward(state, bearing(state, target.x, target.z));
             double targetY = Math.max(situation.originY + target.altitude, situation.minSafeY);
             double speed = situation.fixedSpeedFraction > 0 ? situation.fixedSpeedFraction : target.speed.fraction;
             return new Command(controls(state, bank, targetY, speed, params, situation.hasFuel), index, Phase.ROUTE);
@@ -175,6 +175,22 @@ public final class RouteAutopilot {
         return new Command(orbit(state, route, last, situation, params), index, Phase.LOITER);
     }
 
+    /** Radius of the tightest turn at its current speed. */
+    private static double turnRadius(FixedWingFlight.State state, FixedWingFlight.Params params) {
+        return state.speed * state.speed
+                / (FixedWingFlight.TURN_GRAVITY * params.agility * Math.tan(Math.toRadians(FixedWingFlight.MAX_BANK_DEG)));
+    }
+
+    /** Too tight to turn onto: turning toward {@code target} would circle it forever, so it has to fly on straight first. */
+    private static boolean insideTurn(FixedWingFlight.State state, Route.Waypoint target, FixedWingFlight.Params params) {
+        double radius = turnRadius(state, params);
+        double side = Math.signum(FixedWingFlight.wrap(bearing(state, target.x, target.z) - state.heading));
+        double towardCentre = Math.toRadians(state.heading + 90 * side);
+        double centreX = state.position.x - Math.sin(towardCentre) * radius;
+        double centreZ = state.position.z + Math.cos(towardCentre) * radius;
+        return Math.hypot(target.x - centreX, target.z - centreZ) < radius;
+    }
+
     /** Wings level on whatever heading it has, at the last waypoint's height and speed. */
     private static FixedWingFlight.Controls flyOn(FixedWingFlight.State state, Route.Waypoint last, Situation situation,
                                                   FixedWingFlight.Params params) {
@@ -201,8 +217,7 @@ public final class RouteAutopilot {
      */
     public static Route createLoiterRoute(FixedWingFlight.State state, double originY, double defaultRadius,
                                           FixedWingFlight.Params params, Route.Runway runway) {
-        double turnRadius = state.speed * state.speed
-                / (FixedWingFlight.TURN_GRAVITY * params.agility * Math.tan(Math.toRadians(FixedWingFlight.MAX_BANK_DEG)));
+        double turnRadius = turnRadius(state, params);
         double radius = Math.max(defaultRadius, turnRadius * 1.5);
         double starboard = Math.toRadians(state.heading + 90.0);
         double centerX = state.position.x - Math.sin(starboard) * radius;
@@ -229,8 +244,7 @@ public final class RouteAutopilot {
         // Target behind it and too close to come round in time (inside the dive cone plus a turn's width): fly straight
         // out first, climbing. Turning now would just circle it. Anything less far off the nose: keep turning in.
         double coneDistance = Math.max(0, state.position.y - targetY) / Math.tan(Math.toRadians(DIVE_START_DEG));
-        double turnDiameter = 2 * state.speed * state.speed
-                / (FixedWingFlight.TURN_GRAVITY * params.agility * Math.tan(Math.toRadians(FixedWingFlight.MAX_BANK_DEG)));
+        double turnDiameter = 2 * turnRadius(state, params);
         // The nose can't come down to the line of sight before it's over the target (lined up too late, too close)
         double catchUpTicks = Math.max(0, lineOfSight - state.pitch) / (FixedWingFlight.PITCH_RATE_DEG * params.agility);
         boolean tooSteep = lineOfSight >= DIVE_START_DEG && horizontal > 3 && state.speed * catchUpTicks > horizontal;
@@ -273,8 +287,7 @@ public final class RouteAutopilot {
         // Too close to come round onto it (behind, or too steep): straight on for just that far, still descending
         double steepest = Math.toRadians(FixedWingFlight.MAX_DIVE_PITCH_DEG - PURSUIT_DIVE_MARGIN_DEG);
         double coneDistance = Math.max(0, state.position.y - targetY) / Math.tan(steepest);
-        double turnDiameter = 2 * state.speed * state.speed
-                / (FixedWingFlight.TURN_GRAVITY * params.agility * Math.tan(Math.toRadians(FixedWingFlight.MAX_BANK_DEG)));
+        double turnDiameter = 2 * turnRadius(state, params);
         boolean comeRound = (Math.abs(bearingError) > EXTEND_BEARING_DEG || !reachable) && horizontal < coneDistance + turnDiameter;
         double bank = comeRound ? 0 : FixedWingFlight.clamp(bearingError * BANK_GAIN, FixedWingFlight.MAX_BANK_DEG);
         double pitch = Math.max(-MAX_CLIMB_PITCH, Math.min(PURSUIT_SPIRAL_PITCH, lineOfSight));

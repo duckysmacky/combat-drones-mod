@@ -9,6 +9,7 @@ import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 class RouteAutopilotTest {
     private static final FixedWingFlight.Params PLANE = new FixedWingFlight.Params(1.0, 0.1);
@@ -58,6 +59,38 @@ class RouteAutopilotTest {
         int tick = flyUntilReached(state, route(150, -100, 30), 0, 1200);
         assertTrue(tick > 0, "should reach the waypoint");
         assertEquals(ORIGIN_Y + 30, state.position.y, 4);
+    }
+
+    @Test
+    void reachesWaypointsInsideItsTurningCircle() {
+        FixedWingFlight.Params[] planes = {new FixedWingFlight.Params(1.05, 0.045, 0.7), new FixedWingFlight.Params(0.72, 0.036, 0.5),
+                new FixedWingFlight.Params(1.25, 0.11, 1.55, 1.45), new FixedWingFlight.Params(1.125, 0.08, 1.2)};
+        for (FixedWingFlight.Params plane : planes) {
+            for (Route.Speed speed : Route.Speed.values()) {
+                for (int bank = -50; bank <= 50; bank += 50) {
+                    for (int x = -60; x <= 60; x += 5) {
+                        for (int z = -60; z <= 60; z += 5) {
+                            assertReached(plane, new Waypoint(x, z, 0, speed), bank);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void assertReached(FixedWingFlight.Params plane, Waypoint waypoint, double bank) {
+        FixedWingFlight.State state = launched();
+        state.speed = plane.maxSpeed;
+        state.bank = bank;
+        Route route = new Route(Collections.singletonList(waypoint), TerminalAction.LOITER);
+        for (int tick = 0; tick < 800; tick++) {
+            RouteAutopilot.Command command = RouteAutopilot.guide(state, route, 0, ORIGIN_Y, 0, plane, true);
+            if (command.waypointIndex > 0) {
+                return;
+            }
+            FixedWingFlight.step(state, command.controls, plane);
+        }
+        fail("circles " + waypoint.x + ", " + waypoint.z + " at " + waypoint.speed + " without reaching it, top speed " + plane.maxSpeed);
     }
 
     @Test
