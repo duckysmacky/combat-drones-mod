@@ -12,7 +12,7 @@ class ServerStopTest {
     @Test
     void clearsStateThatWouldReachTheNextServer() throws ReflectiveOperationException {
         assertCleared(ReconIntel.class, ReconIntel::clear, "DOTS", "LOCK_ONS", "WARNED_UNTIL", "SHOWING");
-        assertCleared(RemoteSessions.class, RemoteSessions::clearRetracks, "RETRACK_UNTIL", "RETRACK_NOW");
+        assertCleared(RemoteSessions.class, RemoteSessions::clearRetracks, "RETRACK_UNTIL", "RETRACK_NOW", "VEHICLE_HITS");
         assertCleared(PlannerServer.class, PlannerServer::clearPendingMarks, "PENDING_MARKS");
     }
 

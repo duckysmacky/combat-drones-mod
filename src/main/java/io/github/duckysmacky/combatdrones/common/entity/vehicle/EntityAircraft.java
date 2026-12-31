@@ -1105,7 +1105,7 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
             if (health > 0) {
                 DamageEffects.hit(this);
             } else {
-                shotDown();
+                RemoteSessions.onVehicleHit(this, source, this::shotDown);
             }
         }
         return true;

@@ -45,17 +45,21 @@ import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.entity.player.PlayerPickupXpEvent;
 import net.minecraftforge.event.world.ChunkWatchEvent;
+import net.minecraftforge.event.world.ExplosionEvent;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.Event;
+import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.PlayerEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -82,6 +86,10 @@ public final class RemoteSessions {
         final boolean drone;
         final boolean control;
         final EntityPilotBody body;
+        @Nullable
+        DamageSource forwardedSource;
+        @Nullable
+        DamageSource vehicleHit;
         final boolean wasInvisible;
         final boolean wasBurning;
         // Sensor units: the latest camera report from the client and the lock-on in progress
@@ -133,8 +141,9 @@ public final class RemoteSessions {
     private static final Map<UUID, Integer> RETRACK_UNTIL = new HashMap<>();
     /** Of those, players sent a chunk this tick. */
     private static final Set<UUID> RETRACK_NOW = new HashSet<>();
-    /** Set while the body forwards a hit to its player, so the "remote players can't be hurt" rule lets it through. */
-    private static boolean forwardingBodyDamage;
+
+    /** A projectile can retry the same hit after its first attempt sent the rider home. */
+    private static final Map<UUID, Set<DamageSource>> VEHICLE_HITS = new HashMap<>();
 
     private RemoteSessions() {
     }
@@ -143,6 +152,7 @@ public final class RemoteSessions {
     public static void clearRetracks() {
         RETRACK_UNTIL.clear();
         RETRACK_NOW.clear();
+        VEHICLE_HITS.clear();
     }
 
     /**
@@ -280,6 +290,9 @@ public final class RemoteSessions {
         Session session = SESSIONS.remove(player.getUniqueID());
         if (session == null) {
             return;
+        }
+        if (session.vehicleHit != null) {
+            rememberVehicleHit(player.getUniqueID(), session.vehicleHit);
         }
         abandonLockOn(session);
         if (player.getRidingEntity() == session.vehicle) {
@@ -426,6 +439,41 @@ public final class RemoteSessions {
         return false;
     }
 
+    /** A hit can start a fall or destroy the unit. Only keep its source if the session actually ends. */
+    public static void onVehicleHit(Entity unit, DamageSource source, Runnable shotDown) {
+        Session session = sessionOf(unit);
+        if (session == null) {
+            shotDown.run();
+            return;
+        }
+
+        DamageSource previous = session.vehicleHit;
+        session.vehicleHit = source;
+        try {
+            shotDown.run();
+        } finally {
+            session.vehicleHit = previous;
+        }
+    }
+
+    /** Vanilla reuses these sources for unrelated hits, including hazards at home. */
+    private static final DamageSource[] SHARED_SOURCES = {
+            DamageSource.IN_FIRE, DamageSource.LIGHTNING_BOLT, DamageSource.ON_FIRE, DamageSource.LAVA,
+            DamageSource.HOT_FLOOR, DamageSource.IN_WALL, DamageSource.CRAMMING, DamageSource.DROWN,
+            DamageSource.STARVE, DamageSource.CACTUS, DamageSource.FALL, DamageSource.FLY_INTO_WALL,
+            DamageSource.OUT_OF_WORLD, DamageSource.GENERIC, DamageSource.MAGIC, DamageSource.WITHER,
+            DamageSource.ANVIL, DamageSource.FALLING_BLOCK, DamageSource.DRAGON_BREATH, DamageSource.FIREWORKS
+    };
+
+    static void rememberVehicleHit(UUID player, DamageSource source) {
+        for (DamageSource shared : SHARED_SOURCES) {
+            if (source == shared) {
+                return;
+            }
+        }
+        VEHICLE_HITS.computeIfAbsent(player, id -> Collections.newSetFromMap(new IdentityHashMap<>())).add(source);
+    }
+
     /** A unit is about to leave the world (destroyed, detonating): get its rider home before anything goes off. */
     public static void onUnitRemoved(Entity unit) {
         endOn(unit, "message.combat_drones.remote.unit_lost");
@@ -443,11 +491,12 @@ public final class RemoteSessions {
     public static boolean hurtThroughBody(EntityPilotBody body, DamageSource source, float amount) {
         for (Session session : SESSIONS.values()) {
             if (session.body == body) {
-                forwardingBodyDamage = true;
+                DamageSource previous = session.forwardedSource;
+                session.forwardedSource = source;
                 try {
                     session.player.attackEntityFrom(source, amount);
                 } finally {
-                    forwardingBodyDamage = false;
+                    session.forwardedSource = previous;
                 }
                 return true;
             }
@@ -466,7 +515,8 @@ public final class RemoteSessions {
 
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) {
+        if (event.phase == TickEvent.Phase.START) {
+            VEHICLE_HITS.clear();
             return;
         }
         MinecraftServer server = FMLCommonHandler.instance().getMinecraftServerInstance();
@@ -728,40 +778,57 @@ public final class RemoteSessions {
         }
     }
 
-    /**
-     * The rider can't be hurt where the unit is; their body takes the hits instead. Attacks aimed at the rider's
-     * hitbox are really aimed at the unit it overlaps, so those go to the unit (explosions already hit it directly).
-     */
-    @SubscribeEvent
-    public static void onAttack(LivingAttackEvent event) {
-        if (!(event.getEntityLiving() instanceof EntityPlayerMP) || forwardingBodyDamage) {
-            return;
+    /** A vehicle can die and send its rider home before the blast reaches their entry in the list. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onExplosion(ExplosionEvent.Detonate event) {
+        if (!event.getWorld().isRemote) {
+            event.getAffectedEntities().removeIf(entity -> entity instanceof EntityPlayerMP && isRemote((EntityPlayerMP) entity));
         }
-        Session session = SESSIONS.get(event.getEntityLiving().getUniqueID());
-        if (session == null) {
+    }
+
+    /** Vanilla uses OUT_OF_WORLD for both /kill and the void under the vehicle. */
+    static boolean blocksDamage(UUID player, boolean remote, @Nullable DamageSource forwarded, DamageSource source, float amount) {
+        if (source == forwarded || (source == DamageSource.OUT_OF_WORLD && amount == Float.MAX_VALUE)) {
+            return false;
+        }
+        Set<DamageSource> hits = VEHICLE_HITS.get(player);
+        return remote || (hits != null && hits.contains(source));
+    }
+
+    private static boolean blocksDamage(Entity entity, DamageSource source, float amount) {
+        if (!(entity instanceof EntityPlayerMP)) {
+            return false;
+        }
+        UUID player = entity.getUniqueID();
+        Session session = SESSIONS.get(player);
+        return blocksDamage(player, session != null, session == null ? null : session.forwardedSource, source, amount);
+    }
+
+    /** Attacks on the rider's hitbox go to the unit. Explosions already hit it directly. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onAttack(LivingAttackEvent event) {
+        DamageSource source = event.getSource();
+        if (!blocksDamage(event.getEntityLiving(), source, event.getAmount())) {
             return;
         }
         event.setCanceled(true);
-        DamageSource source = event.getSource();
-        if (source.getTrueSource() != null && source.getTrueSource() != session.player && !source.isExplosion()) {
+        Session session = SESSIONS.get(event.getEntityLiving().getUniqueID());
+        if (session != null && source.getTrueSource() != null && source.getTrueSource() != session.player && !source.isExplosion()) {
             session.vehicle.attackEntityFrom(source, event.getAmount());
         }
     }
 
-    /**
-     * Second line of defence: some mods hurt entities without going through the attack event. Whatever reaches the
-     * rider (except hits relayed from their body) is dropped here; hits on the vehicle never hurt its pilot.
-     */
-    @SubscribeEvent
+    /** Some mods skip the attack event. Check again before armour and before health changes. */
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void onHurt(LivingHurtEvent event) {
-        if (!forwardingBodyDamage && event.getEntityLiving() instanceof EntityPlayer && isRemote((EntityPlayer) event.getEntityLiving())) {
+        if (blocksDamage(event.getEntityLiving(), event.getSource(), event.getAmount())) {
             event.setCanceled(true);
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void onDamage(LivingDamageEvent event) {
-        if (!forwardingBodyDamage && event.getEntityLiving() instanceof EntityPlayer && isRemote((EntityPlayer) event.getEntityLiving())) {
+        if (blocksDamage(event.getEntityLiving(), event.getSource(), event.getAmount())) {
             event.setCanceled(true);
         }
     }
@@ -772,7 +839,8 @@ public final class RemoteSessions {
      */
     @SubscribeEvent
     public static void onPotionApplicable(PotionEvent.PotionApplicableEvent event) {
-        if (!forwardingBodyDamage && event.getEntityLiving() instanceof EntityPlayerMP && isRemote((EntityPlayer) event.getEntityLiving())
+        Session session = SESSIONS.get(event.getEntityLiving().getUniqueID());
+        if (session != null && session.player == event.getEntityLiving() && session.forwardedSource == null
                 && !isCalledFrom(CommandEffect.class)) {
             event.setResult(Event.Result.DENY);
         }

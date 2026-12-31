@@ -959,7 +959,7 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
         } else if (type.isImpactDetonates()) {
             detonate(type);
         } else {
-            damage((float) (impactSpeed * CRASH_DAMAGE_PER_SPEED));
+            damage(null, (float) (impactSpeed * CRASH_DAMAGE_PER_SPEED));
         }
     }
 
@@ -970,18 +970,22 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
         }
         if (!world.isRemote) {
             markVelocityChanged();
-            damage(amount * (float) GeneralConfig.droneDamageTakenMultiplier);
+            damage(source, amount * (float) GeneralConfig.droneDamageTakenMultiplier);
         }
         return true;
     }
 
-    private void damage(float amount) {
+    private void damage(@Nullable DamageSource source, float amount) {
         setHealth(health - amount);
         if (health > 0) {
             DamageEffects.hit(this);
             return;
         }
-        shotDown();
+        if (source == null) {
+            shotDown();
+        } else {
+            RemoteSessions.onVehicleHit(this, source, this::shotDown);
+        }
     }
 
     /**

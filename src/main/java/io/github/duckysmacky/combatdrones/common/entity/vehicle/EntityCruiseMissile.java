@@ -323,7 +323,7 @@ public class EntityCruiseMissile extends EntityAircraft {
             if (health > 0) {
                 DamageEffects.hit(this);
             } else {
-                fuelBlast();
+                RemoteSessions.onVehicleHit(this, source, this::fuelBlast);
             }
         }
         return true;
