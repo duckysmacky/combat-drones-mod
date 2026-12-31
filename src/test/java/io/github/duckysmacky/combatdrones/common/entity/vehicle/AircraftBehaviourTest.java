@@ -94,12 +94,12 @@ class AircraftBehaviourTest {
     void bomberAndViperSpecialFlags() throws IOException {
         VehicleType bomber = load("stealth_bomber");
         assertTrue(bomber.isBomber());
-        assertTrue(bomber.hasRadarStealth());
+        assertTrue(bomber.isRadarImmune());
         assertTrue(bomber.isHeavyRunway());
 
         VehicleType viper = load("viper");
         assertTrue(viper.hasAfterburner());
         assertTrue(viper.isHeavyRunway());
-        assertFalse(viper.hasRadarStealth());
+        assertFalse(viper.isRadarImmune());
     }
 }

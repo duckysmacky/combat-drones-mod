@@ -12,7 +12,6 @@
       "BOMB_BAY"
     ],
     "heavyRunway": true,
-    "radarStealth": true,
     "sound": {
       "crossfade": 0.2,
       "bands": [
@@ -38,6 +37,7 @@
     "drainRatePerTick": 1.0,
     "blastPower": 5.0,
     "maxHP": 200,
+    "radarImmunity": true,
     "motorSoundRange": 160,
     "hitboxWidth": 4.0,
     "hitboxHeight": 1.5,

@@ -17,7 +17,7 @@ class RadarScanPacketTest {
     @Test
     void aScanKeepsItsOriginAndEachContactsPositionModelHeadingAndAffiliation() {
         RadarScanPacket scan = new RadarScanPacket(false, -1, 29999900.5, -250.25, ItemsConfig.radarSize, 40,
-                Arrays.asList(new Contact(-256, 256, -90, "viper", Affiliation.OWN),
+                Arrays.asList(new Contact(-1024, 1024, -90, "viper", Affiliation.OWN),
                         new Contact(42.5F, -31, 174.5F, "standard_drone", Affiliation.TEAM),
                         new Contact(0, -256, 0, "interceptor_missile", Affiliation.ENEMY)));
         RadarScanPacket decoded = new RadarScanPacket();
@@ -31,7 +31,7 @@ class RadarScanPacketTest {
             assertEquals(-1, decoded.dimension);
             assertEquals(29999900.5, decoded.x);
             assertEquals(-250.25, decoded.z);
-            assertEquals(512, decoded.size);
+            assertEquals(scan.size, decoded.size);
             assertEquals(40, decoded.interval);
             assertEquals(scan.contacts.size(), decoded.contacts.size());
             for (int i = 0; i < scan.contacts.size(); i++) {

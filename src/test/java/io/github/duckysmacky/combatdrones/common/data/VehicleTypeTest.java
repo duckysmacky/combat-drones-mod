@@ -68,8 +68,8 @@ class VehicleTypeTest {
                 VehicleType type = VehicleType.parse(id, reader);
                 assertTrue(type.getHitboxWidth() > 0, id);
                 assertEquals(!"fiber_drone".equals(id), type.isAffectedByEmp(), id);
-                assertEquals("stealth_bomber".equals(id), type.hasRadarStealth(), id);
-                assertEquals(type.hasRadarStealth(), VehicleType.parse(id, new StringReader(type.toJson())).hasRadarStealth(), id);
+                assertEquals("stealth_bomber".equals(id), type.isRadarImmune(), id);
+                assertEquals(type.isRadarImmune(), VehicleType.parse(id, new StringReader(type.toJson())).isRadarImmune(), id);
                 assertTrue(type.getSound() != null, id + " has no engine sound");
                 for (String event : type.getSound().getEvents()) {
                     assertTrue(sounds.has(event), id + ": no sound event " + event);

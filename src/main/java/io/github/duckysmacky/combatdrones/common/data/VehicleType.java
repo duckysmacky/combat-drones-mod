@@ -100,7 +100,6 @@ public final class VehicleType {
         public PayloadKind payload;
         public boolean heavyRunway;
         public boolean afterburner;
-        public boolean radarStealth;
         public boolean sensor;
         public boolean armed = true;
         public boolean impactDetonates;
@@ -178,6 +177,8 @@ public final class VehicleType {
         public double hitboxWidth = 0.6;
         public double hitboxHeight = 0.3;
         public boolean affectedByEmp = true;
+        /** Invisible to enemy radars and homing missiles. */
+        public boolean radarImmunity;
 
         // Hand-flown drones
         @Nullable
@@ -594,10 +595,6 @@ public final class VehicleType {
         return traits.heavyRunway;
     }
 
-    public boolean hasRadarStealth() {
-        return traits.radarStealth;
-    }
-
     public boolean isSensor() {
         return traits.sensor;
     }
@@ -686,6 +683,10 @@ public final class VehicleType {
 
     public boolean isAffectedByEmp() {
         return stats.affectedByEmp;
+    }
+
+    public boolean isRadarImmune() {
+        return stats.radarImmunity;
     }
 
     public int getPayloadCapacity() {

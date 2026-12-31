@@ -816,8 +816,8 @@ public class EntityAircraft extends VehicleEntity implements LockOnCarrier {
         }
     }
 
-    public static boolean hasRadarStealth(@Nullable Entity entity) {
-        return AirSeekerComponent.hasRadarStealth(entity);
+    public static boolean isRadarImmune(@Nullable Entity entity) {
+        return AirSeekerComponent.isRadarImmune(entity);
     }
 
     /** Server: latest manual input from the network. Only the current controller's input counts; values arrive clamped. */

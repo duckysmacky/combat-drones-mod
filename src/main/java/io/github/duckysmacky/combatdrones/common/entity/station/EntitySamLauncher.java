@@ -216,7 +216,7 @@ public class EntitySamLauncher extends StationEntity implements EmpTarget {
     /** A flying vehicle the radar sees and the launcher may engage. */
     private boolean trackable(Entity entity) {
         if (!entity.isEntityAlive() || entity.world != world || !Emp.isVehicle(entity) || entity.onGround || isGoingDown(entity)
-                || EntityAircraft.hasRadarStealth(entity) || Emp.spared(owner, Emp.ownerOf(entity), StationsConfig.samSpares)) {
+                || EntityAircraft.isRadarImmune(entity) || Emp.spared(owner, Emp.ownerOf(entity), StationsConfig.samSpares)) {
             return false;
         }
         double distanceSq = entity.getDistanceSq(posX, posY + RADAR_HEIGHT, posZ);

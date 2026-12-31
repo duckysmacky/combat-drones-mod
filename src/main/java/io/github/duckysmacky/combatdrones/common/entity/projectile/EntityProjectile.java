@@ -164,7 +164,7 @@ public class EntityProjectile extends Entity implements ChunkAnchor.Holder, EmpT
 
     /** Makes it a guided missile after {@code target} (null: unguided), burning out after {@code lifetimeTicks}. */
     public EntityProjectile home(@Nullable Entity target, double turnDegreesPerTick, int lifetimeTicks) {
-        this.target = EntityAircraft.hasRadarStealth(target) ? null : target;
+        this.target = EntityAircraft.isRadarImmune(target) ? null : target;
         this.turnDegreesPerTick = turnDegreesPerTick;
         this.guidance = this.target == null ? null : new MissileGuidance(turnDegreesPerTick);
         this.lifetime = Math.max(1, lifetimeTicks);
@@ -247,7 +247,7 @@ public class EntityProjectile extends Entity implements ChunkAnchor.Holder, EmpT
             rotationPitch = (float) attitude.pitch;
             to = from.add(motionX, motionY, motionZ);
         }
-        if (EntityAircraft.hasRadarStealth(target)) {
+        if (EntityAircraft.isRadarImmune(target)) {
             target = null;
             guidance = null;
         }

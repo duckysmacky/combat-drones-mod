@@ -16,9 +16,9 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class VehicleEmpTest {
+class VehicleConfigFlagsTest {
     @Test
-    void immuneDroneIsStillAFlyingVehicle() throws IOException {
+    void flagsFollowConfigAndStayIndependent() throws IOException {
         Bootstrap.register();
         VehicleType type;
         try (Reader reader = Files.newBufferedReader(Paths.get("src/main/resources/assets/combat_drones/vehicles/dji_drone.json"))) {
@@ -33,6 +33,12 @@ class VehicleEmpTest {
 
             VehicleTypes.overrideAll(type.getId(), Collections.singletonMap("affectedByEmp", false));
             assertFalse(drone.canBeEmped());
+            assertTrue(Emp.isVehicle(drone));
+
+            assertFalse(EntityAircraft.isRadarImmune(drone));
+
+            VehicleTypes.overrideAll(type.getId(), Collections.singletonMap("radarImmunity", true));
+            assertTrue(EntityAircraft.isRadarImmune(drone));
             assertTrue(Emp.isVehicle(drone));
 
             drone.onGround = true;

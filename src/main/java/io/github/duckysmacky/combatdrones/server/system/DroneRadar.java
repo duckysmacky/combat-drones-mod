@@ -68,6 +68,9 @@ public final class DroneRadar {
 
     @Nullable
     private static Contact contactFor(EntityPlayerMP player, Entity entity, float x, float z) {
+        UUID owner = Emp.ownerOf(entity);
+        Affiliation affiliation = player.getUniqueID().equals(owner) ? Affiliation.OWN
+                : owner != null && Teams.isTeammate(owner, player) ? Affiliation.TEAM : Affiliation.ENEMY;
         String model;
         float heading = entity.rotationYaw;
         if (entity instanceof EntityProjectile) {
@@ -82,18 +85,18 @@ public final class DroneRadar {
         } else if (Emp.isVehicle(entity)) {
             VehicleType type = entity instanceof EntityAircraft ? ((EntityAircraft) entity).getVehicleType()
                     : ((EntityHandFlownDrone) entity).getVehicleType();
-            if (type == null || type.hasRadarStealth() || fliesBelowRadar(entity, type)) {
+            if (type == null || hiddenByImmunity(type, affiliation) || fliesBelowRadar(entity, type)) {
                 return null;
             }
             model = type.getId();
         } else {
             return null;
         }
-
-        UUID owner = Emp.ownerOf(entity);
-        Affiliation affiliation = player.getUniqueID().equals(owner) ? Affiliation.OWN
-                : owner != null && Teams.isTeammate(owner, player) ? Affiliation.TEAM : Affiliation.ENEMY;
         return new Contact(x, z, heading, model, affiliation);
+    }
+
+    static boolean hiddenByImmunity(VehicleType type, Affiliation affiliation) {
+        return type.isRadarImmune() && affiliation == Affiliation.ENEMY;
     }
 
     private static boolean fliesBelowRadar(Entity entity, VehicleType type) {

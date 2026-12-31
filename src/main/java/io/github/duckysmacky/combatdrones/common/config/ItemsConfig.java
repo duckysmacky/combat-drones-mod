@@ -13,7 +13,7 @@ public final class ItemsConfig {
     public static double detectorPingIntervalSeconds = 0.0;
 
     // items.drone_radar
-    public static int radarSize = 512;
+    public static int radarSize = 2048;
     public static double radarScanSeconds = 2.0;
     public static double radarMinPlaneAltitude = 10.0;
 
@@ -91,7 +91,7 @@ public final class ItemsConfig {
         detectorPingIntervalSeconds = defaults.number("items.pilot_detector.pingIntervalSeconds", detectorPingIntervalSeconds, 0, 60,
                 "How often detector dots update, in seconds (0 = live).");
 
-        radarSize = (int) defaults.number("items.drone_radar.size", radarSize, 16, 1024,
+        radarSize = (int) defaults.number("items.drone_radar.size", radarSize, 16, 4096,
                 "Width of the square scanned around the holder, in blocks.");
         radarScanSeconds = defaults.number("items.drone_radar.scanSeconds", radarScanSeconds, 0.25, 30,
                 "Seconds between scans while the radar map is open.");

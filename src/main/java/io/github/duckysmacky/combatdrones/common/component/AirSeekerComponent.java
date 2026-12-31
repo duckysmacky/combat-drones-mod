@@ -67,7 +67,7 @@ public final class AirSeekerComponent {
     @Nullable
     public Entity consumeLockedTargetForFire() {
         Entity locked = tracker.isLocked() ? host.world.getEntityByID(tracker.getLockedId()) : null;
-        if (locked != null && (!locked.isEntityAlive() || hasRadarStealth(locked))) {
+        if (locked != null && (!locked.isEntityAlive() || isRadarImmune(locked))) {
             return null;
         }
         return locked;
@@ -85,7 +85,7 @@ public final class AirSeekerComponent {
         boolean currentValid = false;
         if (currentId >= 0) {
             Entity current = host.world.getEntityByID(currentId);
-            if (hasRadarStealth(current)) {
+            if (isRadarImmune(current)) {
                 clear();
                 return;
             }
@@ -146,7 +146,7 @@ public final class AirSeekerComponent {
     }
 
     private boolean isTarget(@Nullable Entity entity) {
-        if (entity == null || entity == host || !entity.isEntityAlive() || entity.world != host.world || hasRadarStealth(entity)) {
+        if (entity == null || entity == host || !entity.isEntityAlive() || entity.world != host.world || isRadarImmune(entity)) {
             return false;
         }
         boolean aircraft = Emp.isVehicle(entity) && !entity.onGround && !isGoingDown(entity);
@@ -165,12 +165,13 @@ public final class AirSeekerComponent {
         return entity instanceof VehicleEntity && ((VehicleEntity) entity).isShotDown();
     }
 
-    public static boolean hasRadarStealth(@Nullable Entity entity) {
+    /** True only for a vehicle whose type has {@code radarImmunity}. */
+    public static boolean isRadarImmune(@Nullable Entity entity) {
         if (!(entity instanceof VehicleEntity)) {
             return false;
         }
         VehicleType type = ((VehicleEntity) entity).getVehicleType();
-        return type != null && type.hasRadarStealth();
+        return type != null && type.isRadarImmune();
     }
 
     private double angleInSeeker(Vec3d eye, Vec3d look, Entity target) {

@@ -131,7 +131,7 @@ public final class StingerServer {
         }
         if (state.locked >= 0) {
             Entity target = player.world.getEntityByID(state.locked);
-            if (EntityAircraft.hasRadarStealth(target)) {
+            if (EntityAircraft.isRadarImmune(target)) {
                 state.locked = -1;
             } else if (lockable(player, target) && inSeeker(player, target) >= 0) {
                 state.lostTicks = 0;
@@ -143,7 +143,7 @@ public final class StingerServer {
         if (state.seeking != null && state.seeking.isRunning()) {
             int id = state.seeking.getTarget();
             Entity target = player.world.getEntityByID(id);
-            if (EntityAircraft.hasRadarStealth(target)) {
+            if (EntityAircraft.isRadarImmune(target)) {
                 state.seeking = null;
                 return;
             }
@@ -229,7 +229,7 @@ public final class StingerServer {
 
     private static void fire(EntityPlayerMP player, State state, ItemStack stack) {
         Entity target = state.locked >= 0 ? player.world.getEntityByID(state.locked) : null;
-        if (EntityAircraft.hasRadarStealth(target)) {
+        if (EntityAircraft.isRadarImmune(target)) {
             target = null;
         }
         String refused = !ItemStinger.isLoaded(stack) ? "message.combat_drones.stinger.empty"
@@ -253,7 +253,7 @@ public final class StingerServer {
 
     /** A flying vehicle this player's launcher will go for (flares nearby break the lock). */
     private static boolean lockable(EntityPlayerMP player, @Nullable Entity entity) {
-        return entity != null && entity.isEntityAlive() && Emp.isVehicle(entity) && !EntityAircraft.hasRadarStealth(entity)
+        return entity != null && entity.isEntityAlive() && Emp.isVehicle(entity) && !EntityAircraft.isRadarImmune(entity)
                 && !Emp.spared(player.getUniqueID(), Emp.ownerOf(entity), ItemsConfig.stingerSpares)
                 && !(AmmunitionConfig.flareBreakLock && EntityFlare.hasNearbyFlare(player.world, entity, AmmunitionConfig.flareDecoyRadius));
     }
