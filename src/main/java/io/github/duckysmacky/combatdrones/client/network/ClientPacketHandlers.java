@@ -127,7 +127,7 @@ public final class ClientPacketHandlers {
         if (packet.getUnitId() >= 0 && minecraft.currentScreen instanceof GuiMissileTablet) {
             minecraft.displayGuiScreen(null); // the strike began: into the missile's camera
         }
-        RemoteController.onSession(packet.getUnitId(), packet.isControl(), packet.isDrone(), packet.usesController(),
+        RemoteController.onSession(packet.getUnitId(), packet.isControl(), packet.isDrone(), packet.usesController(), packet.getSlot(),
                 new Vec3d(packet.getHomeX(), packet.getHomeY(), packet.getHomeZ()));
     }
 

@@ -271,10 +271,13 @@ public class EntityLaunchRamp extends LaunchStationEntity implements ChunkAnchor
             return false;
         }
         ItemStack stack = player.getHeldItem(hand);
+        if (hand == EnumHand.MAIN_HAND && stack.isEmpty() && ItemRemoteController.advanced(player.getHeldItemOffhand())) {
+            return false; // Let the offhand link or unlink before empty-hand pickup or cargo access.
+        }
         boolean opensCargo = hand == EnumHand.MAIN_HAND && getCrateCapacity() > 0 && stack.getItem() != ModItems.repairTool;
         if (world.isRemote) {
             boolean handled = opensCargo || stack.getItem() instanceof ItemVehicle || stack.getItem() instanceof ItemFuel || ammoWeapon(stack) != null
-                    || stack.getItem() == ModItems.remoteController || stack.getItem() == ModItems.missionPlanner || (stack.isEmpty() && player.isSneaking());
+                    || stack.getItem() instanceof ItemRemoteController || stack.getItem() == ModItems.missionPlanner || (stack.isEmpty() && player.isSneaking());
             if (handled) {
                 player.swingArm(hand);
             }
@@ -286,16 +289,14 @@ public class EntityLaunchRamp extends LaunchStationEntity implements ChunkAnchor
             refuel(player, stack);
         } else if (ammoWeapon(stack) != null) {
             loadAmmo(player, stack);
-        } else if (stack.getItem() == ModItems.remoteController) {
+        } else if (stack.getItem() instanceof ItemRemoteController) {
             if (!isOwnedBy(player)) {
                 refuse(player, "message.combat_drones.ramp.not_owner");
             } else if (!isLoaded()) {
                 refuse(player, "message.combat_drones.ramp.empty");
             } else {
                 String name = "item.combat_drones." + getHeldTypeId() + ".name";
-                ItemRemoteController.link(stack, loadout.ensureVehicleId(), name, true);
-                Feedback.done(this, ModSounds.DRONE_LINK, 1.0F);
-                status(player, "message.combat_drones.linked", new TextComponentTranslation(name));
+                ItemRemoteController.interact(player, stack, this, loadout.ensureVehicleId(), name, true);
             }
         } else if (stack.getItem() == ModItems.missionPlanner) {
             PlannerServer.linkAndOpen(player, this);

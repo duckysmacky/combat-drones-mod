@@ -35,6 +35,7 @@ import io.github.duckysmacky.combatdrones.common.network.toserver.PlannerSubmitP
 import io.github.duckysmacky.combatdrones.common.network.toserver.RadarRequestPacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.ReconLookPacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.RemoteRequestPacket;
+import io.github.duckysmacky.combatdrones.common.network.toserver.SwitchSlotPacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.TabletActionPacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.TogglePilotPacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.TriggerPacket;
@@ -100,6 +101,7 @@ public final class ModNetwork {
         toServer(RadarRequestPacket.class, id++, RadarRequestPacket::handle);
         toClient(RadarScanPacket.class, id++);
         toServer(AircraftEnginePacket.class, id++, AircraftEnginePacket::handle);
+        toServer(SwitchSlotPacket.class, id++, SwitchSlotPacket::handle);
     }
 
     private static <T extends IMessage> void toClient(Class<T> type, int id) {

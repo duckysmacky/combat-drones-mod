@@ -1,6 +1,20 @@
 itemGroup.combat_drones=Combat Drones
 
 item.combat_drones.remote_controller.name=Remote Controller
+item.combat_drones.advanced_remote_controller.name=Advanced Remote Controller
+item.combat_drones.advanced_remote_controller.tooltip=Links up to 10 drones, planes or munitions
+item.combat_drones.advanced_remote_controller.details.1=Right-click a drone or loaded station to link or select.
+item.combat_drones.advanced_remote_controller.details.2=Sneak + right-click it to unlink.
+item.combat_drones.advanced_remote_controller.details.3=Wear FPV Goggles and right-click air to connect.
+item.combat_drones.advanced_remote_controller.details.4=Press 1-9 or 0 (slot 10) to switch while flying.
+item.combat_drones.advanced_remote_controller.details.5=Sneak + right-click air to select the next slot.
+item.combat_drones.advanced_remote_controller.details.6=When full, sneak + right-click a vehicle to replace the selected slot.
+tooltip.combat_drones.remote.slot=Slot %s
+message.combat_drones.remote.selected=%s selected in slot %s
+message.combat_drones.remote.removed=%s removed from slot %s
+message.combat_drones.remote.full=All 10 slots full. Sneak + right-click to replace slot %s.
+message.combat_drones.remote.empty=No vehicle in slot %s
+message.combat_drones.remote.slot=Slot %s
 item.combat_drones.fpv_goggles.name=FPV Goggles
 item.combat_drones.mission_planner.name=Mission Planner
 item.combat_drones.light_battery.name=Light Battery Pack

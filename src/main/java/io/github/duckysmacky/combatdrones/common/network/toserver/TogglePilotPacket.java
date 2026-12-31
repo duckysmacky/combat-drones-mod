@@ -20,7 +20,6 @@ public class TogglePilotPacket implements IMessage {
     }
 
     public void handle(EntityPlayerMP player) {
-        // A drone's FPV session ends through the drone itself (clean exit, it hovers); a ramp unit's directly
         if (RemoteSessions.isRemote(player) && !RemoteSessions.isDroneSession(player)) {
             RemoteSessions.end(player, null);
         } else {

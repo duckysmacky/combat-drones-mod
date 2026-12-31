@@ -34,6 +34,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.EnumHand;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.text.TextComponentTranslation;
@@ -84,7 +85,11 @@ public final class RemoteSessions {
     private static final String HOME_TAG = CombatDrones.MOD_ID + ":RemoteHome";
 
     enum Source {
-        PLANNER, CONTROLLER, DRONE, TABLET;
+        PLANNER, CONTROLLER, ADVANCED, DRONE, TABLET;
+
+        boolean controller() {
+            return this == CONTROLLER || this == ADVANCED;
+        }
 
         @Nullable
         String problem(EntityPlayer player, @Nullable UUID vehicleId) {
@@ -94,7 +99,15 @@ public final class RemoteSessions {
 
         @Nullable
         String problem(ItemStack main, ItemStack off, ItemStack head, @Nullable UUID vehicleId) {
-            if (this == CONTROLLER) {
+            if (this == ADVANCED) {
+                if (!ItemRemoteController.advanced(main)) {
+                    main = ItemStack.EMPTY;
+                }
+                if (!ItemRemoteController.advanced(off)) {
+                    off = ItemStack.EMPTY;
+                }
+            }
+            if (controller()) {
                 return ItemRemoteController.equipmentProblem(main, off, head, vehicleId, true);
             }
             if (this == PLANNER && main.getItem() != ModItems.missionPlanner && off.getItem() != ModItems.missionPlanner) {
@@ -134,6 +147,18 @@ public final class RemoteSessions {
         /** Ticks the HUD keeps showing LOCKED after a lock-on. */
         int lockedShowTicks;
         float sentProgress;
+
+        ItemStack advancedController() {
+            boolean aircraft = vehicle instanceof EntityAircraft;
+            UUID id = aircraft ? ((EntityAircraft) vehicle).getVehicleId() : vehicle.getUniqueID();
+            for (EnumHand hand : EnumHand.values()) {
+                ItemStack stack = player.getHeldItem(hand);
+                if (id != null && ItemRemoteController.advanced(stack) && id.equals(ItemRemoteController.heldLink(stack, aircraft))) {
+                    return stack;
+                }
+            }
+            return ItemStack.EMPTY;
+        }
 
         @Nullable
         EntityPlayerMP equippedPilot(EntityAircraft unit) {
@@ -199,14 +224,53 @@ public final class RemoteSessions {
         if (isRemote(player)) {
             return null; // a held right click asks more than once
         }
+        return startLinked(player, link, Source.CONTROLLER);
+    }
+
+    @Nullable
+    private static String startLinked(EntityPlayerMP player, UUID link, Source source) {
         Entity vehicle = findLinked(player.world, link);
         if (vehicle instanceof EntityLaunchRamp) {
-            return startParked(player, (EntityLaunchRamp) vehicle, Source.CONTROLLER);
+            return startParked(player, (EntityLaunchRamp) vehicle, source);
         }
         if (vehicle instanceof EntityAircraft) {
-            return start(player, (EntityAircraft) vehicle, true, Source.CONTROLLER);
+            return start(player, (EntityAircraft) vehicle, true, source);
         }
         return "message.combat_drones.remote.missing";
+    }
+
+    public static void connectAdvanced(EntityPlayerMP player, ItemStack stack) {
+        if (isRemote(player)) {
+            return;
+        }
+        connectSlot(player, stack, ItemRemoteController.selected(stack), true);
+    }
+
+    public static void switchSlot(EntityPlayerMP player, int slot) {
+        Session session = SESSIONS.get(player.getUniqueID());
+        if (session == null || session.source != Source.ADVANCED || slot < 1 || slot > ItemRemoteController.SLOTS) {
+            return;
+        }
+        ItemStack stack = session.advancedController();
+        if (stack.isEmpty() || player.getItemStackFromSlot(EntityEquipmentSlot.HEAD).getItem() != ModItems.fpvGoggles
+                || !player.isEntityAlive() || player.getRidingEntity() != session.vehicle || session.body.isDead) {
+            return;
+        }
+        if (ItemRemoteController.selected(stack) == slot) {
+            return;
+        }
+        connectSlot(player, stack, slot, false);
+    }
+
+    private static void connectSlot(EntityPlayerMP player, ItemStack stack, int slot, boolean fallback) {
+        String problem = ItemRemoteController.tryConnect(stack, slot, fallback, () -> {
+            UUID aircraft = ItemRemoteController.heldLink(stack, true);
+            return aircraft != null ? startLinked(player, aircraft, Source.ADVANCED)
+                    : EntityHandFlownDrone.connect(player, ItemRemoteController.getLink(stack), true);
+        });
+        if (problem != null) {
+            player.sendStatusMessage(new TextComponentTranslation(problem, slot), true);
+        }
     }
 
     @Nullable
@@ -242,6 +306,9 @@ public final class RemoteSessions {
         if (problem != null) {
             return problem;
         }
+        if (source == Source.ADVANCED && station.isEmpDisabled()) {
+            return "message.combat_drones.emp.disabled";
+        }
         if (station.hasPilot()) {
             return "message.combat_drones.remote.busy";
         }
@@ -274,7 +341,7 @@ public final class RemoteSessions {
         if (!unit.isOwnedBy(player)) {
             return "message.combat_drones.remote.not_owner";
         }
-        if (source == Source.CONTROLLER && unit.isDisabled()) {
+        if (source.controller() && unit.isDisabled()) {
             return unit.disabledMessage();
         }
         String problem = source.problem(player, unit.getVehicleId());
@@ -285,27 +352,19 @@ public final class RemoteSessions {
             return "message.combat_drones.remote.not_flyable";
         }
         Session other = sessionOf(unit);
-        if (other != null && other.player != player) {
+        if (other != null ? other.player != player : source == Source.ADVANCED && unit.isBeingRidden()) {
             return "message.combat_drones.remote.busy";
         }
         Session current = SESSIONS.get(player.getUniqueID());
         if (control) {
-            unit.setControllerFlight(source == Source.CONTROLLER);
+            unit.setControllerFlight(source.controller());
         }
         if (current != null) {
             if (current.vehicle == unit && current.control == control) {
                 return null; // a held right click asks more than once
             }
-            if (current.vehicle == unit || current.source == Source.DRONE) {
+            if (current.vehicle == unit || (current.vehicle instanceof EntityHandFlownDrone && source != Source.ADVANCED)) {
                 end(player, null);
-            } else {
-                // Switching units: hop straight across, keeping the body and the saved home
-                abandonLockOn(current);
-                current.player.dismountRidingEntity();
-                SESSIONS.remove(player.getUniqueID());
-                endControl(current);
-                mount(new Session(player, unit, source, control, current.body, current.wasInvisible, current.wasBurning));
-                return null;
             }
         }
         begin(player, unit, source, control);
@@ -333,15 +392,24 @@ public final class RemoteSessions {
      * fly as far as its signal reaches: vanilla only streams the world and entities around the player's own entity.
      * The drone's own pilot checks (goggles, remote, signal from home) keep deciding when the link ends.
      */
-    public static void startDrone(EntityPlayerMP player, EntityHandFlownDrone drone) {
-        if (SESSIONS.containsKey(player.getUniqueID())) {
-            end(player, null);
-        }
-        begin(player, drone, Source.DRONE, true);
+    public static void startDrone(EntityPlayerMP player, EntityHandFlownDrone drone, boolean advanced) {
+        begin(player, drone, advanced ? Source.ADVANCED : Source.DRONE, true);
     }
 
     /** Saves home, leaves a body there, hides the player and puts them on the vehicle. */
     private static void begin(EntityPlayerMP player, Entity vehicle, Source source, boolean control) {
+        Session current = SESSIONS.remove(player.getUniqueID());
+        if (current != null) {
+            abandonLockOn(current);
+            dismount(current);
+            endControl(current);
+            if (current.vehicle instanceof EntityHandFlownDrone) {
+                ((EntityHandFlownDrone) current.vehicle).releasePilot(player, true);
+            }
+            mount(new Session(player, vehicle, source, control, current.body, current.wasInvisible, current.wasBurning));
+            return;
+        }
+
         if (player.isRiding()) {
             player.dismountRidingEntity();
         }
@@ -375,7 +443,7 @@ public final class RemoteSessions {
     /** True while the player flies a hand-flown drone from a body (as opposed to a ramp unit session). */
     public static boolean isDroneSession(EntityPlayer player) {
         Session session = SESSIONS.get(player.getUniqueID());
-        return session != null && session.source == Source.DRONE;
+        return session != null && session.vehicle instanceof EntityHandFlownDrone;
     }
 
     @Nullable
@@ -398,7 +466,9 @@ public final class RemoteSessions {
         player.startRiding(session.vehicle, true);
         NBTTagCompound home = player.getEntityData().getCompoundTag(HOME_TAG);
         ModNetwork.CHANNEL.sendTo(new RemoteSessionPacket(session.vehicle.getEntityId(), session.control,
-                session.source == Source.DRONE, session.source == Source.CONTROLLER, home.getDouble("X"), home.getDouble("Y"), home.getDouble("Z")), player);
+                session.vehicle instanceof EntityHandFlownDrone, session.source.controller(),
+                session.source == Source.ADVANCED ? ItemRemoteController.selected(session.advancedController()) : 0,
+                home.getDouble("X"), home.getDouble("Y"), home.getDouble("Z")), player);
     }
 
     /** Ends the player's session, if any, and puts them back where they left their body. */
@@ -411,6 +481,29 @@ public final class RemoteSessions {
             rememberVehicleHit(player.getUniqueID(), session.vehicleHit);
         }
         abandonLockOn(session);
+        dismount(session);
+        endControl(session);
+        returnHome(player);
+        clearRiderHazards(session);
+        player.setInvisible(session.wasInvisible);
+        session.body.setDead();
+        if (session.vehicle instanceof EntityHandFlownDrone) {
+            // Ended from here (death, logout, drone gone): the drone lets go of its pilot too. Ending from the drone's
+            // side has already cleared its pilot, so this does nothing then.
+            ((EntityHandFlownDrone) session.vehicle).releasePilot(player, false);
+        }
+        if (player.hasDisconnected()) {
+            return; // logging out: they're saved at home, nobody left to tell
+        }
+        resyncTracked(player);
+        ModNetwork.CHANNEL.sendTo(new RemoteSessionPacket(-1, false, false, false, 0, 0, 0, 0), player);
+        if (message != null) {
+            player.sendStatusMessage(new TextComponentTranslation(message), true);
+        }
+    }
+
+    private static void dismount(Session session) {
+        EntityPlayerMP player = session.player;
         if (player.getRidingEntity() == session.vehicle) {
             player.dismountRidingEntity();
             // Tell the client about the dismount before the teleport, or it would apply the teleport while still
@@ -419,24 +512,6 @@ public final class RemoteSessions {
             SPacketSetPassengers passengers = new SPacketSetPassengers(session.vehicle);
             player.connection.sendPacket(passengers);
             player.getServerWorld().getEntityTracker().sendToTracking(session.vehicle, passengers);
-        }
-        endControl(session);
-        returnHome(player);
-        clearRiderHazards(session);
-        player.setInvisible(session.wasInvisible);
-        session.body.setDead();
-        if (session.source == Source.DRONE && session.vehicle instanceof EntityHandFlownDrone) {
-            // Ended from here (death, logout, drone gone): the drone lets go of its pilot too. Ending from the drone's
-            // side has already cleared its pilot, so this does nothing then.
-            ((EntityHandFlownDrone) session.vehicle).releasePilot(player);
-        }
-        if (player.hasDisconnected()) {
-            return; // logging out: they're saved at home, nobody left to tell
-        }
-        resyncTracked(player);
-        ModNetwork.CHANNEL.sendTo(new RemoteSessionPacket(-1, false, false, false, 0, 0, 0), player);
-        if (message != null) {
-            player.sendStatusMessage(new TextComponentTranslation(message), true);
         }
     }
 
@@ -629,7 +704,7 @@ public final class RemoteSessions {
 
     public static boolean usesController(EntityPlayer player) {
         Session session = SESSIONS.get(player.getUniqueID());
-        return session != null && session.source == Source.CONTROLLER;
+        return session != null && session.source.controller();
     }
 
     public static boolean canUsePlanner(EntityPlayer player) {
@@ -669,6 +744,8 @@ public final class RemoteSessions {
                 }
             } else if (problem != null) {
                 end(player, problem);
+            } else if (session.source == Source.ADVANCED && session.vehicle instanceof EntityHandFlownDrone && session.advancedController().isEmpty()) {
+                end(player, "message.combat_drones.need_remote");
             } else if (player.getRidingEntity() != session.vehicle || session.body.isDead) {
                 end(player, "message.combat_drones.remote.link_lost");
             } else {

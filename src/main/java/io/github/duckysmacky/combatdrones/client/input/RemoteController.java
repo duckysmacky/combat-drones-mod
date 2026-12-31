@@ -18,6 +18,7 @@ import io.github.duckysmacky.combatdrones.common.network.toserver.PlannerRequest
 import io.github.duckysmacky.combatdrones.common.network.toserver.PlaneInputPacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.ReconLookPacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.TogglePilotPacket;
+import io.github.duckysmacky.combatdrones.common.network.toserver.SwitchSlotPacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.AircraftEnginePacket;
 import io.github.duckysmacky.combatdrones.common.network.toserver.AircraftModePacket;
 import io.github.duckysmacky.combatdrones.common.physics.BombBallistics;
@@ -83,6 +84,9 @@ public final class RemoteController {
     private static final double START_THROTTLE = 0.7;
 
     private static int unitId = -1;
+    private static int droneId = -1;
+    private static boolean advanced;
+
     /** Where the body stands during a remote session (signal is measured from here), or null. */
     @Nullable
     private static Vec3d droneHome;
@@ -135,6 +139,10 @@ public final class RemoteController {
     private static boolean triggerReleased;
 
     private RemoteController() {
+    }
+
+    static int droneId() {
+        return droneId;
     }
 
     @Nullable
@@ -269,10 +277,12 @@ public final class RemoteController {
 
     /**
      * From the server: a session started ({@code id} >= 0) or ended. Hand-flown drone sessions are driven by
-     * {@link PilotController}; here we only keep where the body stands, for the signal readout.
+     * {@link PilotController}; the session ID keeps the camera off a previous drone while its metadata catches up.
      */
-    public static void onSession(int id, boolean underControl, boolean drone, boolean controller, Vec3d home) {
+    public static void onSession(int id, boolean underControl, boolean drone, boolean controller, int slot, Vec3d home) {
         Minecraft minecraft = Minecraft.getMinecraft();
+        advanced = slot > 0;
+        droneId = drone ? id : -1;
         if (id < 0) {
             droneHome = null;
             stop(minecraft);
@@ -283,8 +293,15 @@ public final class RemoteController {
             return;
         }
         droneHome = home;
+        if (advanced && minecraft.player != null) {
+            minecraft.player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.remote.slot", slot), true);
+        }
         if (drone) {
+            stop(minecraft);
             return;
+        }
+        if (advanced && unit != null && unit.getEntityId() != id) {
+            stop(minecraft);
         }
         unitId = id;
         control = underControl;
@@ -308,7 +325,7 @@ public final class RemoteController {
         stickRoll = 0;
         throttle = START_THROTTLE;
         UiSounds.play(UiSounds.CONFIRM);
-        if (minecraft.player != null) {
+        if (!advanced && minecraft.player != null) {
             minecraft.player.sendStatusMessage(new TextComponentTranslation(underControl ? "message.combat_drones.remote.control_started"
                     : "message.combat_drones.remote.view_started", Tooltips.keyName(DroneKeys.TOGGLE_FPV)), true);
         }
@@ -365,13 +382,19 @@ public final class RemoteController {
 
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.START || unitId < 0) {
+        if (event.phase != TickEvent.Phase.START || (unitId < 0 && droneId < 0)) {
             return;
         }
         Minecraft minecraft = Minecraft.getMinecraft();
         EntityPlayerSP player = minecraft.player;
         if (player == null || minecraft.world == null) {
+            advanced = false;
+            droneId = -1;
+            droneHome = null;
             stop(minecraft);
+            return;
+        }
+        if (unitId < 0) {
             return;
         }
         // The unit only appears once the server has moved us next to it and started tracking it
@@ -813,10 +836,25 @@ public final class RemoteController {
     @SubscribeEvent
     public static void onKey(InputEvent.KeyInputEvent event) {
         Minecraft minecraft = Minecraft.getMinecraft();
+        if (advanced && minecraft.currentScreen == null && Keyboard.getEventKeyState()) {
+            int key = Keyboard.getEventKey();
+            int slot = key >= Keyboard.KEY_1 && key <= Keyboard.KEY_0 ? key - Keyboard.KEY_1 + 1 : 0;
+            // Forge fires this event after queuing presses and before vanilla processes the hotbar.
+            for (int i = 0; i < minecraft.gameSettings.keyBindsHotbar.length; i++) {
+                while (minecraft.gameSettings.keyBindsHotbar[i].isPressed()) {
+                    if (slot == 0) {
+                        slot = i + 1;
+                    }
+                }
+            }
+            if (slot != 0 && !Keyboard.isRepeatEvent()) {
+                ModNetwork.CHANNEL.sendToServer(new SwitchSlotPacket(slot));
+            }
+        }
         if (minecraft.currentScreen == null && canOpenPlanner() && DroneKeys.OPEN_PLANNER.isPressed()) {
             ModNetwork.CHANNEL.sendToServer(new PlannerRequestPacket(true));
         }
-        if (unitId >= 0 && Keyboard.getEventKey() == Keyboard.KEY_ESCAPE && Keyboard.getEventKeyState()
+        if ((unitId >= 0 || advanced) && Keyboard.getEventKey() == Keyboard.KEY_ESCAPE && Keyboard.getEventKeyState()
                 && minecraft.currentScreen instanceof GuiIngameMenu) {
             minecraft.displayGuiScreen(null);
             ModNetwork.CHANNEL.sendToServer(new TogglePilotPacket());

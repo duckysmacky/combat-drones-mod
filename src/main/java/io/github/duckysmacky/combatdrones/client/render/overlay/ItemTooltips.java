@@ -216,6 +216,17 @@ public final class ItemTooltips {
 
     private static void remote(ItemStack stack, Item item, List<String> tooltip) {
         Tooltips.addSummary(item.getTranslationKey(), tooltip);
+        if (ItemRemoteController.advanced(stack)) {
+            for (int slot = 1; slot <= ItemRemoteController.SLOTS; slot++) {
+                NBTTagCompound link = ItemRemoteController.slotTag(stack, slot);
+                if (link != null) {
+                    String label = (slot == ItemRemoteController.selected(stack) ? "> " : "") + slot;
+                    Tooltips.addStat(tooltip, "tooltip.combat_drones.remote.slot", I18n.format(link.getString(ItemRemoteController.TAG_NAME)), label);
+                }
+            }
+            Tooltips.addDetails(item.getTranslationKey(), tooltip);
+            return;
+        }
         NBTTagCompound tag = stack.getTagCompound();
         boolean linked = ItemRemoteController.getLink(stack) != null && tag != null;
         Tooltips.addState(tooltip, "tooltip.combat_drones.link",

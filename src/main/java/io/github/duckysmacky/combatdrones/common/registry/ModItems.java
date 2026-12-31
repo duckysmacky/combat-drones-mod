@@ -110,7 +110,7 @@ public final class ModItems {
         }
         int[] bases = {0, 200, 400, 600, 650, 700};
         List<List<Item>> groups = Arrays.asList(
-                Arrays.asList(remoteController, fpvGoggles),
+                Arrays.asList(remoteController, advancedRemoteController, fpvGoggles),
                 Arrays.asList(lightBattery, standardBattery, heavyBattery, fragGrenade, bombLight, bombMedium, bombHeavy),
                 concat(Arrays.asList(launchRamp, lightRunway, heavyRunway, missionPlanner), fuels.values(), Arrays.asList(cargoCrate, missilePad, missileTablet, rocketArtillery)),
                 Arrays.asList(samLauncher),
@@ -147,6 +147,7 @@ public final class ModItems {
     public static Item heavyBattery;
     public static final Map<FuelType, Item> fuels = new EnumMap<>(FuelType.class);
     public static Item remoteController;
+    public static Item advancedRemoteController;
     public static Item fpvGoggles;
     public static Item missionPlanner;
     public static Item fragGrenade;
@@ -184,6 +185,7 @@ public final class ModItems {
         lightRunway = register(event, named(new ItemLaunchRamp(EntityLaunchRamp.Kind.LIGHT_RUNWAY), EntityLaunchRamp.Kind.LIGHT_RUNWAY.getName()));
         heavyRunway = register(event, named(new ItemLaunchRamp(EntityLaunchRamp.Kind.HEAVY_RUNWAY), EntityLaunchRamp.Kind.HEAVY_RUNWAY.getName()));
         remoteController = register(event, named(new ItemRemoteController(), "remote_controller"));
+        advancedRemoteController = register(event, named(new ItemRemoteController(), "advanced_remote_controller"));
         fpvGoggles = register(event, named(new ItemGoggles(GOGGLES_MATERIAL), "fpv_goggles"));
         missionPlanner = register(event, named(new ItemMissionPlanner(), "mission_planner"));
         cargoCrate = register(event, named(new ItemCargoCrate(), "cargo_crate"));

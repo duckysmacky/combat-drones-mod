@@ -182,14 +182,10 @@ public final class PilotController {
 
     @Nullable
     private static EntityHandFlownDrone findPilotedDrone(Minecraft minecraft, EntityPlayerSP player) {
-        int playerId = player.getEntityId();
-        if (drone != null && !drone.isDead && drone.world == minecraft.world && drone.getPilotId() == playerId) {
-            return drone;
-        }
-        for (Entity entity : minecraft.world.loadedEntityList) {
-            if (entity instanceof EntityHandFlownDrone && !entity.isDead && ((EntityHandFlownDrone) entity).getPilotId() == playerId) {
-                return (EntityHandFlownDrone) entity;
-            }
+        int id = RemoteController.droneId();
+        Entity entity = id < 0 ? null : minecraft.world.getEntityByID(id);
+        if (entity instanceof EntityHandFlownDrone && !entity.isDead && ((EntityHandFlownDrone) entity).getPilotId() == player.getEntityId()) {
+            return (EntityHandFlownDrone) entity;
         }
         return null;
     }

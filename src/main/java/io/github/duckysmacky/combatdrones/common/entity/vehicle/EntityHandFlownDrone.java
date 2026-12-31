@@ -467,6 +467,10 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
         return "message.combat_drones.fiber_dropped";
     }
 
+    public boolean isFiberHeld() {
+        return fiberHeld && fiber != null;
+    }
+
     /** Server: the fiber was severed; the next pilot check drops the link. */
     public void onFiberCut() {
         dropFiber();
@@ -612,12 +616,26 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
         return reaches ? null : "message.combat_drones.fiber_end_too_far";
     }
 
-    private void setPilot(EntityPlayerMP player) {
+    @Nullable
+    private String tryPilot(EntityPlayerMP player, boolean advanced) {
+        String problem = checkPilot(player);
+        if (problem != null) {
+            return problem;
+        }
+        if (pilot != null || isBeingRidden()) {
+            return "message.combat_drones.remote.busy";
+        }
+        if (advanced && isDisabled()) {
+            return isShotDown() ? "message.combat_drones.shot_down" : "message.combat_drones.emp.disabled";
+        }
+
         pilot = player;
         VehicleType type = getVehicleType();
         if (type != null && type.isFiberOptic()) {
             if (fiber == null) {
-                fiber = new FiberLine(player.posX, player.posY + FIBER_PLUG_HEIGHT, player.posZ, world.getTotalWorldTime(), this::groundBelow);
+                Vec3d home = RemoteSessions.homeOf(player);
+                Vec3d plug = home != null ? home : player.getPositionVector();
+                fiber = new FiberLine(plug.x, plug.y + FIBER_PLUG_HEIGHT, plug.z, world.getTotalWorldTime(), this::groundBelow);
             }
             fiberHeld = true;
         }
@@ -627,7 +645,8 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
         lastInput = unattendedInput();
         lastQueuedSequence = Integer.MIN_VALUE;
         dataManager.set(PILOT_ID, player.getEntityId());
-        RemoteSessions.startDrone(player, this);
+        RemoteSessions.startDrone(player, this, advanced);
+        return null;
     }
 
     private enum LinkLoss {
@@ -661,9 +680,9 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
     }
 
     /** Server: the pilot's session ended elsewhere (death, logout, this drone removed): drop the link, keep flying. */
-    public void releasePilot(EntityPlayerMP player) {
+    public void releasePilot(EntityPlayerMP player, boolean switching) {
         if (pilot == player) {
-            clearPilot(LinkLoss.OTHER);
+            clearPilot(switching ? LinkLoss.NONE : LinkLoss.OTHER);
         }
     }
 
@@ -688,41 +707,35 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
         return height / 2 - 0.55;
     }
 
-    /** Server: G key. Exits FPV if already flying the remote's drone, otherwise tries to take off with it. */
     public static void togglePilot(EntityPlayerMP player) {
-        UUID linked = heldRemoteLink(player);
-        if (linked == null) {
-            player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.need_remote"), true);
-            return;
+        if (player.getRidingEntity() instanceof EntityHandFlownDrone) {
+            EntityHandFlownDrone drone = (EntityHandFlownDrone) player.getRidingEntity();
+            if (drone.pilot == player) {
+                drone.clearPilot(LinkLoss.NONE);
+                return;
+            }
         }
-        Entity entity = ((WorldServer) player.world).getEntityFromUuid(linked);
-        if (!(entity instanceof EntityHandFlownDrone) || entity.isDead) {
-            player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.drone_not_found"), true);
-            return;
-        }
-        EntityHandFlownDrone drone = (EntityHandFlownDrone) entity;
-        if (drone.pilot == player) {
-            drone.clearPilot(LinkLoss.NONE);
-            return;
-        }
-        String problem = drone.checkPilot(player);
-        if (problem != null) {
-            player.sendStatusMessage(new TextComponentTranslation(problem), true);
-            return;
-        }
-        drone.setPilot(player);
-    }
-
-    @Nullable
-    private static UUID heldRemoteLink(EntityPlayer player) {
         for (EnumHand hand : EnumHand.values()) {
             ItemStack stack = player.getHeldItem(hand);
             UUID link = ItemRemoteController.heldLink(stack, false);
             if (link != null) {
-                return link;
+                String problem = connect(player, link, ItemRemoteController.advanced(stack));
+                if (problem != null) {
+                    player.sendStatusMessage(new TextComponentTranslation(problem), true);
+                }
+                return;
             }
         }
-        return null;
+        player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.need_remote"), true);
+    }
+
+    @Nullable
+    public static String connect(EntityPlayerMP player, UUID link, boolean advanced) {
+        Entity entity = ((WorldServer) player.world).getEntityFromUuid(link);
+        if (!(entity instanceof EntityHandFlownDrone) || entity.isDead) {
+            return "message.combat_drones.drone_not_found";
+        }
+        return ((EntityHandFlownDrone) entity).tryPilot(player, advanced);
     }
 
     private static final class InputFrame {
@@ -1089,8 +1102,11 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
     @Override
     public boolean processInitialInteract(EntityPlayer player, EnumHand hand) {
         ItemStack stack = player.getHeldItem(hand);
+        if (hand == EnumHand.MAIN_HAND && stack.isEmpty() && ItemRemoteController.advanced(player.getHeldItemOffhand())) {
+            return false; // Let the offhand link or unlink before empty-hand pickup or cargo access.
+        }
         if (world.isRemote) {
-            boolean handled = stack.getItem() == ModItems.remoteController || stack.getItem() == ModItems.fragGrenade || stack.getItem() instanceof ItemBomb
+            boolean handled = stack.getItem() instanceof ItemRemoteController || stack.getItem() == ModItems.fragGrenade || stack.getItem() instanceof ItemBomb
                     || stack.getItem() instanceof ItemBattery || (stack.isEmpty() && player.isSneaking());
             if (handled) {
                 player.swingArm(hand);
@@ -1106,12 +1122,10 @@ public class EntityHandFlownDrone extends VehicleEntity implements LockOnCarrier
             Feedback.deny(player);
             return true;
         }
-        if (stack.getItem() == ModItems.remoteController) {
-            owner = player.getUniqueID();
-            String nameKey = getDroneItemTranslationKey();
-            ItemRemoteController.link(stack, getUniqueID(), nameKey, false);
-            Feedback.done(this, ModSounds.DRONE_LINK, 1.0F);
-            player.sendStatusMessage(new TextComponentTranslation("message.combat_drones.linked", new TextComponentTranslation(nameKey)), true);
+        if (stack.getItem() instanceof ItemRemoteController) {
+            if (ItemRemoteController.interact(player, stack, this, getUniqueID(), getDroneItemTranslationKey(), false)) {
+                owner = player.getUniqueID();
+            }
             return true;
         }
         if (stack.getItem() == ModItems.fragGrenade || stack.getItem() instanceof ItemBomb) {
