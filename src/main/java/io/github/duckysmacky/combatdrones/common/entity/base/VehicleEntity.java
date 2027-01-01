@@ -91,8 +91,12 @@ public abstract class VehicleEntity extends OwnedEntity implements ChunkAnchor.H
 
     protected void fitHitbox(@Nullable VehicleType type) {
         if (type != null && (width != type.getHitboxWidth() || height != type.getHitboxHeight())) {
+            // Vanilla setSize shoves an entity that grows after its first tick sideways
+            double x = posX;
+            double y = posY;
+            double z = posZ;
             setSize(type.getHitboxWidth(), type.getHitboxHeight());
-            setPosition(posX, posY, posZ);
+            setPosition(x, y, z);
         }
     }
 

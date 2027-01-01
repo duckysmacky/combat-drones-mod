@@ -13,10 +13,14 @@ import io.github.duckysmacky.combatdrones.common.physics.Route;
 import io.github.duckysmacky.combatdrones.server.system.Emp;
 import net.minecraft.init.Bootstrap;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 import org.junit.jupiter.api.Test;
+import sun.misc.Unsafe;
 
 import java.io.IOException;
 import java.io.Reader;
+import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -153,6 +157,37 @@ class AircraftBehaviourTest {
             assertTrue(Emp.isVehicle(plane));
             assertTrue(plane.isEngineRunning());
             assertEquals(100, plane.fuel);
+        } finally {
+            VehicleTypes.restore(previous);
+        }
+    }
+
+    @Test
+    void takingTheTypesHitboxKeepsAParkedPlaneOnTheCentreline() throws Exception {
+        Bootstrap.register();
+        VehicleType type = load("cargo_plane");
+        Map<String, VehicleType> previous = VehicleTypes.snapshot();
+        VehicleTypes.restore(Collections.singletonMap(type.getId(), type));
+        try {
+            Field unsafe = Unsafe.class.getDeclaredField("theUnsafe");
+            unsafe.setAccessible(true);
+            World serverWorld = (World) ((Unsafe) unsafe.get(null)).allocateInstance(WorldServer.class);
+
+            EntityAircraft plane = new EntityAircraft(null, type, null, Route.empty(Route.TerminalAction.LOITER), 100, new Loadout(), 1,
+                    10.5, 64, -20.5, 90) {
+                {
+                    // Vanilla setSize only moves a growing entity after its first tick on a server
+                    world = serverWorld;
+                    firstUpdate = false;
+                    noClip = true;
+                    fitHitbox(type);
+                }
+            };
+            assertEquals(type.getHitboxWidth(), plane.width);
+            assertEquals(10.5, plane.posX, 1e-6);
+            assertEquals(64, plane.posY, 1e-6);
+            assertEquals(-20.5, plane.posZ, 1e-6);
+            assertEquals(10.5, plane.getEntityBoundingBox().getCenter().x, 1e-6);
         } finally {
             VehicleTypes.restore(previous);
         }
