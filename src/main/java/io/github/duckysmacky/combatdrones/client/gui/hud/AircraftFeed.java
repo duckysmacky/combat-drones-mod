@@ -472,14 +472,20 @@ public final class AircraftFeed {
         Ui.labelledRight(OsdFont.Icon.HEALTH, healthText, right, top + Ui.LINE, healthColor);
         Widgets.marks(right, top + Ui.LINE * 2);
 
+        boolean freighter = type.getCrateCapacity() > 0;
+        int fallY = freighter ? centerY + 32 : bottom - 10 - WEAPON_LINE - Ui.LINE;
         BombBallistics.Fall fall = RemoteController.getBombFall();
         if (fall != null) {
-            Ui.textRight(I18n.format("hud.combat_drones.bomb.fall", String.format(Locale.ROOT, "%.1f", fall.ticks / 20.0)), right,
-                    bottom - 10 - WEAPON_LINE - Ui.LINE, Ui.WARN);
-            Ui.textRight(I18n.format("hud.combat_drones.bomb.throw", Math.round(fall.forward)), right, bottom - 10 - WEAPON_LINE, Ui.WARN);
+            Ui.textRight(I18n.format("hud.combat_drones.bomb.fall", String.format(Locale.ROOT, "%.1f", fall.ticks / 20.0)), right, fallY, Ui.WARN);
+            Ui.textRight(I18n.format("hud.combat_drones.bomb.throw", Math.round(fall.forward)), right, fallY + Ui.LINE, Ui.WARN);
         }
         Widgets.reload(unit, 0, centerX - 14, centerY + 13, 28);
-        weapons(unit, type, right, bottom - 10, 0, Ui.DIM);
+        if (freighter) {
+            Loadout loadout = unit.getLoadout();
+            Widgets.crates(unit, ammoText(type, 0, loadout), loadout.getAmmo(0), type.getCrateCapacity(), right, centerY + 51, FlightDisplay.ORANGE);
+        } else {
+            weapons(unit, type, right, bottom - 10, 0, Ui.DIM);
+        }
         drawFlares(unit, type, right, bottom + 16, Ui.TEXT);
         if (RemoteController.isBombSight()) {
             Ui.textCentered(I18n.format("hud.combat_drones.bomb.flight_hint", GameSettings.getKeyDisplayString(DroneKeys.BOMB_SIGHT.getKeyCode())),

@@ -19,7 +19,7 @@ final class FlightDisplay {
     private static final int AMBER = 0xFFFFB957;
     private static final int MINT = 0xFF98FBC3;
     private static final int ICE = 0xFF8CDBFF;
-    private static final int ORANGE = 0xFFFF9866;
+    static final int ORANGE = 0xFFFF9866;
     private static final String[] ammo = new String[Loadout.STATIONS];
     private static final int[] ammoColor = new int[Loadout.STATIONS];
     private static Feed display;
@@ -171,18 +171,7 @@ final class FlightDisplay {
             Ui.brackets(right - 53, y + 69, 58, 12, 5, color);
         } else if (feed == Feed.CARGO) {
             Ui.textRight(verticalSpeed, right, y + 11, Ui.TEXT);
-            Ui.panel(right - 102, y + 48, 108, 38);
-            Ui.labelled(OsdFont.Icon.CRATE, ammo[0], right - 96, y + 54, crates > 0 ? color : Ui.DIM);
-            if (capacity <= 16) {
-                for (int slot = 0; slot < capacity; slot++) {
-                    int start = right - 96 + slot * 96 / capacity;
-                    int end = right - 96 + (slot + 1) * 96 / capacity;
-                    Ui.rect(start, y + 69, end - 2, y + 76, slot < crates ? color : Ui.FRAME);
-                }
-            } else {
-                Ui.bar(right - 96, y + 69, 96, 7, crates / (double) capacity, color);
-            }
-            Widgets.reload(unit, 0, right - 96, y + 79, 96);
+            Widgets.crates(unit, ammo[0], crates, capacity, right, y + 48, color);
         } else {
             Ui.textRight(position, right, y + 66, Ui.TEXT);
             Ui.brackets(x, y, 53, 28, 4, color);

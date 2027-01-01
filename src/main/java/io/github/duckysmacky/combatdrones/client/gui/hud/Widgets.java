@@ -290,6 +290,23 @@ public final class Widgets {
         return y + Ui.LINE;
     }
 
+    /** A freighter's hold: the crate count, one box per crate slot and the drop reload, in a 108x38 panel. */
+    static void crates(EntityAircraft unit, String label, int crates, int capacity, int right, int top, int color) {
+        int left = right - 96;
+        Ui.panel(left - 6, top, 108, 38);
+        Ui.labelled(OsdFont.Icon.CRATE, label, left, top + 6, crates > 0 ? color : Ui.DIM);
+        if (capacity <= 16) {
+            for (int slot = 0; slot < capacity; slot++) {
+                int start = left + slot * 96 / capacity;
+                int end = left + (slot + 1) * 96 / capacity;
+                Ui.rect(start, top + 21, end - 2, top + 28, slot < crates ? color : Ui.FRAME);
+            }
+        } else {
+            Ui.bar(left, top + 21, 96, 7, crates / (double) capacity, color);
+        }
+        reload(unit, 0, left, top + 31, 96);
+    }
+
     /** True when the aircraft HUD should show an engine on/off indicator. */
     static boolean showEngineStatus(EntityAircraft unit) {
         VehicleType type = unit.getVehicleType();
